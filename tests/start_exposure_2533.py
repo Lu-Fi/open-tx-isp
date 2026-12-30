@@ -103,7 +103,7 @@ static uint8_t avg_frames_ = 8;
 #define _GET_UCHAR_PTR(i) ((uintptr_t)&avg_frames_)
 static uint32_t t20_simple_awb_red_q8, t20_simple_awb_blue_q8, t20_simple_awb_red_target_sum, t20_simple_awb_blue_target_sum;
 static uint16_t t20_simple_awb_gain_00, t20_simple_awb_gain_01, t20_simple_awb_gain_10, t20_simple_awb_gain_11;
-static bool t20_simple_awb_initialized;
+static bool t20_simple_awb_initialized, t20_simple_awb_manual_applied;
 static int32_t log2_fixed_to_fixed(uint32_t v, int a, int b) { int n = 0; (void)a; (void)b; while (v >>= 1) n++; return n << 16; }
 static uint32_t math_exp2(uint32_t v, int a, int b) { uint32_t f = (1u << a) + (v & ((1u << a) - 1)); int n = (int)(v >> a) + b - a; return n < 0 ? f >> -n : f << n; }
 static int64_t div64_s64(int64_t a, int64_t b) { return (int64_t)((long double)a / b); }
@@ -149,7 +149,7 @@ static void session(void)	/* apical_init: t20_compact_ae_reset, AE_fsm_clear */
 	/* openimp #2606: iridix_fsm_clear, the AWB reset and the register defaults of the core init */
 	ctx.iridix.strength_q8 = 0x80; ctx.iridix.strength_acc = 0x400; memset(ctx.awb.wb_log2, 0, sizeof(ctx.awb.wb_log2)); memset(reg, 0, sizeof(reg));
 	reg[0x3c4 / 4] = 0x46; t20_simple_awb_red_q8 = t20_simple_awb_blue_q8 = t20_simple_awb_gain_00 = t20_simple_awb_gain_01 = 0x100;
-	t20_simple_awb_gain_10 = t20_simple_awb_gain_11 = 0x100; t20_simple_awb_red_target_sum = t20_simple_awb_blue_target_sum = 0; t20_simple_awb_initialized = false;
+	t20_simple_awb_gain_10 = t20_simple_awb_gain_11 = 0x100; t20_simple_awb_red_target_sum = t20_simple_awb_blue_target_sum = 0; t20_simple_awb_initialized = t20_simple_awb_manual_applied = false;
 	sent_ = t20_ae_session_stream(1);
 }
 /* the end of a session: tone mapping 6, white balance, colour matrix */
@@ -298,6 +298,14 @@ int main(void)
 		OK(t20_simple_awb_red_q8 == (i < 2 ? 0x1a5 : 0x100) && t20_simple_awb_blue_q8 == (i < 2 ? 0x204 : 0x100));	/* the statistics are behind the gains */
 		OK(t20_simple_awb_red_target_sum == (i ? 0 : 0x1a50) && t20_simple_awb_blue_target_sum == (i ? 0 : 0x2040));	/* longer pause: the filter starts again */
 	}
+	/* openimp #2634: after manual white balance the registers hold the manual gains, red / blue the AWB result */
+	for (i = 0; i < 4; i++) {	/* bit 0: manual gains at the end, bit 1: longer pause */
+		t20_ae_last.exposure_log2 = 13 << 16; t20_ae_session_key(&ctx, t20_ae_last.key);
+		pause_ = i & 2 ? 3000 : 200; split(777, 55, 66); look_end(true); t20_simple_awb_manual_applied = i & 1;
+		session();
+		OK(look_kept() == 1); OK(t20_simple_awb_manual_applied == (i & 1));
+		OK(t20_simple_awb_red_q8 == 0x1a5 && t20_simple_awb_blue_q8 == 0x204);
+	}
 	/* a manual gain or time: the AE splits the exposure, nothing is sent; another rate: the stock start */
 	pause_ = 200; t20_ae_last.exposure_log2 = 13 << 16; split(777, 55, 66); ctx.cmos.next.exposure_log2 += 1 << 16; session();
 	OK(!sent_ && reg_it == -1); e = frame(0); OK(e == 13 << 16);
@@ -389,6 +397,7 @@ MUT = [
     (T20F, '		t20_ae_look(isp, true);\n', ''), (T20F, '		t20_ae_look(isp, false);\n', ''), (T20F, '		iridix->strength_q8 = t20_ae_last.iridix_q8;\n', ''),
     (T20F, 't20_ae_last.iridix_q8 * *(uint8_t *)_GET_UCHAR_PTR(0x107)', 't20_ae_last.iridix_q8'), (T20F, '	0x3c4,						/* iridix', '	0x300,						/* iridix'),
     (T20F, '	0x480, 0x484, 0x488,', '	0x300, 0x484, 0x488,'), (T20F, '			t20_simple_awb_initialized = true;\n', ''), (T20F, '		if (t20_ae_last.wb) {', '		if (1) {'),
+    (T20F, '			t20_simple_awb_manual_applied = t20_ae_last.wb_manual;\n', ''), (T20F, '		t20_ae_last.wb_manual = t20_simple_awb_manual_applied;\n', ''),
     (T20F, '			t20_simple_awb_red_q8 = t20_ae_last.red_q8;\n', ''), (T20F, '			t20_simple_awb_blue_q8 = t20_ae_last.blue_q8;\n', ''), (T20F, '			if (t20_ae_start.quick) {', '			if (1) {'),
     (T20F, 't20_simple_awb_gain_11 = t20_ae_last.look[4]', 't20_simple_awb_gain_11 = t20_ae_last.look[3]'), (T20F, '		memcpy(isp->awb.wb_log2, t20_ae_last.wb_log2, sizeof(t20_ae_last.wb_log2));\n', ''),
     (T20F, '	t20_ae_new_session = true;\n', ''), (T20F, '	tx_isp_ae_start_arm(&t20_ae_start, T20_AE_HOLD);\n', ''), (T20F, '#define T20_AE_HOLD	4U', '#define T20_AE_HOLD	2U'),

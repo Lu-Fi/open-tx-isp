@@ -15564,6 +15564,7 @@ static struct {
 	int32_t wb_log2[4];	/* the frame start writes the gains from here (t20_simple_awb=0) */
 	uint16_t iridix_q8;
 	bool wb;		/* or from the gains of the compact AWB: look[1..4], with its red / blue result */
+	bool wb_manual;		/* these are the manual gains: red / blue are not what they hold */
 	uint32_t red_q8, blue_q8, red_sum, blue_sum;
 } t20_ae_last;
 /* openimp #2606: written from the first frame start on, so the first picture had their init values */
@@ -15603,6 +15604,7 @@ static void t20_ae_look(struct t20_isp_ctx *isp, bool save)
 
 	if (save) {
 		t20_ae_last.wb = t20_simple_awb_initialized;
+		t20_ae_last.wb_manual = t20_simple_awb_manual_applied;
 		t20_ae_last.red_q8 = t20_simple_awb_red_q8;
 		t20_ae_last.blue_q8 = t20_simple_awb_blue_q8;
 		t20_ae_last.red_sum = t20_simple_awb_red_target_sum;
@@ -15611,6 +15613,8 @@ static void t20_ae_look(struct t20_isp_ctx *isp, bool save)
 		memcpy(t20_ae_last.wb_log2, isp->awb.wb_log2, sizeof(t20_ae_last.wb_log2));
 	} else {
 		if (t20_ae_last.wb) {	/* the statistics are taken behind these gains */
+			/* after manual gains the first AWB run applies red / blue and skips its statistics, as inside a session */
+			t20_simple_awb_manual_applied = t20_ae_last.wb_manual;
 			t20_simple_awb_red_q8 = t20_ae_last.red_q8;
 			t20_simple_awb_blue_q8 = t20_ae_last.blue_q8;
 			if (t20_ae_start.quick) {	/* after a longer pause the first statistics fill the filter */
