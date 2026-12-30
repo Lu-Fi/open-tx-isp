@@ -49105,25 +49105,13 @@ int64_t tisp_awb_set_gain(uintptr_t ctx_addr, uint32_t bank)
 
 static void *regtrace_awb_main_inter_alloc(void)
 {
-    void *buf;
-    size_t seed_len;
-
-    if (stMainAwbInter)
-        return (void *)(uintptr_t)stMainAwbInter;
-
-    buf = (void *)(uintptr_t)
-        ((uintptr_t (*)(uintptr_t))(uintptr_t)private_vmalloc)(60328);
-    if (!buf)
+    if (!stMainAwbInter)
+        stMainAwbInter = ((uintptr_t (*)(uintptr_t))(uintptr_t)private_vmalloc)(sizeof(stMainAwbInterOri));
+    if (!stMainAwbInter)
         return NULL;
-
-    memset(buf, 0, 60328);
-    seed_len = sizeof(stMainAwbInterOri);
-    if (seed_len > 60328)
-        seed_len = 60328;
-    memcpy(buf, stMainAwbInterOri, seed_len);
-    stMainAwbInter = (uintptr_t)buf;
-
-    return buf;
+    /* every session starts from the defaults (#2621): stock frees the block in tisp_awb_main_deinit 0x2fc08 at each session end
+     * and copies .data into a new one (0x31298) */
+    return memcpy((void *)(uintptr_t)stMainAwbInter, stMainAwbInterOri, sizeof(stMainAwbInterOri));
 }
 
 /* OEM tisp_awb_main_init (ko 0x311b4) */
