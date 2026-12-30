@@ -21533,6 +21533,11 @@ static int regtrace_t40_tuning_set_awb_attr(uintptr_t user_ptr)
             WRITE_ONCE(regtrace_awb_grayworld_last_bgain, bgain);
         }
         t40_awb_set_custom = attr.custom;
+        if (READ_ONCE(t40_awb_algo_manual)) {   /* M4: comes back when the custom AWB library goes */
+            t40_awb_algo_saved[0] = attr.mode;
+            t40_awb_algo_saved[1] = rgain;
+            t40_awb_algo_saved[2] = bgain;
+        }
         (void)tisp_s_awb_attr(0, (uintptr_t)&attr);
         mutex_unlock(&regtrace_t40_running_mode_lock);
         return 0;
@@ -50907,6 +50912,25 @@ int32_t *tisp_awb_algo_init(int32_t bank, int32_t enable, int32_t pack_addr)
     return NULL;
 }
 
+/* #2647: result of a custom library with the translated chain; the first one remembers the mode and the gain pair of the
+ * application (M4), tisp_awb_algo_deinit_internal gives them back */
+static int32_t t40_awb_algo_result_live(uint32_t *awb_attr)
+{
+    uint32_t mode, gain[2], cur[2];
+    int32_t ret;
+
+    mutex_lock(&regtrace_t40_running_mode_lock);
+    if (!READ_ONCE(t40_awb_algo_manual) && t40_awb_live_words(&mode, gain, cur)) {
+        t40_awb_algo_saved[0] = mode;
+        t40_awb_algo_saved[1] = gain[0];
+        t40_awb_algo_saved[2] = gain[1];
+        WRITE_ONCE(t40_awb_algo_manual, 1);
+    }
+    ret = tisp_s_awb_attr(0, (uintptr_t)awb_attr);
+    mutex_unlock(&regtrace_t40_running_mode_lock);
+    return ret;
+}
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000034e70 origin=fragment_seed original=tisp_awb_algo_handle */
 int32_t tisp_awb_algo_handle(uint32_t sensor, uintptr_t res_addr)
 {
@@ -50932,6 +50956,8 @@ int32_t tisp_awb_algo_handle(uint32_t sensor, uintptr_t res_addr)
         awb_attr[1] = rg;
         awb_attr[2] = bg;
         awb_attr[4] = ct;
+        if (sensor == 0 && READ_ONCE(t40_vawb_live))
+            return t40_awb_algo_result_live(awb_attr);
         ret = tisp_s_awb_attr(sensor, (uintptr_t)awb_attr);
         /* #65: the white balance of this driver is its own control plane (manual mode + gains -> WBG, the path of
          * IMP_ISP_Tuning_SetAwbAttr); the OEM AWB context set by tisp_s_awb_attr is not what drives the picture.  Zero gains are
@@ -50994,7 +51020,11 @@ int32_t tisp_awb_algo_deinit_internal(int32_t sec)
 
         mutex_lock(&regtrace_t40_running_mode_lock);
         WRITE_ONCE(t40_awb_algo_manual, 0);
-        if (mode == 1U && rg && bg && rg <= 0x3fffU && bg <= 0x3fffU) {
+        if (READ_ONCE(t40_vawb_live)) {
+            int32_t back[3] = { (int32_t)mode, (int32_t)rg, (int32_t)bg };
+
+            (void)tisp_awb_set_mode(0, back);
+        } else if (mode == 1U && rg && bg && rg <= 0x3fffU && bg <= 0x3fffU) {
             WRITE_ONCE(regtrace_awb_control_mode, 1U);
             WRITE_ONCE(regtrace_awb_manual_rgain, rg);
             WRITE_ONCE(regtrace_awb_manual_bgain, bg);

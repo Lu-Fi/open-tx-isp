@@ -6694,6 +6694,12 @@ CHECK_TARGETS += t40_awb_info_2644_check
 t40_awb_info_2644_check:
 	sh ./check_t40_awb_info_2644.sh --mutate ../driver/t40
 
+# openimp #2647: T40 white balance after a custom AWB library
+.PHONY: t40_awb_algo_back_2647_check
+CHECK_TARGETS += t40_awb_algo_back_2647_check
+t40_awb_algo_back_2647_check:
+	sh ./check_t40_awb_algo_back_2647.sh --mutate ../driver/t40
+
 # openimp #2613: T40 frozen AWB pass, load without device nodes, resend of a refused exposure
 .PHONY: t40_review_2613_check
 CHECK_TARGETS += t40_review_2613_check
