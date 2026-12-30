@@ -3238,7 +3238,7 @@ const struct file_operations frame_channel_fops = {
 };
 
 /* OEM-matching: find a pad by entity name, pad type and index.
- * Note: OEM mapping uses type==1 for OUTPUT, type==2 for INPUT.
+ * Note: type 1 is the source pad in the link table of this driver (oem_video_link_configs), type 2 the sink.
  */
 static struct tx_isp_subdev_pad* find_subdev_link_pad(struct tx_isp_dev *isp_dev,
                                                      const struct link_pad_description *desc)

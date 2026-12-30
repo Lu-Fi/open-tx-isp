@@ -26,36 +26,6 @@ tx_isp_tuning_cmd_find(const struct tx_isp_tuning_cmd_desc *table,
 	return NULL;
 }
 
-int tx_isp_tuning_cmd_table_validate(
-	const struct tx_isp_tuning_cmd_desc *table, unsigned int count)
-{
-	unsigned int i;
-	unsigned int j;
-
-	if (!count)
-		return 0;
-	if (!table)
-		return -EINVAL;
-
-	for (i = 0; i < count; i++) {
-		if (!table[i].directions ||
-		    (table[i].directions &
-		     ~(TX_ISP_TUNING_DIR_GET | TX_ISP_TUNING_DIR_SET)))
-			return -EINVAL;
-		if (table[i].payload_kind != TX_ISP_TUNING_PAYLOAD_INLINE &&
-		    table[i].payload_kind != TX_ISP_TUNING_PAYLOAD_USER_PTR)
-			return -EINVAL;
-
-		for (j = i + 1; j < count; j++) {
-			if (table[i].id == table[j].id &&
-			    (table[i].directions & table[j].directions))
-				return -EINVAL;
-		}
-	}
-
-	return 0;
-}
-
 int tx_isp_tuning_expr_pack(struct tx_isp_tuning_expr *out, u32 mode,
 			    u32 integration_time, u32 integration_time_min,
 			    u32 integration_time_max, u32 one_line_expr_in_us)
@@ -382,13 +352,6 @@ static int t41_scence_mode_check(u32 mode, int must_be_off)
 	if (must_be_off && mode > TX_ISP_TUNING_T41_AE_SCENCE_DISABLE)
 		return -EOPNOTSUPP;
 	return 0;
-}
-
-int tx_isp_tuning_t41_ae_scence_parse(const void *in, unsigned int in_bytes,
-				      u32 *comp_en, u32 *comp)
-{
-	return tx_isp_tuning_t41_ae_scence_parse_ex(in, in_bytes, 0, comp_en,
-						    comp);
 }
 
 /* vendor_ae: the translated stock AE takes the whole block

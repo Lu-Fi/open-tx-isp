@@ -70,38 +70,7 @@ static void test_descriptors(void)
 		  TX_ISP_TUNING_DIR_GET | TX_ISP_TUNING_DIR_SET,
 		  TX_ISP_TUNING_PAYLOAD_INLINE },
 	};
-	static const struct tx_isp_tuning_cmd_desc duplicate[] = {
-		{ TX_ISP_TUNING_CMD_EXPR, 12, TX_ISP_TUNING_DIR_GET,
-		  TX_ISP_TUNING_PAYLOAD_USER_PTR },
-		{ TX_ISP_TUNING_CMD_EXPR, 24, TX_ISP_TUNING_DIR_GET,
-		  TX_ISP_TUNING_PAYLOAD_USER_PTR },
-	};
-	static const struct tx_isp_tuning_cmd_desc split_direction[] = {
-		{ TX_ISP_TUNING_CMD_EXPR, 12, TX_ISP_TUNING_DIR_GET,
-		  TX_ISP_TUNING_PAYLOAD_USER_PTR },
-		{ TX_ISP_TUNING_CMD_EXPR, 12, TX_ISP_TUNING_DIR_SET,
-		  TX_ISP_TUNING_PAYLOAD_USER_PTR },
-	};
-	static const struct tx_isp_tuning_cmd_desc malformed_direction = {
-		TX_ISP_TUNING_CMD_EXPR, 12, 0,
-		TX_ISP_TUNING_PAYLOAD_USER_PTR
-	};
-	static const struct tx_isp_tuning_cmd_desc malformed_kind = {
-		TX_ISP_TUNING_CMD_EXPR, 12, TX_ISP_TUNING_DIR_GET, 9
-	};
 	const struct tx_isp_tuning_cmd_desc *found;
-
-	assert(tx_isp_tuning_cmd_table_validate(NULL, 0) == 0);
-	assert(tx_isp_tuning_cmd_table_validate(NULL, 1) == -EINVAL);
-	assert(tx_isp_tuning_cmd_table_validate(valid,
-						ARRAY_SIZE(valid)) == 0);
-	assert(tx_isp_tuning_cmd_table_validate(duplicate,
-						ARRAY_SIZE(duplicate)) == -EINVAL);
-	assert(tx_isp_tuning_cmd_table_validate(split_direction,
-				ARRAY_SIZE(split_direction)) == 0);
-	assert(tx_isp_tuning_cmd_table_validate(&malformed_direction, 1) ==
-	       -EINVAL);
-	assert(tx_isp_tuning_cmd_table_validate(&malformed_kind, 1) == -EINVAL);
 
 	found = tx_isp_tuning_cmd_find(valid, ARRAY_SIZE(valid),
 				       TX_ISP_TUNING_CMD_EXPR,
@@ -352,22 +321,22 @@ static void test_t41_controls(void)
 	assert(tx_isp_tuning_t41_ae_scence_pack(scence, sizeof(scence), &sc) == 0);
 	assert(scence[40] == 1);
 	memcpy(&value, scence + 44, 4); assert(value == 90);
-	assert(tx_isp_tuning_t41_ae_scence_parse(scence, sizeof(scence), &en, &comp) == 0);
+	assert(tx_isp_tuning_t41_ae_scence_parse_ex(scence, sizeof(scence), 0, &en, &comp) == 0);
 	assert(en == 3 && comp == 200);
 	store_u32(scence, 16, 1);
-	assert(tx_isp_tuning_t41_ae_scence_parse(scence, sizeof(scence), &en, &comp) == 0);
+	assert(tx_isp_tuning_t41_ae_scence_parse_ex(scence, sizeof(scence), 0, &en, &comp) == 0);
 	assert(en == 1 && comp == 128);
 	store_u32(scence, 16, 2);
 	store_u32(scence, 20, 256);
-	assert(tx_isp_tuning_t41_ae_scence_parse(scence, sizeof(scence), &en, &comp) == -EINVAL);
+	assert(tx_isp_tuning_t41_ae_scence_parse_ex(scence, sizeof(scence), 0, &en, &comp) == -EINVAL);
 	store_u32(scence, 20, 0);
-	assert(tx_isp_tuning_t41_ae_scence_parse(scence, sizeof(scence), &en, &comp) == 0);
+	assert(tx_isp_tuning_t41_ae_scence_parse_ex(scence, sizeof(scence), 0, &en, &comp) == 0);
 	assert(comp == 0);
 	store_u32(scence, 0, 3);	/* HLC */
-	assert(tx_isp_tuning_t41_ae_scence_parse(scence, sizeof(scence), &en, &comp) == -EOPNOTSUPP);
+	assert(tx_isp_tuning_t41_ae_scence_parse_ex(scence, sizeof(scence), 0, &en, &comp) == -EOPNOTSUPP);
 	store_u32(scence, 0, 0);
 	store_u32(scence, 8, 4);	/* BLC out of range */
-	assert(tx_isp_tuning_t41_ae_scence_parse(scence, sizeof(scence), &en, &comp) == -EINVAL);
+	assert(tx_isp_tuning_t41_ae_scence_parse_ex(scence, sizeof(scence), 0, &en, &comp) == -EINVAL);
 	/* openimp #1259: Get reports HLC / BLC / AE start DISABLE like stock (an AUTO start sent back by Get -> Set
 	 * restarts the stock AE from EV 0); the vendor-AE parse takes every mode back. */
 	assert(tx_isp_tuning_t41_ae_scence_pack(scence, sizeof(scence), &sc) == 0);
@@ -376,7 +345,7 @@ static void test_t41_controls(void)
 	memcpy(&value, scence + 24, 4); assert(value == TX_ISP_TUNING_T41_AE_SCENCE_DISABLE);
 	store_u32(scence, 0, 3);
 	store_u32(scence, 24, 3);
-	assert(tx_isp_tuning_t41_ae_scence_parse(scence, sizeof(scence), &en, &comp) == -EOPNOTSUPP);
+	assert(tx_isp_tuning_t41_ae_scence_parse_ex(scence, sizeof(scence), 0, &en, &comp) == -EOPNOTSUPP);
 	assert(tx_isp_tuning_t41_ae_scence_parse_ex(scence, sizeof(scence), 1, &en, &comp) == 0);
 	assert(en == 3 && comp == 200);
 	store_u32(scence, 24, 4);

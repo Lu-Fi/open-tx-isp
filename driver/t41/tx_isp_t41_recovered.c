@@ -277,10 +277,6 @@ int64_t __divdi3(int64_t num, int64_t den)
 }
 
 static inline void trap(int code) { (void)code; }
-#define _hardwareRegister(reg) ((void)(reg), 0)
-#define _setLLBit(value) ((void)(value))
-#define _checkLLBit() (1)
-#define get_gp() ((void *)current_thread_info())
 
 /* --- regtrace kernel-ABI portability shims --- */
 #ifndef REGTRACE_SEQ_PRINTF_SHIM

@@ -31,7 +31,7 @@ static const char *tx_isp_t41_subdev_name(void *subdev)
 
 static unsigned int tx_isp_t41_pad_count(void *subdev, unsigned int type)
 {
-	unsigned int offset = type == TX_ISP_SUBDEV_PAD_OUTPUT ?
+	unsigned int offset = type == TX_ISP_SUBDEV_PAD_INPUT ?
 		TX_ISP_ABI_EXTENDED_SUBDEV_PAD_COUNT1 :
 		TX_ISP_ABI_EXTENDED_SUBDEV_PAD_COUNT0;
 
@@ -40,7 +40,7 @@ static unsigned int tx_isp_t41_pad_count(void *subdev, unsigned int type)
 
 static void *tx_isp_t41_pad_base(void *subdev, unsigned int type)
 {
-	unsigned int offset = type == TX_ISP_SUBDEV_PAD_OUTPUT ?
+	unsigned int offset = type == TX_ISP_SUBDEV_PAD_INPUT ?
 		TX_ISP_ABI_EXTENDED_SUBDEV_PAD_PTR1 :
 		TX_ISP_ABI_EXTENDED_SUBDEV_PAD_PTR0;
 	void *pads = *(void **)((char *)subdev + offset);
