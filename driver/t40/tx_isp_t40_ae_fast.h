@@ -6,15 +6,15 @@
  * three AE runs ago, so it has to stay small: after a lamp goes on, the last stop takes 2 s at the minimum step.
  * Here a large light change starts an attack: every run computes the exposure at which the picture the statistics show
  * would sit on the target (its own exposure x target / luma) and goes there, at most 0.5..1.5 x per run.  While the
- * picture is more than twice too bright it stops half above that: the bin's highlight term (tisp_ae_long_alogrithm)
+ * picture is more than three times (twice) too bright it stops 1/2 (1/8) above that: the bin's highlight term (tisp_ae_long_alogrithm)
  * overstates such a luma, and the exact exposure would be a dark dip.  When the picture is on the target the stock law
  * goes on, stable.
  *
  * Which exposure the picture has is a matter of the loop delay, and one run too few is up to 33 % too dark.  So
  * the delay is not trusted: the target is an interval over the exposures of T40_AEF_SPAN runs
  * (one run less to two more than the bank says), the step goes to its near end and stands still inside it.  Every
- * attack measures the delay (luma over exposure changes least with the right one), for information only: the luma is taken
- * behind the tone curves, and the light box saw a step down swing by 16 % with the delay of the step up.
+ * attack measures the delay (luma over exposure changes least with the right one).  A step to a shorter exposure uses it as
+ * soon as it is clear, in the same attack only: the light box saw a step down swing by 16 % with the delay of the step up.
  *
  * Everything else (small errors, noise, a mains beat) is the stock law with the stock words:
  *   start: error > 1/4 in two runs in a row, budget of three attacks, one more every T40_AEF_COST runs (television light);
@@ -33,6 +33,7 @@ struct t40_ae_fast {
 	uint32_t ev[T40_AEF_HIST];	/* exposure at the start of the last runs, [0] = this run (Q10) */
 	uint32_t n;			/* valid entries */
 	uint32_t run;			/* run of the attack, 0 = none */
+	uint32_t cut;			/* 1: the attack started towards a shorter exposure (a lamp went on) */
 	uint32_t conf;			/* runs in a row with a large error */
 	uint32_t used;			/* spent budget (0 = full, so a zeroed state is ready) */
 	uint32_t attacks;		/* diagnostic */
@@ -61,8 +62,8 @@ static inline uint32_t t40_aef_aim(const uint32_t *evl, const uint32_t *tgl, uin
 	return (uint32_t)aim;
 }
 
-/* the loop delay (runs) with the smallest error, 0 = no clear winner; first = delay of err[0] */
-static inline uint32_t t40_aef_measure(const uint32_t *err, uint32_t first)
+/* the loop delay (runs) with the smallest error, 0 = no clear winner; first = delay of err[0], least = error the others need */
+static inline uint32_t t40_aef_measure(const uint32_t *err, uint32_t first, uint32_t least)
 {
 	uint32_t i, b = 0, second = 0xffffffffU;
 
@@ -72,7 +73,9 @@ static inline uint32_t t40_aef_measure(const uint32_t *err, uint32_t first)
 	for (i = 0; i < T40_AEF_SPAN; i++)
 		if (i != b && err[i] < second)
 			second = err[i];
-	return second / 3U > err[b] / 2U ? first + b : 0U;
+	if (second <= least)
+		return 0U;
+	return second / (least ? 2U : 3U) > (least ? err[b] : err[b] / 2U) ? first + b : 0U;
 }
 
 /*
@@ -110,6 +113,11 @@ static inline uint32_t t40_ae_fast_step(struct t40_ae_fast *f, const struct t40_
 			f->err[i] += d;
 		}
 	last = first + T40_AEF_SPAN - 1U;
+	if (f->run && f->cut && luma < 230U) {
+		i = t40_aef_measure(f->err, 1U, 60U);
+		if (i)	/* this very attack shows the delay: no need to wait for the others */
+			first = last = first + i - 1U;
+	}
 	lo = hi = f->ev[first];
 	for (i = first + 1U; i <= last; i++) {
 		lo = f->ev[i] < lo ? f->ev[i] : lo;
@@ -120,7 +128,7 @@ static inline uint32_t t40_ae_fast_step(struct t40_ae_fast *f, const struct t40_
 		if (hi != lo)
 			aim = t40_aef_aim(evl, tgl, hi, luma, &tgt);
 		if (luma > 2U * tgt)	/* the highlight term overstates a bright luma by up to 1.4: no dark dip */
-			aim += aim / 2U;
+			aim += luma > 3U * tgt || !f->run || !f->cut ? aim / 2U : aim / 8U;
 		if (aim > ev)
 			aim = ev;
 	}
@@ -134,6 +142,7 @@ static inline uint32_t t40_ae_fast_step(struct t40_ae_fast *f, const struct t40_
 		f->used += T40_AEF_COST;
 		f->conf = 0;
 		f->attacks++;
+		f->cut = aim < ev;
 		for (i = 0; i < T40_AEF_SPAN; i++)
 			f->err[i] = 0;
 	} else if (f->ev[1] == ev && (f->want > ev ? f->want - ev : ev - f->want) > ev / 16U) {
@@ -156,7 +165,7 @@ static inline uint32_t t40_ae_fast_step(struct t40_ae_fast *f, const struct t40_
 		st->stable = 1;		/* arrived: hold like the stock law */
 		st->tgt = tgt;
 		f->run = 0;
-		s = t40_aef_measure(f->err, lag ? lag : 1U);
+		s = t40_aef_measure(f->err, lag ? lag : 1U, 0U);
 		if (s)
 			f->delay = !f->delay || f->delay == s ? s : 0U;	/* two measurements that differ: not known */
 		return ev;
