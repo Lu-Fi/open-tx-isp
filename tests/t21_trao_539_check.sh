@@ -34,8 +34,8 @@ need = {
    "param->integration_time_limit = sensor->integration_time_limit;", "param->mode = (u8)mode;",
    "return sensor->integration_time_limit;"),
  "int32_t private_reset_tx_isp_module(uint32_t ": (
-   "(volatile uint32_t *)0xb00000c4;", "*reg |= 0x200000;", "timeout = 500;", "while (!(*reg & 0x100000)) {",
-   "private_msleep(2);", "return -1;", "val = (val & 0xffdfffff) | 0x400000;", "val &= 0xffbfffff;"),
+   "(volatile uint32_t *)0xb00000c4;", "tx_isp_cpm_change(reg, 0, 0x200000);", "timeout = 500;", "while (!(*reg & 0x100000)) {",
+   "private_msleep(2);", "return -1;", "tx_isp_cpm_change(reg, 0x200000, 0x400000);", "tx_isp_cpm_change(reg, 0x400000, 0);"),
 }
 for sig, lines in need.items():
     b = body(sig)
@@ -62,7 +62,7 @@ T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; n=0; k=0
 for m in 's/u8 notify_mode = 1;/uint32_t notify_mode = 1;/' 's/LC0, "sensor_set_mode", notify_mode/LC0, notify_mode/' 's/if (!notify || notify(core, 0x200000b/if (notify(core, 0x200000b/' \
 	's/param->integration_time_long_max = sensor->max_integration_time;/param->integration_time_long_max = sensor->min_integration_time;/' \
 	's/return sensor->integration_time_limit;/return 0;/' 's/timeout = 500;/timeout = 50;/' \
-	's/val = (val \& 0xffdfffff) | 0x400000;/val = val | 0x400000;/' 's/0xb00000c4;/0xb00000c8;/'; do
+	's/tx_isp_cpm_change(reg, 0x200000, 0x400000);/tx_isp_cpm_change(reg, 0, 0x400000);/' 's/0xb00000c4;/0xb00000c8;/'; do
 	n=$((n + 1)); sed "$m" "$SRC" > "$T/src.c"
 	if cmp -s "$SRC" "$T/src.c"; then echo "mutant $n did not apply: $m"; exit 1; fi
 	if guard "$T/src.c" "$HD" > /dev/null; then echo "mutant $n survived: $m"; exit 1; fi
