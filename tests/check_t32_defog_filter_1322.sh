@@ -43,9 +43,11 @@ dr1 = r + rad > 9 ? 9 - r : rad|dr1 = r + rad > 9 ? 8 - r : rad
 dr0 = r < rad ? -r : -rad|dr0 = r < rad ? 1 - r : -rad
 dc1 = c + rad > 17 ? 17 - c : rad|dc1 = c + rad > 16 ? 16 - c : rad
 dc0 = c < rad ? -c : -rad|dc0 = c < rad ? -c : 1 - rad
-for (dc = dc0; dc <= dc1; dc++) {|for (dc = dc0; dc <= dc1; dc++) { if (c + dc > 17) continue;
-for (dr = dr0; dr <= dr1; dr++) {|for (dr = dr0; dr <= dr1; dr++) { if (r + dr < 0) continue;
-for (dc = dc0; dc <= dc1; dc++) {|for (dc = -rad; dc <= rad; dc++) {
+sum += (u32)p[dc] * w[dc];|{ if (c + dc > 17) continue; sum += (u32)p[dc] * w[dc]; }
+for (dr = dr0; dr <= dr1; dr++, p += 18, w += kw)|for (dr = dr0; dr <= dr1; dr++, p += 18, w += kw) if (r + dr < 0) continue; else
+for (dc = dc0; dc <= dc1; dc++)|for (dc = -rad; dc <= rad; dc++)
+if (c <= rad|if (c < rad
+w += kw)|w += kw - 1)
 MUT
 	echo "check_t32_defog_filter: $m mutations, $miss not detected"
 	[ $miss = 0 ] || fail=1
