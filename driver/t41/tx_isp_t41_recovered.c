@@ -140,9 +140,9 @@ bool t41_dfg_ready(void);
 #include <linux/gpio/consumer.h>
 #endif
 #endif
-#include <asm/uaccess.h>
 #include <linux/timer.h>
 #include <asm/addrspace.h>
+#include <asm/uaccess.h>
 #include "../include/tx_isp/tx_isp_plain_inline.h"
 #include "tx_isp_t41_kernel_compat.h"
 #ifndef __regtrace_stringify
