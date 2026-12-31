@@ -21,6 +21,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   depth. A format the core cannot take is refused with a message. 4.4.94 and the T31 bridge are not affected.
 - Tests: `check_t41_v4l2_mbus_2668` (every format against the decoder of the core), with 7 mutants.
 
+## 2026-12-31: T41: the white balance gets the plain exposure value (openimp #2669)
+
+- The frame worker handed the AWB the exposure value with the AE precision still in it, 1024 times too large; gamma, CCM, BCSH, ADR
+  and TMO were corrected on 2026-10-24, the AWB was not. Stock `tisp_awb_ev_update` shifts the event value right by 10 (0x321e8).
+- Effect: the EV-dependent brightness weights of the AWB always used the last ("very dark") knot, and the bright-daylight colour
+  temperature prior could not become active. The sc5336 day bank has equal weights and no prior: no change there.
+- Host oracle `oracle_t41_awb_ev.py`, stock event path against our frame worker: 400 of 400 cases wrong before, 0 now. Not run on a
+  camera.
+
 ## 2026-12-31: T41: the day / night switch reloads the demosaic block at the current gain (openimp #1906)
 
 - `tisp_dmsc_dn_params_refresh` called the register refresh without its gain argument (stock 0x42534 passes the gain of the last
