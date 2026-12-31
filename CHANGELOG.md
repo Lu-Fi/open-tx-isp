@@ -4,6 +4,13 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-31: T40: ae_speed=4 goes straight to the new exposure after a large light change (openimp #1127, #1158)
+
+- OIMP Plus, default off (`ae_speed=0` = stock). The stock law needs more than 3 s until the picture is steady after a lamp goes on,
+  because it steps on a luma that is three frames old. With 4 the driver works out the exposure that picture needed and goes there, up
+  and down; small errors, noise and flicker stay on the stock law. `ae_speed_attacks` counts the fast changes. Before, 4 ran as 1.
+- Host tested in a closed loop with the driver code (0.55 s instead of 3.7 s, no dark dip, 11 mutants), not run on a camera yet.
+
 ## 2026-12-31: T32: the stock load parameter streamoff_mode exists (openimp #2649)
 
 - `insmod tx-isp-t32.ko streamoff_mode=1` (the vendor manual asks for it with some sensors) is accepted and the value can be
