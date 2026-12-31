@@ -62,6 +62,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Tests: `t3x_ae_lightstep_2591_check` (53 mutants), `t23_ae_lightstep_2593_check`, `check_t23_ae_session_keep_2529`,
   `t31_ae_lightstep_2591_check`. T20 and T21 keep their start.
 
+## 2026-12-31: T40: a custom AWB library does not get the gains of the last session (openimp #2644)
+
+- The gains in the AWB info are those of the last register write. They were kept over a session end, so a library got the old pair until the
+  first AWB pass of the new session. The AWB init clears them now; until that pass the info has the stored pair, as in stock.
+- Host tested, camera run owed with the rest of #2644.
+
 ## 2026-12-31: a loaded host no longer fails the T32 / T33 LCE test (openimp #2621, tests only)
 
 - `check_t3x_lce_settle_2621` needs 90 s of CPU for the T32 bins and had a limit of 120 s in real time, so it failed when the full check

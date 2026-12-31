@@ -7290,7 +7290,7 @@ static uint32_t t40_runmode_pending;             /* SetISPRunningMode (CID 0x800
 static bool t40_runmode_pending_valid;
 /* T40 AWB: the OEM chain as C (tx_isp_t40_awb_*.inc, tx_isp_t40_vawb.h).  Set when its init succeeded: it owns pstMainAwbOri. */
 static bool t40_vawb_live;   /* the translated chain owns pstMainAwbOri (set by its init) */
-static uint32_t t40_awb_applied;   /* #2644: R gain << 16 | B gain of the last register write of tisp_awb_set_gain, 256 = 1.0 (0 = none yet) */
+static uint32_t t40_awb_applied;   /* #2644: R gain << 16 | B gain of the last register write of tisp_awb_set_gain, 256 = 1.0 (0 = none yet in this session) */
 static int t40_vawb_main_init(uint32_t a0, uint32_t a1);
 static void t40_vawb_cleanup(void);
 static void t40_vawb_get_statistics(uintptr_t addr);
@@ -49190,8 +49190,10 @@ static void *regtrace_awb_main_inter_alloc(void)
 /* OEM tisp_awb_main_init (ko 0x311b4) */
 int32_t tisp_awb_main_init(uint32_t bank, uint32_t init_arg)
 {
-    int vret = t40_vawb_main_init(bank, init_arg);
+    int vret;
 
+    WRITE_ONCE(t40_awb_applied, 0);	/* #2644: no gain written in this session, a custom library gets the stored pair */
+    vret = t40_vawb_main_init(bank, init_arg);
     t40_awb_tgain_last = 0xffffffffU;	/* fresh AWB context: the next AWB pass sets the interpolation position (#84) */
     /* #84: the current total gain, so the first AWB pass sets the thresholds even when the gain does not move (manual
      * exposure) */
