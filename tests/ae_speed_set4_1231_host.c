@@ -96,7 +96,7 @@ int main(void)
 
 	text_check("../driver/t21/tx_isp_t21_recovered.c", "4 = runs as 1");
 	text_check("../driver/t23/tx_isp_t23_ae_oem_glue.inc", "4 = runs as 1");
-	text_check("../driver/t40/tx_isp_t40_recovered.c", "4 = runs as 1");
+	text_check("../driver/t40/tx_isp_t40_recovered.c", "4 = stock law, a large light change");
 	text_check("../driver/t41/tx_isp_t41_recovered.c", "4 = runs as 1");
 	text_check("../driver/t31/tx_isp_tuning.c", "4 = latency-compensated");
 	text_check("../driver/t20/tx_isp_t20_firmware.c", "(also 4) = 0");
