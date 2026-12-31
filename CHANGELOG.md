@@ -134,6 +134,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   T33 179 179 179 170 57 57 / 123 124 124 118 104 106; T21 33 166 187 96 92 65 / 140 147 101 105 99 99; T33 in dim light 6 white
   pictures / none. T32 in cellar light and dim light unchanged; its black start in a dim room is host tested only.
 
+## 2026-12-31: T32 / T33: less AWB and defog work per frame, same output (openimp #1322)
+
+- The AWB reference point pass goes zone by zone with the zone's statistics in registers; the 5 x 5 / 3 x 3 defog grid
+  filter sums its weights once per row away from the left and right border.
+- Bit-exact: host tests against the plain forms (`check_t32_awbrefs_1322.sh`, `check_t32_defog_filter_1322.sh`).
+
 ## 2026-12-31: T32: the stock load parameter streamoff_mode exists (openimp #2649)
 
 - `insmod tx-isp-t32.ko streamoff_mode=1` (the vendor manual asks for it with some sensors) is accepted and the value can be

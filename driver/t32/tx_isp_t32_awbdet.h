@@ -344,28 +344,39 @@ static inline int t32_awb_ct_detect_refs(struct t32_awb *a, const struct t32_awb
 	const u16 *ref[2] = { (const u16 *)(par->raw + 3322), (const u16 *)(par->raw + 3362) };
 	u32 n[2] = { st->sel_a, st->sel_b };
 	u32 os = par->out_shift & 31, rows = par->zones_h, cols = par->zones_w;
+	u32 far = 256U << os;		/* set 1: the value of class 0 */
 	u32 set, i, row, col;
 
 	if (n[0] > 10 || n[1] > 10 || rows > 32 || cols > 32)
 		return -1;
-	for (set = 0; set < 2; set++) {
-		for (i = 0; i < n[set]; i++) {
-			for (row = 0; row < rows; row++) {
-				for (col = 0; col < cols; col++) {
-					u32 z = row * 32 + col;
-					u32 dr = t32_awb_absdiff((d->half + st->zstat[0][0][z]) >> os, ref[set][2 * i]);
-					u32 db = t32_awb_absdiff((d->half + st->zstat[0][1][z]) >> os, ref[set][2 * i + 1]);
-					u32 c = t32_awb_dist_class(st, dr * dr + db * db);
+	/*
+	 * Zone by zone, its statistics and gw_map word once in registers (#1322): a zone's result depends on no other zone,
+	 * the sel_a points still come before the sel_b points.  Most points are far away (class 0): sel_a leaves the word.
+	 */
+	for (row = 0; row < rows; row++) {
+		for (col = 0; col < cols; col++) {
+			u32 z = row * 32 + col;
+			u32 zr = (d->half + st->zstat[0][0][z]) >> os, zb = (d->half + st->zstat[0][1][z]) >> os;
+			u32 v = st->gw_map[z];
 
-					if (set == 0) {
-						if (st->gw_map[z] < c << os)
-							st->gw_map[z] = c << os;
-					} else {
-						if ((256 - c) << os < st->gw_map[z])
-							st->gw_map[z] = (256 - c) << os;
+			for (set = 0; set < 2; set++) {
+				const u16 *p = ref[set];
+
+				for (i = 0; i < n[set]; i++, p += 2) {
+					u32 dr = zr - p[0], db = zb - p[1], dist = dr * dr + db * db, w;
+
+					if (dist >= 818) {
+						if (set && far < v)
+							v = far;
+						continue;
 					}
+					w = t32_awb_dist_class(st, dist);
+					w = (set ? 256 - w : w) << os;
+					if (set ? w < v : v < w)
+						v = w;
 				}
 			}
+			st->gw_map[z] = v;
 		}
 	}
 	return 0;

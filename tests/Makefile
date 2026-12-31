@@ -2348,6 +2348,7 @@ t33_perframe_cost_1322_check:
 # T32 / T33 defog grid filter: window clamped once per cell like the vendor, equal to the per-tap reference (openimp #1322)
 t32_defog_filter_1322_check:
 	sh ./check_t32_defog_filter_1322.sh
+	sh ./check_t32_awbrefs_1322.sh
 
 # T32 / T33 review 2026-12-15: teardown order, AWB buffer, cached per-frame buffers, defog work queue (openimp #1474-#1477)
 t33_review_1474_check:
