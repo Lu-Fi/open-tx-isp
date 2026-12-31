@@ -6695,6 +6695,13 @@ ORACLES += t41_dnrefresh_1906_check
 t41_dnrefresh_1906_check:
 	sh ./check_t41_dnrefresh_1906.sh --mutate
 
+# openimp #2678: the T40 ADR rate limiter starts from the stock curves (knees 1..14)
+CHECK_TARGETS += t40_adr_start_2678_check
+ORACLES += t40_adr_start_2678_check
+.PHONY: t40_adr_start_2678_check
+t40_adr_start_2678_check:
+	sh ./check_t40_adr_start_2678.sh --mutate
+
 # openimp #2669: the T41 white balance gets the plain EV like every other block (stock 0x321e8)
 CHECK_TARGETS += t41_awb_ev_2669_check
 ORACLES += t41_awb_ev_2669_check

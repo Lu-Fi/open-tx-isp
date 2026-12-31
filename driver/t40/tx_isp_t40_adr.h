@@ -1595,8 +1595,9 @@ static int t40_adr_init(uint32_t width, uint32_t height)
 	t40_adr_height = height;
 	t40_adr_width = width;
 	t40_adr_ctc1_changed = 1;
+	/* the curves are the knees 1..14, the fixed first knee is not part of them (OEM tisp_adr_main_init 0x57a78: adr_kneepoint_x + 2) */
 	for (i = 0; i < (int)T40_ADR_BLOCKS; i++)
-		memcpy(c->map_y_old[i], t40_adr_knee_x, 28);
+		memcpy(c->map_y_old[i], t40_adr_knee_x + 1, 28);
 	t40_adr_refresh(c);
 	wh = ADR_F16(c, 13);
 	if (wh[0] != (int32_t)width || wh[1] != (int32_t)height) {
