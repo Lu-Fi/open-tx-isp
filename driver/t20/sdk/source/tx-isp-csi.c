@@ -117,39 +117,6 @@ static int isp_csi_release_clk(struct tx_isp_csi_driver *csd)
 }
 #endif
 
-void dump_csi_reg(struct tx_isp_csi_driver *csd)
-{
-	ISP_PRINT(ISP_INFO_LEVEL,"****>>>>> dump csi reg <<<<<******\n");
-	ISP_PRINT(ISP_INFO_LEVEL,"**********VERSION =%08x\n", csi_core_read(csd, VERSION));
-	ISP_PRINT(ISP_INFO_LEVEL,"**********N_LANES =%08x\n", csi_core_read(csd, N_LANES));
-	ISP_PRINT(ISP_INFO_LEVEL,"**********PHY_SHUTDOWNZ = %08x\n", csi_core_read(csd, PHY_SHUTDOWNZ));
-	ISP_PRINT(ISP_INFO_LEVEL,"**********DPHY_RSTZ = %08x\n", csi_core_read(csd, DPHY_RSTZ));
-	ISP_PRINT(ISP_INFO_LEVEL,"**********CSI2_RESETN =%08x\n", csi_core_read(csd, CSI2_RESETN));
-	ISP_PRINT(ISP_INFO_LEVEL,"**********PHY_STATE = %08x\n", csi_core_read(csd, PHY_STATE));
-	ISP_PRINT(ISP_INFO_LEVEL,"**********DATA_IDS_1 = %08x\n", csi_core_read(csd, DATA_IDS_1));
-	ISP_PRINT(ISP_INFO_LEVEL,"**********DATA_IDS_2 = %08x\n", csi_core_read(csd, DATA_IDS_2));
-	ISP_PRINT(ISP_INFO_LEVEL,"**********ERR1 = %08x\n", csi_core_read(csd, ERR1));
-	ISP_PRINT(ISP_INFO_LEVEL,"**********ERR2 = %08x\n", csi_core_read(csd, ERR2));
-	ISP_PRINT(ISP_INFO_LEVEL,"**********MASK1 =%08x\n", csi_core_read(csd, MASK1));
-	ISP_PRINT(ISP_INFO_LEVEL,"**********MASK2 =%08x\n", csi_core_read(csd, MASK2));
-	ISP_PRINT(ISP_INFO_LEVEL,"**********PHY_TST_CTRL0 = %08x\n", csi_core_read(csd, PHY_TST_CTRL0));
-	ISP_PRINT(ISP_INFO_LEVEL,"**********PHY_TST_CTRL1 = %08x\n", csi_core_read(csd, PHY_TST_CTRL1));
-}
-static struct tx_isp_csi_driver *dump_csd = NULL;
-void check_csi_error(void) {
-
-	unsigned int temp1, temp2;
-	while(1){
-		dump_csi_reg(dump_csd);
-		temp1 = csi_core_read(dump_csd,ERR1);
-		temp2 = csi_core_read(dump_csd,ERR2);
-		if(temp1 != 0)
-			ISP_PRINT(ISP_INFO_LEVEL,"error-------- 1:0x%08x\n", temp1);
-		if(temp2 != 0)
-			ISP_PRINT(ISP_INFO_LEVEL,"error-------- 2:0x%08x\n", temp2);
-	}
-}
-
 static unsigned char csi_core_write_part(struct tx_isp_csi_driver *csd,unsigned int address,
 						unsigned int data, unsigned char shift, unsigned char width)
 {
@@ -542,7 +509,6 @@ int register_tx_isp_csi_device(struct platform_device *pdev, struct v4l2_device 
 		v4l2_err(v4l2_dev, "Failed to init isp's clks!\n");
 		ret = -ISP_ERROR;
 	}
-	dump_csd = csd;
 	return ISP_SUCCESS;
 register_failed:
 	media_entity_cleanup(me);

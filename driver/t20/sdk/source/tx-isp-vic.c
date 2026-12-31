@@ -95,45 +95,6 @@ static int isp_vic_release_clk(struct tx_isp_vic_driver *vsd)
 	kfree(clks);
 	return 0;
 }
-void dump_vic_reg(struct tx_isp_vic_driver *vsd)
-{
-	printk("BT_DVP_CFG : %08x\n", tx_isp_vic_readl(vsd,VIC_DB_CFG));
-#if VIC_SUPPORT_MIPI
-	printk("INTERFACE_TYPE : %08x\n", tx_isp_vic_readl(vsd,VIC_INTF_TYPE));
-	printk("IDI_TYPE_TYPE : %08x\n", tx_isp_vic_readl(vsd,VIC_IDI_TYPE));
-#endif
-	printk("RESOLUTION : %08x\n", tx_isp_vic_readl(vsd,VIC_RESOLUTION));
-	printk("AB_VALUE : %08x\n", tx_isp_vic_readl(vsd,VIC_AB_VALUE));
-	printk("GLOBAL_CONFIGURE : %08x\n", tx_isp_vic_readl(vsd,VIC_GLOBAL_CFG));
-	printk("CONTROL : %08x\n", tx_isp_vic_readl(vsd,VIC_CONTROL));
-	printk("PIXEL : 0x%08x\n", tx_isp_vic_readl(vsd,VIC_PIXEL));
-	printk("LINE : 0x%08x\n", tx_isp_vic_readl(vsd,VIC_LINE));
-	printk("VIC_STATE : 0x%08x\n", tx_isp_vic_readl(vsd,VIC_STATE));
-	printk("OFIFO_COUNT : 0x%08x\n", tx_isp_vic_readl(vsd,VIC_OFIFO_COUNT));
-	printk("0x3c :0x%08x\n",tx_isp_vic_readl(vsd,0x3c));
-	printk("0x40 :0x%08x\n",tx_isp_vic_readl(vsd,0x40));
-	printk("0x44 :0x%08x\n",tx_isp_vic_readl(vsd,0x44));
-	printk("0x54 :0x%08x\n",tx_isp_vic_readl(vsd,0x54));
-	printk("0x58 :0x%08x\n",tx_isp_vic_readl(vsd,0x58));
-	printk("0x58 :0x%08x\n",tx_isp_vic_readl(vsd,0x5c));
-	printk("0x60 :0x%08x\n",tx_isp_vic_readl(vsd,0x60));
-	printk("0x64 :0x%08x\n",tx_isp_vic_readl(vsd,0x64));
-	printk("0x68 :0x%08x\n",tx_isp_vic_readl(vsd,0x68));
-	printk("0x6c :0x%08x\n",tx_isp_vic_readl(vsd,0x6c));
-	printk("0x70 :0x%08x\n",tx_isp_vic_readl(vsd,0x70));
-	printk("0x74 :0x%08x\n",tx_isp_vic_readl(vsd,0x74));
-	printk("0x04 :0x%08x\n",tx_isp_vic_readl(vsd,0x04));
-	printk("0x08 :0x%08x\n",tx_isp_vic_readl(vsd,0x08));
-	printk("VIC_EIGHTH_CB :0x%08x\n",tx_isp_vic_readl(vsd,VIC_EIGHTH_CB));
-	printk("CB_MODE0 :0x%08x\n",tx_isp_vic_readl(vsd,CB_MODE0));
-}
-static struct tx_isp_vic_driver *dump_vsd = NULL;
-void check_vic_error(void){
-	while(1){
-		dump_vic_reg(dump_vsd);
-	}
-}
-
 static int tx_isp_vic_start(struct tx_isp_vic_driver *vsd)
 {
 	struct tx_isp_video_in *vin = &vsd->vin;
@@ -188,7 +149,6 @@ static int tx_isp_vic_start(struct tx_isp_vic_driver *vsd)
 		if (i)
 			printk_ratelimited(KERN_WARNING "tx-isp: VIC_CONTROL still busy after %d ms, starting anyway\n", i);
 		tx_isp_vic_writel(vsd, VIC_CONTROL, VIC_SRART);
-		//dump_vic_reg(dump_vsd);
 #endif
 	}else if(vin->attr->dbus_type == TX_SENSOR_DATA_INTERFACE_DVP){
 #if VIC_SUPPORT_MIPI
@@ -274,7 +234,6 @@ static int tx_isp_vic_start(struct tx_isp_vic_driver *vsd)
 		tx_isp_vic_writel(vsd,VIC_GLOBAL_CFG, ISP_PRESET_MODE1);
 		tx_isp_vic_writel(vsd,VIC_CONTROL, REG_ENABLE);
 		tx_isp_vic_writel(vsd, VIC_CONTROL, VIC_SRART);
-		/*dump_vic_reg(dump_vsd);*/
 	}else{
 		tx_isp_vic_writel(vsd,VIC_DB_CFG, DVP_RAW12);//RAW12
 #if VIC_SUPPORT_MIPI
@@ -352,7 +311,6 @@ static int vic_core_s_stream(struct v4l2_subdev *sd, int enable)
 		/*printk("vic------------start\n");*/
 	}else {
 		tx_isp_vic_writel(vsd, VIC_CONTROL, GLB_SAFE_RST);
-	//	dump_vic_reg(vsd);
 		/*printk("vic--------------stop\n");*/
 	}
 	return ret;
@@ -538,7 +496,6 @@ int register_tx_isp_vic_device(struct platform_device *pdev, struct v4l2_device 
 		ret = -ISP_ERROR;
 		goto clk_failed;
 	}
-	dump_vsd=vsd;
 
 	/* creat the node of printing isp info */
 	proc = jz_proc_mkdir("vic");
