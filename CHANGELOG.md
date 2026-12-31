@@ -19,6 +19,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - An idle main channel (stream off and on inside one session) keeps the mode as before.
 - Emulator and host proof only, camera check owed. Test: `check_t40_night_restart_2690` (8 mutants).
 
+## 2026-12-31: T21: static defect pixel correction can be switched off again (openimp #2695)
+
+- Register 0x204 kept the old bit 27. No effect with the shipped bins (0 by day and by night).
+
 ## 2026-12-31: T21: the exposure follows the mains frequency after a frame rate change (openimp #2694)
 
 - A frame rate change before the first anti-flicker setting kept the table of the bin (30 fps): 338 instead of 281 lines at 15 fps, so dark

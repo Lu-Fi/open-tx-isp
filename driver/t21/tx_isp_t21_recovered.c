@@ -21697,7 +21697,7 @@ int32_t tisp_dpc_s_par_cfg(void)
 	int32_t diff = (int32_t)thres - (int32_t)p[4];
 	uint32_t val;
 
-	val = (system_reg_read(0x204) & 0x7fffffff) | (p[0] << 0x1b);
+	val = (system_reg_read(0x204) & 0x07ffffff) | (p[0] << 0x1b);	/* stock 0x22fd0 */
 	system_reg_write(0x204, val);
 
 	if (diff < 0)
