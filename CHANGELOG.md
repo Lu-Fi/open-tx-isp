@@ -4,6 +4,14 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-31: tests: the shipped module is loaded and unloaded in the emulator, T23, T40, T41 (openimp #2682, tests only)
+
+- `tests/flow/check_module_load.sh <soc>` builds the module with the kernel's own Kbuild, checks its undefined symbols, runs init, probe,
+  remove and exit twice with the default and the firmware parameters, and compares the parameter defaults with `params_<soc>.txt`. What the
+  module took and did not give back is red. A missing input is red too. Not part of `make check` yet.
+- `tests/flow/restart.py` (work in progress, no gate): streamer calls with a real sensor module, later starts against the first one.
+- Found: T23 loses 108 bytes per unload with `fast_start=1` (openimp #2681, open).
+
 ## 2026-12-31: tests: the check of the skip count makes its own skips (openimp #2664, tests only)
 
 - `skip_count_1635_check` failed on machines with the T32 reference data (`T32_ORACLE_REF`): the two oracles it expects to be skipped ran
