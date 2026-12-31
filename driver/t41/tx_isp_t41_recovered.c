@@ -21126,10 +21126,6 @@ struct t41_release_miscdev {
     int32_t open_count;                     /* +0x114 */
     uint32_t link_active[5];                /* +0x118 */
 };
-struct t41_release_file {
-    uint8_t reserved_000[0x88];
-    struct t41_release_miscdev *private_data; /* +0x88 */
-};
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000013c24 origin=manual original=tx_isp_release */
 static void t41_awb_algo_release(uintptr_t file);   /* custom AWB library (#195), tx_isp_t41_awb_algo.h */
 static void t41_ae_algo_release(uintptr_t file);    /* custom AE library, tx_isp_t41_vae.h */
@@ -21145,7 +21141,7 @@ int32_t tx_isp_release(uint32_t inode, uintptr_t filp)
 	unsigned int i;
 
 	(void)inode;
-	miscdev = ((struct t41_release_file *)(uintptr_t)filp)->private_data;
+	miscdev = ((struct file *)(uintptr_t)filp)->private_data;	/* +0x88 on 4.4 only */
 	if (!miscdev)
 		return -ENODEV;
 

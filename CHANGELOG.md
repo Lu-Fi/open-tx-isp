@@ -62,6 +62,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Tests: `t3x_ae_lightstep_2591_check` (53 mutants), `t23_ae_lightstep_2593_check`, `check_t23_ae_session_keep_2529`,
   `t31_ae_lightstep_2591_check`. T20 and T21 keep their start.
 
+## 2026-12-31: T41, kernel 7: a new streamer after a killed one (openimp #2658)
+
+- `tx_isp_release()` took `private_data` from a copy of the 4.4 `struct file` layout (+0x88). On 7.4 that is NULL: no close of `/dev/tx-isp`
+  was counted, the last close never stopped the stream, and after a `kill -9` of the streamer every new `AddSensor` was refused
+  ("another session holds tx-isp") until the next boot. It uses the kernel's `struct file` now; 4.4.94 reads the same offset as before.
+
 ## 2026-12-31: T41, kernel 7: gain range and steps of the sensor in use (openimp #2654, #2151)
 
 - The V4L2 sensor bridge used the GC8613 gain table for every sensor. An SC5336 made 1.78x where the AE counted 57x: dark pictures and a

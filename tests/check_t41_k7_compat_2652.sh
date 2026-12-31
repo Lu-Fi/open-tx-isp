@@ -12,6 +12,7 @@ if [ "$2" = --mutate ]; then
 		   'tx_isp_t41_kernel_compat.h:s/ kmalloc(size, t41_compat_gfp(flags))/ kmalloc(size, flags)/' \
 		   'Kbuild:s/^ifneq ($(filter-out 2 3 4 5 6,$(VERSION)),)/ifneq ($(VERSION),)/' \
 		   'tx_isp_t41_recovered.c:s/^static DECLARE_WORK(main_fs_work, t41_main_fs_work_timed);/static unsigned char main_fs_work[28] = {\n    0xe0, 0xff, 0xff, 0xff, 0x00, 0x00, 0x00, 0x00, 0x00,\n};/' \
+		   'tx_isp_t41_recovered.c:s/((struct file \*)(uintptr_t)filp)->private_data;/((struct t41_release_file *)(uintptr_t)filp)->private_data;/' \
 		   'tx_isp_t41_recovered.c:s/= __kmalloc(size, flags)/= kmalloc(size, flags)/'; do
 		m=$(mktemp -d); cp "$d/Kbuild" "$d/tx_isp_t41_kernel_compat.h" "$d/tx_isp_t41_recovered.c" "$m/"; c=$((c + 1))
 		sed -i "${mut#*:}" "$m/${mut%%:*}"
@@ -40,6 +41,14 @@ import re, sys
 s = open(sys.argv[1], encoding='latin-1').read()
 raw = re.findall(r'(\w+)\[\d+\] = \{\s*0xe0, 0xff, 0xff, 0xff, 0x00, 0x00, 0x00, 0x00,', s)
 sys.exit(bool(raw) or '\nstatic DECLARE_WORK(main_fs_work, t41_main_fs_work_timed);\n' not in s)
+P
+# struct file has another layout on 7.x: a copy of the 4.4 offsets read private_data as NULL, no close of /dev/tx-isp counted,
+# and after a killed streamer no new one could add the sensor
+python3 -I - "$d/tx_isp_t41_recovered.c" <<'P' || fail "tx_isp_release does not take private_data from the kernel's struct file"
+import re, sys
+s = open(sys.argv[1], encoding='latin-1').read()
+b = re.search(r'\nint32_t tx_isp_release\(uint32_t inode, uintptr_t filp\)\n\{.*?\n\}', s, re.S).group(0)
+sys.exit('miscdev = ((struct file *)(uintptr_t)filp)->private_data;' not in b)
 P
 {
 	printf '#include <stdint.h>\ntypedef uint32_t u32; typedef uint32_t gfp_t;\n#define __force\n'
