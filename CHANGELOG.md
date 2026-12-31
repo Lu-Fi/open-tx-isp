@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-31: tests: the check of the skip count makes its own skips (openimp #2664, tests only)
+
+- `skip_count_1635_check` failed on machines with the T32 reference data (`T32_ORACLE_REF`): the two oracles it expects to be skipped ran
+  there. It now takes the variable away for its inner `make`. With the data present, `--mutate` found its mutant for the wrong reason; now it
+  finds it because the skips are counted as passed.
+
 ## 2026-12-30: T30: the vendor AE is the default (openimp #2052)
 
 - `simple_3a` is 0 now: the vendor AE graph runs, as on T10 / T20 since #609. `simple_3a=1` at load time keeps the compact AE; the value can be read in sysfs.

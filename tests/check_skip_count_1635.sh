@@ -5,8 +5,9 @@
 # --mutate: the old counting (skips inside "passed") must be caught.
 set -u
 cd "$(dirname "$0")" || exit 1
+# T32_ORACLE_REF is taken away here: with it (tools/oracle_env.sh) both oracles run and nothing is skipped (#2664)
 run() {	# $1 = makefile; the 140 "unregistered" failures from TESTS= are expected and ignored
-	make -f "$1" --no-print-directory check TESTS= CHECK_TESTS= CHECK_TARGETS="t32_ccm_oracle t32_top_oracle" 2>&1
+	env -u T32_ORACLE_REF make -f "$1" --no-print-directory check TESTS= CHECK_TESTS= CHECK_TARGETS="t32_ccm_oracle t32_top_oracle" 2>&1
 }
 verify() {
 	o=$(run "$1")
