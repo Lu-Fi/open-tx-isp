@@ -4,6 +4,14 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-31: T40: the luma blend of the colour matrix acts in every session (openimp #2628)
+
+- The registers 0xb018, 0xb01c and 0xb020 were written only by the first ISP start after a module load. A streamer restart left
+  them at the reset values, so the colour matrix ignored the luma blend of the tuning bank. Stock has the same fault
+  (`tisp_ccm_main_init` 0x6ffd8 clears its flag byte at 0x7010c and nothing sets it again before the next start); ours writes
+  them at every start now (beyond vendor, `docs/BEYOND_VENDOR.md`).
+- `t40_ccm_session_2628_check`: three sessions on the real functions, red on the old code (4 mutants). Not run on a camera yet.
+
 ## 2026-12-31: tests: the check of the skip count makes its own skips (openimp #2664, tests only)
 
 - `skip_count_1635_check` failed on machines with the T32 reference data (`T32_ORACLE_REF`): the two oracles it expects to be skipped ran
