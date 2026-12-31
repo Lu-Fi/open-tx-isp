@@ -122,6 +122,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `unit_select_selftest` changes one input at a time (header, `driver/common`, conf, reference, flag, compiler, environment, record) and
   fails when a unit is left out wrongly. Details: `tests/README.check-select.md`.
 
+## 2026-12-31: T10, T20: unused translated functions removed, comments corrected (openimp #1958)
+
+- 32 static functions of `tx_isp_t20_firmware.c` without a caller are gone (662 lines). 30 of them have no reference in the stock
+  modules either; stock uses `log2_int_to_fixed` only inside `log2_fixed_to_fixed`, which our driver has as one function, and
+  `apical_frame_buffer_configure_temper` only from `apical_frame_buffer_configure_all`, which nothing calls. Their oracle cases went with them.
+- `check_vic_error`, `check_csi_error` and their register dumps (endless loops, no caller in ours or in stock) are gone.
+- Comments that described behaviour of empty stock functions are corrected; the V4L2 sensor bridge says which gain unit it needs.
+- `dis_fsm_process_event` returns 0 for an event it does not handle, as stock (0x28b48); it was 0x100, the caller uses the low byte.
+
 ## 2026-12-31: QBUF guard without `rmem=` documented, a write-only variable removed (openimp #2085)
 
 - `docs/BEYOND_VENDOR.md`: the range check of queued frame buffers accepts everything when the kernel command line has no usable

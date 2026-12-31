@@ -12,23 +12,14 @@ from emu import HEAP, SP0, u32
 PURE = {
     'leading_one_position': ['u32'],
     'math_log2': ['u32', 'n16', 'n16'],
-    'log2_int_to_fixed': ['u32', 'n16', 'n16'],
     # mostly in-domain values (integer part <= 30 - output precision) and
     # small negative ones (exposure differences), plus random words
     'math_exp2': ['exp2'],
     'sqrt32': ['u32'],
-    'sqrt16': ['i16'],
     'log16': ['u32'],
-    'solving_lin_equation_a': ['s32', 's32', 's32', 's32', 'n16'],
-    'div_fixed': ['s32', 's32', 'n16'],
-    'apical_cosine': ['s32'],
-    'apical_sine': ['s32'],
     'interpl': ['s32', 's32', 's32', 's32', 's32'],
     'calc_modulation_u16': ['u16', 'mod16', 'L'],
-    'calc_modulation_u32': ['u32', 'mod32', 'L'],
     'calc_equidistant_modulation_u16': ['u16', 'tab16', 'L'],
-    'calc_equidistant_modulation_u32': ['u32', 'tab32', 'L'],
-    'calc_inv_equidistant_modulation_u32': ['u32', 'tab32s', 'L'],
 }
 
 

@@ -10,8 +10,10 @@
  * 7.x/sensor-src/t20/v4l2.c, but built into the ISP module: the ISP binds
  * the sensor itself when the streamer registers it (VIDIOC_REGISTER_SENSOR
  * with the sensor's i2c bus and address), so no sensor module of its own is
- * needed and any V4L2 sensor driver with exposure, analogue gain, h/vblank
- * and pixel rate controls works.
+ * needed.  The sensor driver must have exposure, analogue gain, h/vblank and
+ * pixel rate controls, with the analogue gain linear in Q10 (1024 = 1x): this
+ * bridge never sets the shim's gain_db, so a driver whose control takes gain
+ * register codes gets a wrong gain.
  *
  * The ISP calls the sensor from its interrupt thread (process context), so
  * the control setters may sleep on the I2C bus, as the vendor drivers do.
