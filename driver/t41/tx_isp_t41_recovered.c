@@ -5997,7 +5997,7 @@ struct clk *private_clk_get(struct device *dev, const char *id)
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000001c8 origin=fragment_seed original=private_devm_clk_get */
 struct clk *private_devm_clk_get(struct device *dev, const char *id)
 {
-    return t41_compat_clk_get(dev, id);
+    return devm_clk_get(dev, id);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000001d8 origin=fragment_seed original=private_clk_disable_unprepare */
@@ -6324,13 +6324,13 @@ int32_t private_release_mem_region(resource_size_t start, resource_size_t len)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000848 origin=model_output original=private_ioremap */
 void __iomem *private_ioremap(phys_addr_t offset, unsigned long size)
 {
-    return t41_compat_ioremap(offset, size);
+    return __ioremap(offset, size, 1024);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000858 origin=model_output original=private_iounmap */
 void private_iounmap(void __iomem *addr)
 {
-    t41_compat_iounmap(addr);
+    __iounmap(addr);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000868 origin=model_output original=private_request_threaded_irq */
@@ -6431,7 +6431,7 @@ void private_i2c_put_adapter(struct i2c_adapter *adap)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000094c origin=fragment_seed original=private_i2c_new_device */
 struct i2c_client *private_i2c_new_device(struct i2c_adapter *adap, struct i2c_board_info const *info)
 {
-    return i2c_new_client_device(adap, info);
+    return i2c_new_device(adap, info);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000095c origin=fragment_seed original=private_i2c_unregister_device */
@@ -6560,7 +6560,7 @@ void private_vfree(const void *addr)
 /* OEM private_kmalloc (ko 0xc24): __kmalloc, KERN_ERR line on failure like stock (openimp #1676) */
 void *private_kmalloc(size_t size, gfp_t flags)
 {
-    void *p = t41_compat_kmalloc(size, flags);
+    void *p = __kmalloc(size, flags);
 
     if (!p)
         printk(KERN_ERR "%s: kmalloc(%zu) failed\n", __func__, size);
@@ -6602,7 +6602,7 @@ int private_filp_close(struct file *filp, fl_owner_t id)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000d24 origin=model_output original=private_vfs_write */
 int32_t private_vfs_write(struct file *file, const char *buf, size_t count, loff_t *pos)
 {
-    return t41_compat_write(file, buf, count, pos);
+    return vfs_write(file, buf, count, pos);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000d5c origin=fragment_seed original=private_dma_cache_sync */
@@ -23628,7 +23628,7 @@ int32_t tisp_stream_on(uintptr_t config_addr)
 
     if (!config_addr)
         return -EINVAL;
-    ret = copy_from_kernel_nofault(config, (const void *)(uintptr_t)config_addr,
+    ret = probe_kernel_read(config, (const void *)(uintptr_t)config_addr,
                             sizeof(config));
     if (ret)
         return ret;
@@ -25169,7 +25169,7 @@ int64_t tisp_event_push(uint32_t chn, uintptr_t event_src)
 
     if (chn >= T41_TISP_EVENT_CHANNELS || !event_src)
         return -EINVAL;
-    ret = copy_from_kernel_nofault(source, (const void *)(uintptr_t)event_src,
+    ret = probe_kernel_read(source, (const void *)(uintptr_t)event_src,
                             sizeof(source));
     if (ret)
         return ret;
@@ -44849,7 +44849,7 @@ noinline ssize_t t41_isp_save_cmd_set(struct file *file, const char __user *ubuf
 				return count;
 			}
 		}
-		va = (uintptr_t)t41_compat_ioremap(0xc0000000, 940000000);
+		va = (uintptr_t)__ioremap(0xc0000000, 940000000, 0x400);
 		if (!va)
 			return count;
 		isp_printf(0, t41w_svaddr, t41w_save_fn, 3458, (uint32_t)va);
@@ -44858,7 +44858,7 @@ noinline ssize_t t41_isp_save_cmd_set(struct file *file, const char __user *ubuf
 			t41w_save_file(name, (void *)(va + i * size), size);
 			isp_printf(0, t41w_scur, t41w_save_fn, 3477, i);
 		}
-		t41_compat_iounmap((void *)va);
+		__iounmap((void *)va);
 	} else if (t41w_cmd(buf, t41w_c_get_vb, 6)) {				/* 0x6fdec */
 		isp_core_debug_type = 1;
 		frame_vb_measure = 1;

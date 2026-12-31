@@ -9,9 +9,9 @@ if [ "$2" = --mutate ]; then
 	rc=0; c=0
 	for mut in 'tx_isp_t41_kernel_compat.h:s/GFP_KERNEL : GFP_ATOMIC/GFP_ATOMIC : GFP_KERNEL/' \
 		   'tx_isp_t41_kernel_compat.h:s/0x00008000U/0x00000100U/' \
-		   'tx_isp_t41_kernel_compat.h:s/kmalloc(size, t41_compat_gfp(flags))/kmalloc(size, flags)/' \
+		   'tx_isp_t41_kernel_compat.h:s/ kmalloc(size, t41_compat_gfp(flags))/ kmalloc(size, flags)/' \
 		   'Kbuild:s/^ifneq ($(filter-out 2 3 4 5 6,$(VERSION)),)/ifneq ($(VERSION),)/' \
-		   'tx_isp_t41_recovered.c:s/t41_compat_kmalloc(size, flags)/__kmalloc(size, flags)/'; do
+		   'tx_isp_t41_recovered.c:s/= __kmalloc(size, flags)/= kmalloc(size, flags)/'; do
 		m=$(mktemp -d); cp "$d/Kbuild" "$d/tx_isp_t41_kernel_compat.h" "$d/tx_isp_t41_recovered.c" "$m/"; c=$((c + 1))
 		sed -i "${mut#*:}" "$m/${mut%%:*}"
 		if cmp -s "$m/${mut%%:*}" "$d/${mut%%:*}"; then echo "$n: mutant does not apply: $mut"; rc=1
@@ -30,8 +30,8 @@ for v in 4 7; do
 done
 grep -Eq 'compat|v4l2' "$t/o4" && fail "7.x objects in the 4.4 module"
 grep -q 'tx_isp_t41_compat.o' "$t/o7" && grep -q 'tx_isp_t41_v4l2_sensor.o' "$t/o7" || fail "7.x objects missing"
-grep -q 't41_compat_kmalloc(size, flags)' "$d/tx_isp_t41_recovered.c" || fail "private_kmalloc passes 4.4 gfp numbers on"
-grep -q 'define t41_compat_kmalloc(size, flags) kmalloc(size, t41_compat_gfp(flags))' "$d/tx_isp_t41_kernel_compat.h" || fail "kmalloc without the gfp translation"
+grep -q 'void \*p = __kmalloc(size, flags);' "$d/tx_isp_t41_recovered.c" || fail "private_kmalloc passes 4.4 gfp numbers on"
+grep -q 'define __kmalloc(size, flags) kmalloc(size, t41_compat_gfp(flags))' "$d/tx_isp_t41_kernel_compat.h" || fail "kmalloc without the gfp translation"
 {
 	printf '#include <stdint.h>\ntypedef uint32_t u32; typedef uint32_t gfp_t;\n#define __force\n'
 	printf '#define GFP_KERNEL 0xcc0u\n#define GFP_ATOMIC 0x820u\n#define __GFP_ZERO 0x100u\n'
