@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-31: T21: the first picture after boot has the right white balance (openimp #2693)
+
+- In the first stream after the module load the white balance crept from the gains of the bin to the measured ones (gc2053: red 23 % too
+  strong at first, more than 16 pictures). It now takes the measured gains with the first statistics, as stock (`first_frame` = 1).
+- Tests: `check_t21_start_values_2693` compares all writable data of the module with the stock module (T21 and T30). No camera test yet.
+
 ## 2026-12-31: T41: the colours stay right after a live flip (openimp #2670)
 
 - With some sensors (jxf37, cv2003, os02h10 and others) the Bayer order follows the sensor flip. Stock writes the new order at the next interrupt
