@@ -65,7 +65,8 @@ static void ctx_build(u8 *ctx, u32 par, u32 st, u32 hw, u32 tbl)
 
 static void gen(u8 *par, u8 *stt, const u8 *sec, u32 tbl)
 {
-	u32 i, x, y, os, fp, rows, cols, mode = rnd() % 16;
+	static u32 ncase;
+	u32 i, x, y, os, fp, rows, cols, near, mode = rnd() % 16;
 
 	if (sec)
 		memcpy(par, sec, PARB);
@@ -81,6 +82,11 @@ static void gen(u8 *par, u8 *stt, const u8 *sec, u32 tbl)
 	}
 	fp = 8 + rnd() % 6;
 	os = rnd() % 12 ? 6 + rnd() % 6 : rnd() % 40;
+	/* every 16th case: os 0 and phases 4 to 9 left out, so the reference points and the spec samples give neighbouring
+	 * gw_map values (with os > 0 both are multiples of 1 << os and never differ by one) */
+	near = ++ncase % 16 == 7;
+	if (near)
+		os = 0;
 	p16(par, 3306, fp);
 	p16(par, 3308, os);
 	rows = rnd() % 8 ? 1 + rnd() % 32 : rnd() % 33;
@@ -291,6 +297,13 @@ static void gen(u8 *par, u8 *stt, const u8 *sec, u32 tbl)
 		if (rnd() % 3 == 0)
 			for (j = 0; j < 514; j++)
 				p16(stt, 28764 + 2 * j, rnd() % 5 ? 1 + rnd() % 256 : rnd());
+		if (near) {
+			u32 k = 1 + rnd() % 250;
+
+			p32(par, 292, 0);
+			for (j = 0; j < 514; j++)
+				p16(stt, 28764 + 2 * j, k + rnd() % 3);
+		}
 	}
 	/* phase 6 inputs: merge radius, slots kept from the last frame (mostly empty) */
 	{
