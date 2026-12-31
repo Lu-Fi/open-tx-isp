@@ -1,0 +1,8 @@
+# Which CHECK_TARGETS check-par may leave out when their inputs did not change (README.check-select.md).
+# One class per line; a target that no class names always runs.  Binary tests (CHECK_TESTS) always run.
+#   name <shell pattern>    target name
+#   list <make variable>    targets in that variable of tests/Makefile
+#   recipe <text>           targets whose recipe holds this text
+name *_oracle
+list ORACLES
+recipe --mutate

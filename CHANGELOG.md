@@ -102,6 +102,16 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Every unload with `fast_start=1` lost 108 bytes (the frame source). `tx_isp_subdev_deinit` frees both arrays now, as the stock module
   (0x1296c..0x12998), also for sensor modules. Guard `t23_pad_free_2681_check`.
 
+## 2026-12-31: tests: check-par can leave out vendor oracles and mutant runs whose inputs did not change (openimp #2671, tests only)
+
+- `make -C tests check-par CHECK_SEL=select CHECK_SEL_STORE=<file>` leaves out a vendor oracle or mutant run when a green run of exactly
+  the same inputs is on record. The inputs come from a trace of that run: every file read, every directory listed, every path looked for
+  and not found, the expanded recipe, the environment and the check scripts. Anything unknown means the unit runs.
+- Left-out units are named with their record (`ORACLE-RES <unit> unchanged <record>`), counted on their own line and never as passed or
+  skipped. Without `CHECK_SEL` everything runs as before; all ordinary tests always run.
+- `unit_select_selftest` changes one input at a time (header, `driver/common`, conf, reference, flag, compiler, environment, record) and
+  fails when a unit is left out wrongly. Details: `tests/README.check-select.md`.
+
 ## 2026-12-31: tests: the check of the skip count makes its own skips (openimp #2664, tests only)
 
 - `skip_count_1635_check` failed on machines with the T32 reference data (`T32_ORACLE_REF`): the two oracles it expects to be skipped ran
