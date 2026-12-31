@@ -24,7 +24,8 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-31: T40: the local contrast starts from the right curves (openimp #2678)
 
 - The rate limiter of the ADR block curves started one knee too low (0, 8, 16, ... instead of 8, 16, 32, ...; stock
-  `tisp_adr_main_init` 0x57a78). The plain C version of the ADR chain (a4cf15b94) had lost the offset.
+  `tisp_adr_main_init` 0x57a78). The first translation of the ADR init had lost the offset; the
+  reference of `t40_bitexact_host` came from it and is corrected too.
 - Effect at the first start after the module load: shadows up to half as bright on the curve, mid-tones 25 to 33 % lower, fading
   over about 100 pictures. Bright scenes hide it.
 - Oracle `oracle_t40_adr_start.py`, stock init against ours: red before, equal now; 60 emulated frames with day / night switches
