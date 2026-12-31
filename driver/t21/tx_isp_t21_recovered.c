@@ -5354,7 +5354,7 @@ static unsigned char __attribute__((aligned(4))) AFParam_PointPos[8] = {
 static unsigned char __attribute__((aligned(4))) tparams_day[0x15380];
 /* Filled at init: tparams_prefix_init, then t21_builtin_bank_load(). */
 static unsigned char __attribute__((aligned(4))) tparams_night[0x15380];
-static uintptr_t (*flicker_hz)();
+static uintptr_t flicker_hz = 50;	/* stock .data 0x45100 */
 static unsigned char custom_eff[0x1e8];
 static unsigned char sensor_info[76];
 static unsigned char __attribute__((aligned(4))) mdns_ratio[360];

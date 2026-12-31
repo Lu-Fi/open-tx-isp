@@ -19,6 +19,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - An idle main channel (stream off and on inside one session) keeps the mode as before.
 - Emulator and host proof only, camera check owed. Test: `check_t40_night_restart_2690` (8 mutants).
 
+## 2026-12-31: T21: the exposure follows the mains frequency after a frame rate change (openimp #2694)
+
+- A frame rate change before the first anti-flicker setting kept the table of the bin (30 fps): 338 instead of 281 lines at 15 fps, so dark
+  bands were possible under 50 Hz light. The driver starts with 50 Hz like stock, T23 and T31. No camera test yet.
+
 ## 2026-12-31: T21: the first picture after boot has the right white balance (openimp #2693)
 
 - In the first stream after the module load the white balance crept from the gains of the bin to the measured ones (gc2053: red 23 % too
