@@ -48,6 +48,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Host oracle `oracle_t41_dnrefresh_1906.py` against the stock module on a real sensor bin, 144 cases per block: DMSC 114
   mismatches before, 0 now; CDNS, YDNS, YSP and SDNS were equal. Not run on a camera.
 
+## 2026-12-31: T31: the colour blocks start with the exposure and colour temperature of the stock module (openimp #2689)
+
+- After the module load CCM and BCSH worked with EV 64 / 0 and colour temperature 9984 / 0 until the first events; stock starts with 400 and
+  6000. In a bright scene (EV up to 40) the BCSH never took the real EV over. Emulator proof, no camera test yet.
+- Test: `t31_start_evct_2689_check` with `oracle_t31_start_evct.py`.
+
 ## 2026-12-31: T23: the tuning bin decides about colour correction and noise reduction blocks (openimp #2687, #2688)
 
 - Register 0xc: the driver always switched BCSH (bit 16, brightness / contrast / saturation / hue) on and took the bit for the temporal

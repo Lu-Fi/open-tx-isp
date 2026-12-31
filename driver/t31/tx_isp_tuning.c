@@ -908,8 +908,8 @@ static uint32_t bcsh_Svalue_base[4] = { 0x400, 0x400, 0x400, 0x400 };
 static int32_t bcsh_HMatrix[9];
 static uint32_t bcsh_Offset0[3] = { 0x03c0, 0x0400, 0x0400 };
 static uint32_t bcsh_Offset1[3] = { 0x0440, 0x0400, 0x0400 };
-static uint32_t bcsh_ev_current;
-static uint32_t bcsh_ct_current;
+static uint32_t bcsh_ev_current = 400 << 10;	/* stock .data 0x27954 / 0x27950, until the first EV / CT event */
+static uint32_t bcsh_ct_current = 6000;
 /* OEM data_b53d4/data_b53d8/data_b53dc drive the optional 0x8050 HLSP ramp. */
 static uint8_t bcsh_hue_scaled = 0x3c;
 
@@ -1415,8 +1415,8 @@ static struct class *isp_tuning_class = NULL;
 static dev_t isp_tuning_devno;
 
 /* Global ISP State Variables - Used across multiple functions */
-uint32_t data_9a454 = 0x10000;  /* Current EV value - global cache */
-uint32_t data_9a450 = 0x2700;   /* Current CT value - global cache */
+uint32_t data_9a454 = 400 << 10;	/* Current EV value - global cache; start value: stock .data 0x27794 */
+uint32_t data_9a450 = 6000;		/* Current CT value - global cache; start value: stock .data 0x27790 */
 
 #include "tx_isp_t31_wdr_control.h"
 static struct t31_wdr_ev wdr_ev;
@@ -7648,14 +7648,6 @@ static int tiziano_bcsh_update(struct isp_tuning_data *tuning)
                                      bcsh_Cxl, bcsh_Cxh, bcsh_Cyl, bcsh_Cyh };
     uint32_t *const dst[8] = { &bcsh_Svalue_base[0], &bcsh_Svalue_base[1], &bcsh_Svalue_base[2], &bcsh_Svalue_base[3],
                                &bcsh_C[1], &bcsh_C[2], &bcsh_C[3], &bcsh_C[4] };
-
-    /* not in the vendor: before the first EV / CT event, take them from the tuning state */
-    if (tuning) {
-        if (bcsh_ev_current == 0)
-            bcsh_ev_current = tuning->bcsh_ev;
-        if (bcsh_ct_current == 0)
-            bcsh_ct_current = tuning->wb_temp;
-    }
 
     t31_bcsh_update(bcsh_ev_current, bcsh_ct_current, bcsh_EvList_now, src, dst);
 
