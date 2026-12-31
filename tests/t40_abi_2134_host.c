@@ -119,6 +119,7 @@ static void *bank_copy(void *d, const void *s, size_t n)
 	return memcpy(d, s, n);
 }
 #define memcpy bank_copy
+static void t40_runmode_bank_loaded(void) { }	/* check_t40_night_restart_2690.sh */
 #include "load.inc"
 #undef memcpy
 
