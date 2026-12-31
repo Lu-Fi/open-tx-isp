@@ -35,7 +35,7 @@ PY
 }
 mut 'dr1 = r + rad > 9 ? 9 - r : rad' 'dr1 = r + rad > 9 ? 8 - r : rad'
 mut 'dc0 = c < rad ? -c : -rad' 'dc0 = c < rad ? -c : 1 - rad'
-mut 'for (dc = dc0; dc <= dc1; dc++) {' 'for (dc = dc0; dc <= dc1; dc++) { if (c + dc < 0 || c + dc > 17 || r + dr < 0 || r + dr > 9) continue;'
+mut 'sum += (u32)p[dc] * w[dc];' '{ if (c + dc < 0 || c + dc > 17 || r + dr < 0 || r + dr > 9) continue; sum += (u32)p[dc] * w[dc]; }'
 echo "t33_defogcost_host: mutations $NM detected, $NF not detected"
 [ $NF = 0 ] || exit 1
 echo "t33_defogcost_host: ok"
