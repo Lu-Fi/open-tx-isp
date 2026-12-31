@@ -17763,9 +17763,14 @@ static int regtrace_t23_source_lsc_write_tuning_startup(void)
     return ret;
 }
 
+/*
+ * Zone sizes of the statistics grid.  The AE spreads the rest of the division over the first zones, the stock AWB
+ * (tiziano_awb_init 0x20418) leaves it out: every zone has size / 2 / 15 (openimp #2688).
+ */
 static int regtrace_t23_source_write_stats_grid(uint32_t base,
                                                 uint32_t width,
-                                                uint32_t height)
+                                                uint32_t height,
+                                                bool spread_rest)
 {
     uint32_t dimensions[2];
     uint32_t offsets[2] = { 0x08U, 0x18U };
@@ -17775,7 +17780,7 @@ static int regtrace_t23_source_write_stats_grid(uint32_t base,
     dimensions[1] = height >> 1;
     for (axis = 0; axis < ARRAY_SIZE(dimensions); ++axis) {
         uint32_t cell = dimensions[axis] / 15U;
-        uint32_t remainder = dimensions[axis] % 15U;
+        uint32_t remainder = spread_rest ? dimensions[axis] % 15U : 0U;
         unsigned int word_index;
 
         if (!cell || cell + !!remainder > 0xffU)
@@ -17807,7 +17812,7 @@ static void regtrace_t23_source_ae_write_stats_startup(void)
     system_reg_write(0xa004U, 0xf001f001U);
     ret = regtrace_t23_source_write_stats_grid(
         0xa000U, regtrace_t23_source_sensor_width,
-        regtrace_t23_source_sensor_height);
+        regtrace_t23_source_sensor_height, true);
     if (ret) {
         regtrace_t23_source_ae_hlil_status = -ret;
         printk(KERN_ERR
@@ -17883,7 +17888,7 @@ static void regtrace_t23_source_awb_write_stats_startup(void)
     system_reg_write(0xb004U, input_cfg);
     ret = regtrace_t23_source_write_stats_grid(
         0xb000U, regtrace_t23_source_sensor_width,
-        regtrace_t23_source_sensor_height);
+        regtrace_t23_source_sensor_height, false);
     if (ret) {
         regtrace_t23_source_awb_hlil_status = -ret;
         printk(KERN_ERR
@@ -18627,7 +18632,7 @@ restore:
  * taking them from the IQ bank flags.  Startup applies them after reading
  * the bank mask; a day/night, custom-mode or bin switch rebuilds 0xc from
  * the new bank (as the OEM does) and must apply them again, or blocks the
- * driver parks (ADR, defog, an unloaded MDNS/SDNS) follow the raw bank
+ * driver parks (ADR, defog, an unloaded SDNS) follow the raw bank
  * flags and run with parameters that were never loaded.
  *
  * forced_on:  blocks that stay bypassed whatever the bank says.
@@ -18653,12 +18658,10 @@ static uint32_t regtrace_t23_source_bypass_forced_on(void)
     if (regtrace_t23_source_sharpen_parked())
         mask |= BIT(14);
 
-    if (regtrace_t23_source_park_uninitialized_mdns ||
-        !regtrace_t23_source_mdns_tuning_init)
-        mask |= BIT(16);
+    /* MDNS has no bit here: it is parked in 0x7810 (tisp_mdns_bypass). */
     if (!regtrace_t23_source_sdns_tuning_init ||
         !regtrace_t23_source_sdns_internal_enable)
-        mask |= BIT(15);
+        mask |= BIT(17);
     if (!regtrace_t23_source_adr_tuning_init ||
         (!regtrace_t23_source_adr_internal_enable &&
          !regtrace_t23_source_adr_oem))
@@ -18674,12 +18677,6 @@ static uint32_t regtrace_t23_source_bypass_forced_off(void)
 {
     uint32_t mask = 0;
 
-    if (!regtrace_t23_source_park_uninitialized_mdns &&
-        regtrace_t23_source_mdns_tuning_init)
-        mask |= BIT(16);
-    if (regtrace_t23_source_sdns_tuning_init &&
-        regtrace_t23_source_sdns_internal_enable)
-        mask |= BIT(15);
     if (regtrace_t23_source_adr_tuning_init &&
         regtrace_t23_source_adr_internal_enable &&
         !regtrace_t23_source_adr_oem)
@@ -18691,9 +18688,9 @@ static uint32_t regtrace_t23_source_bypass_forced_off(void)
      * the T23 IMPISPModuleCtl layout, DPC is bit 4; the sc2336 night bank
      * sets bit 2, both banks set bit 9: stock corrects colour in BCSH
      * (bcsh_ccm_en, tisp_s_ccm_attr -> tisp_bcsh_set_attr while bit 9 is
-     * set; tisp_ct_update skips tisp_ccm_ct_update then). */
-    if (regtrace_t23_source_ydns_tuning_init)
-        mask |= BIT(17);
+     * set; tisp_ct_update skips tisp_ccm_ct_update then).
+     * YDNS (15), BCSH (16) and SDNS (17) follow the bank as well: the
+     * sc1a4t and gc1084 night banks switch BCSH off (openimp #2687). */
     if (regtrace_t23_source_defog_tuning_init &&
         regtrace_t23_source_defog_internal_enable &&
         !regtrace_t23_source_adr_oem)
@@ -53509,15 +53506,16 @@ static void regtrace_t23_source_dn_params_refresh(const char *reason)
     if (failed) {
         /*
          * Stock bit layout: LSC 6 (tiziano_lsc_init, tisp_ct_update), CLM
-         * 13 and BCSH 16 (tisp_ct_update, tisp_s_ccm_attr), ADR 7 and
+         * 13 and BCSH 16 (tisp_ct_update, tisp_s_ccm_attr), YDNS 15 and
+         * SDNS 17 (IMPISPModuleCtl; measured, openimp #137), ADR 7 and
          * defog 11 (tisp_long_ev_update), DPC 4 (IMPISPModuleCtl; bit 2 is
          * the AWB gain stage and must not be bypassed for a DPC failure).
          */
         static const uint8_t block_bit[13] = {
             5,  /* GIB */     10, /* gamma */   6,  /* LSC */
-            4,  /* DPC */     17, /* YDNS */    0xff, /* DMSC */
-            16, /* BCSH */    13, /* CLM */     16, /* MDNS */
-            15, /* SDNS */    7,  /* ADR */     11, /* defog */
+            4,  /* DPC */     15, /* YDNS */    0xff, /* DMSC */
+            16, /* BCSH */    13, /* CLM */     0xff, /* MDNS, see below */
+            17, /* SDNS */    7,  /* ADR */     11, /* defog */
             14, /* sharpen */
         };
         uint32_t bypass = 0;
@@ -53529,6 +53527,10 @@ static void regtrace_t23_source_dn_params_refresh(const char *reason)
         if (bypass)
             system_reg_write(0x0cU, system_reg_read(0x0cU) | bypass);
     }
+    /* the gain refresh above switched the MDNS on again (0x7810) */
+    if (regtrace_t23_source_mdns_initialized &&
+        ((failed & BIT(8)) || regtrace_t23_source_park_uninitialized_mdns))
+        tisp_mdns_bypass(1);
 
     /* a clean refresh is a progress note (quiet unless t23_runtime_trace) */
     if (failed || ret)
