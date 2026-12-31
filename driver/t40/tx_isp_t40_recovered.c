@@ -202,6 +202,31 @@ static unsigned int t40_ae_speed_delay T40AES;
 module_param_named(ae_speed_delay, t40_ae_speed_delay, uint, 0444);
 MODULE_PARM_DESC(ae_speed_delay, "ae_speed=4: loop delay the last light changes measured, AE runs, 0 = not known (read-only)");
 
+/* openimp #1161 oimp_flicker_plus: state and code at the end of the file, sections of their own like ae_speed */
+#define T40FLK __attribute__((section(".t40flk")))
+static int t40_flk_detect T40FLK;
+module_param_named(ae_flicker_detect, t40_flk_detect, int, 0644);
+MODULE_PARM_DESC(ae_flicker_detect, "oimp_flicker_plus: 1 = look for mains flicker (stock detector and band detector, observer only), 0 = off (default)");
+static int t40_flk_auto T40FLK;
+module_param_named(antiflicker_auto, t40_flk_auto, int, 0644);
+MODULE_PARM_DESC(antiflicker_auto, "oimp_flicker_plus, with antiflicker on: 1 = integration time below one mains period while no bands are seen, 2 = choose 50 / 60 Hz from the bands, 3 = both, 0 = off (default)");
+static unsigned int t40_flk_hold T40FLK;
+module_param_named(antiflicker_auto_hold, t40_flk_hold, uint, 0644);
+MODULE_PARM_DESC(antiflicker_auto_hold, "oimp_flicker_plus: AE runs a decision stands (0 = 1500)");
+static unsigned int t40_flk_out[6] T40FLK;	/* stock flag, stock figure, band mains, band level, mains chosen, short allowed */
+module_param_named(ae_flicker_state, t40_flk_out[0], uint, 0444);
+MODULE_PARM_DESC(ae_flicker_state, "oimp_flicker_plus: 1 = the stock detector sees flicker (read-only)");
+module_param_named(ae_flicker_figure, t40_flk_out[1], uint, 0444);
+MODULE_PARM_DESC(ae_flicker_figure, "oimp_flicker_plus: figure of the stock detector, threshold 30 (read-only)");
+module_param_named(ae_band_hz, t40_flk_out[2], uint, 0444);
+MODULE_PARM_DESC(ae_band_hz, "oimp_flicker_plus: mains of the bands in the picture, 0 = none (read-only)");
+module_param_named(ae_band_level, t40_flk_out[3], uint, 0444);
+MODULE_PARM_DESC(ae_band_level, "oimp_flicker_plus: brightness change between the rows, 1/4096 (read-only)");
+module_param_named(antiflicker_auto_hz, t40_flk_out[4], uint, 0444);
+MODULE_PARM_DESC(antiflicker_auto_hz, "oimp_flicker_plus: mains chosen instead of the application's, 0 = the application's (read-only)");
+module_param_named(antiflicker_auto_short, t40_flk_out[5], uint, 0444);
+MODULE_PARM_DESC(antiflicker_auto_short, "oimp_flicker_plus: 1 = integration time below one mains period allowed now (read-only)");
+
 static int isp_ch0_pre_dequeue_time;
 module_param(isp_ch0_pre_dequeue_time, int, 0444);
 MODULE_PARM_DESC(isp_ch0_pre_dequeue_time, "isp pre dequeue time, unit ms");
@@ -49429,6 +49454,9 @@ static int t40_f3a_bank_parse(void)
 static noinline void t40_ae_speed_update(struct t40_aet_bank *b);	/* end of file (T40-LAYOUT) */
 static noinline uint32_t t40_ae_speed_step(const struct t40_aet_bank *b, const uint32_t *evl, const uint32_t *tgl,
 					   struct t40_aet_tune *st, uint32_t ev, uint32_t luma, const uint32_t *band);
+static noinline void t40_flk_frame(const uint32_t *s0, const uint32_t *s1, const uint32_t *s2, const uint16_t *rowh,
+				   const uint16_t *colw, uint32_t rows, uint32_t cols);	/* openimp #1161 */
+static noinline uint32_t t40_flk_af_step(uint32_t step, bool *normal);
 static bool t40_ae_af_enable T40C2 = true;     /* antiflicker in the frame AE (SetAntiFlickerAttr) */
 module_param_named(t40_ae_af_enable, t40_ae_af_enable, bool, 0644);
 
@@ -49786,6 +49814,8 @@ ae_meter:
                 spin_unlock_irqrestore(&t40_ae_hw_lock, iflags);
                 for (z = 0; z < T40_AE_ZONES; z++)
                     wz[z] = t40_ae_weight_on ? f3a_weight[z] : b->w[z];
+                if (READ_ONCE(t40_flk_detect) || READ_ONCE(t40_flk_auto))   /* openimp #1161, default off */
+                    t40_flk_frame(s[0], s[1], s[2], rowh, colw, rows, cols);
             } else {
             for (k = 0; k < T40_AE_ZONE_N; k++) {
                 rowh[k] = (uint16_t)rh;
@@ -49882,6 +49912,8 @@ ae_meter:
         ag_fixed = ex.again_manual != 0;
         dg_fixed = ex.ispdgain_manual != 0;
         af_step = regtrace_t40_ae_af_step(&af_normal);
+        if (READ_ONCE(t40_flk_auto))
+            af_step = t40_flk_af_step(af_step, &af_normal);   /* openimp #1161, default off */
         if (af_step > max_it)
             af_step = 0;
         /* #84: OEM ceiling = highest rung <= max_it + 20, clamped to max_it (Eufy 50 Hz: 2241, legacy 1800) */
@@ -66526,6 +66558,76 @@ static noinline __attribute__((noclone)) uint32_t t40_ae_speed_step(const struct
 	t40_ae_speed_attacks = t40_ae_fast_st.attacks;
 	t40_ae_speed_delay = t40_ae_fast_st.delay;
 	return ev;
+}
+
+/* openimp #1161 oimp_flicker_plus: the stock detector (linked but never called in the stock module) and the band detector */
+#include "../common/tx_isp_flicker.h"
+#include "tx_isp_t40_band.h"
+static struct tx_isp_flicker t40_flk_st T40FLK;
+static struct t40_band t40_band_st T40FLK;
+static uint32_t t40_flk_zone[TX_ISP_FLK_ZONES] T40FLK, t40_flk_row[T40_BAND_COLS][T40_BAND_ROWS] T40FLK;
+static uint32_t t40_flk_it T40FLK, t40_flk_still T40FLK, t40_flk_mains T40FLK, t40_flk_jif T40FLK;
+
+/* one set of hardware zone sums (rows x cols, 15 words a row) */
+static noinline __attribute__((noclone)) void t40_flk_frame(const uint32_t *s0, const uint32_t *s1, const uint32_t *s2,
+	const uint16_t *rowh, const uint16_t *colw, uint32_t rows, uint32_t cols)
+{
+	static const uint32_t para[4] = { 30, 30, 14, 5 };	/* tisp_ae_init fliker_para */
+	uint32_t r, c, v, it = READ_ONCE(regtrace_ae_soft_cur_it), lps = regtrace_t40_lines_per_s(), now = (uint32_t)jiffies;
+	uint32_t hold = READ_ONCE(t40_flk_hold) ? READ_ONCE(t40_flk_hold) : TX_ISP_FLK_AUTO_HOLD, mains = t40_flk_mains;
+	int mode = READ_ONCE(t40_flk_auto);
+
+	if (rows != T40_BAND_ROWS || cols != T40_BAND_ROWS || !rowh[0])
+		return;
+	if (now - t40_flk_jif > 2U * HZ) {	/* switched on, or a new session */
+		memset(&t40_flk_st, 0, sizeof(t40_flk_st));
+		memset(&t40_band_st, 0, sizeof(t40_band_st));
+	}
+	t40_flk_jif = now;
+	memset(t40_flk_row, 0, sizeof(t40_flk_row));
+	for (r = 0; r < T40_BAND_ROWS; r++)
+		for (c = 0; c < T40_BAND_ROWS; c++) {
+			uint32_t area = (uint32_t)rowh[r] * colw[c];
+
+			v = area ? (s0[r * 15U + c] + s1[r * 15U + c] + s2[r * 15U + c]) / area : 0U;
+			t40_flk_zone[r * 15U + c] = v;
+			/* the sums carry more than 8 bit of a zone: Q8 mean, five zones a third */
+			t40_flk_row[c / 5U][r] += area ? (s0[r * 15U + c] + s1[r * 15U + c] + s2[r * 15U + c]) / (area / 51U ? area / 51U : 1U) : 0U;
+		}
+	tx_isp_flicker_frame(&t40_flk_st, para, t40_flk_zone, TX_ISP_FLK_ZONES, 1, hold);
+	t40_flk_still = it == t40_flk_it ? t40_flk_still + 1U : 0U;
+	t40_flk_it = it;
+	/* the application changed the mains: its choice counts again */
+	if (mode > 0 && t40_band_st.pick == mains)
+		t40_band_st.pick = 0;
+	mains = t40_band_st.pick ? t40_band_st.pick : mains;
+	t40_band_run(&t40_band_st, t40_flk_row, lps, 2U * rowh[0], it, mode > 0 ? mains : 0U,
+		     mains ? t40_ae_af_lines(lps, mains) : 0U, mode > 0 ? (uint32_t)mode & 3U : 0U, t40_flk_still >= 5U, hold);
+	if (t40_flk_st.flag && t40_band_st.open) {
+		t40_band_st.open = 0;
+		t40_band_st.hold = hold;
+	}
+	t40_flk_out[0] = t40_flk_st.flag;
+	t40_flk_out[1] = t40_flk_st.figure;
+	t40_flk_out[2] = t40_band_st.hz;
+	t40_flk_out[3] = t40_band_st.level;
+	t40_flk_out[4] = t40_band_st.pick;
+	t40_flk_out[5] = t40_band_st.open;
+}
+
+/* the antiflicker grid the AE uses: step = the application's (0 = off, stays off) */
+static noinline __attribute__((noclone)) uint32_t t40_flk_af_step(uint32_t step, bool *normal)
+{
+	uint32_t lps = regtrace_t40_lines_per_s(), s60 = t40_ae_af_lines(lps, 60U);
+
+	t40_flk_mains = !step ? 0U : step == s60 ? 60U : 50U;
+	if (!step || (uint32_t)jiffies - t40_flk_jif > 2U * HZ)
+		return step;
+	if (t40_band_st.pick)
+		step = t40_ae_af_lines(lps, t40_band_st.pick);
+	if (t40_band_st.open)
+		*normal = false;
+	return step;
 }
 
 

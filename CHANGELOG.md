@@ -256,6 +256,18 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `t23_flow_mutate`, `t40_flow_mutate`, `t41_flow_mutate` plant the faults of `mutants.txt` (not part of the check).
 - Found: #2681, #2684, #2685 (fixed) and #2690 (T40: a restart in night mode, open).
 
+## 2026-12-31: T40: mains flicker is found also where the bands stand still (openimp #1161)
+
+- OIMP Plus, default off. The stock module contains a flicker detector and never calls it. Here it runs (`ae_flicker_detect=1`), but it
+  compares two pictures and sees nothing when the bands stand still, as at 20 fps under 50 or 60 Hz light - what the Eufy runs. A second
+  detector compares the rows with an older picture and sees those too (`ae_band_hz`).
+- `antiflicker_auto=2`: with antiflicker on, the 50 / 60 Hz choice follows the bands in the picture. `antiflicker_auto=1`: the exposure may
+  go below one mains period (bright daylight, stock clips there) while no bands are seen. 3 = both. Without bands nothing changes.
+- Limits: if the camera clock follows the mains exactly, bands from the wrong setting are not found. Under very bright mains light mode 1
+  tries again now and then, each time for well under a second, with growing pauses.
+- Host tested: the stock detector byte for byte against `tx-isp-t40.ko` (1920 runs), 24 synthetic lamps found within 13 s, no change in 32
+  scenes of ten minutes without flicker, 10 mutants. Not run on a camera; the light-box lamps do not flicker.
+
 ## 2026-12-31: tests: the check of the skip count makes its own skips (openimp #2664, tests only)
 
 - `skip_count_1635_check` failed on machines with the T32 reference data (`T32_ORACLE_REF`): the two oracles it expects to be skipped ran
