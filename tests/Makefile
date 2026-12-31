@@ -6256,6 +6256,11 @@ t40_ccm_dn_1931_check:
 	sh ./check_t40_ccm_dn_1931.sh --mutate
 CHECK_TARGETS += t40_ccm_dn_1931_check
 
+.PHONY: t40_ccm_session_2628_check
+t40_ccm_session_2628_check:
+	sh ./check_t40_ccm_session_2628.sh --mutate
+CHECK_TARGETS += t40_ccm_session_2628_check
+
 # openimp #1931: T40 defog at night, day-bank values only for the lumas the day frames contained (frozen stock output)
 .PHONY: t40_defog_seen_1931_check
 t40_defog_seen_1931_check:

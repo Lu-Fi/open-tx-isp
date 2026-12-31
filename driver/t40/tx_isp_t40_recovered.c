@@ -12635,6 +12635,9 @@ static int regtrace_isp_block_init_once(const char *where)
         int ccm_ret;
 
         mutex_lock(&t40_ccm_state_lock);
+        /* stock writes the luma blend 0xb018..0xb020 only after a module load: its init leaves this byte at 0 (openimp #2628) */
+        if (stMainCcmOuter_lit && pstMainCcmOri_lit[2])
+            *(uint8_t *)(uintptr_t)pstMainCcmOri_lit[2] = 1;
         ccm_ret = (int)regtrace_ccm_main_init_lit();
         mutex_unlock(&t40_ccm_state_lock);
         if (!ccm_ret)

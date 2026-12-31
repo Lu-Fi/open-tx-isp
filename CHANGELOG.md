@@ -106,6 +106,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 - Every unload with `fast_start=1` lost 108 bytes (the frame source). `tx_isp_subdev_deinit` frees both arrays now, as the stock module
   (0x1296c..0x12998), also for sensor modules. Guard `t23_pad_free_2681_check`.
+## 2026-12-31: T40: the luma blend of the colour matrix acts in every session (openimp #2628)
+
+- The registers 0xb018, 0xb01c and 0xb020 were written only by the first ISP start after a module load. A streamer restart left
+  them at the reset values, so the colour matrix ignored the luma blend of the tuning bank. Stock has the same fault
+  (`tisp_ccm_main_init` 0x6ffd8 clears its flag byte at 0x7010c and nothing sets it again before the next start); ours writes
+  them at every start now (beyond vendor, `docs/BEYOND_VENDOR.md`).
+- `t40_ccm_session_2628_check`: three sessions on the real functions, red on the old code (4 mutants). Not run on a camera yet.
 
 ## 2026-12-31: tests: the check of the skip count makes its own skips (openimp #2664, tests only)
 
