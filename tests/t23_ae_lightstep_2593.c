@@ -118,6 +118,16 @@ int main(int argc, char **argv)
 		dark_ = 0;
 	}
 	ended = 0;
+	/* a black short start goes back to the kept exposure: a later white picture still cuts it, a dark one never raises it */
+	for (set_at = 0; !old && set_at < 2; set_at++) {
+		struct tx_isp_ae_start s = { 0 };
+		unsigned int num, den;
+
+		tx_isp_ae_start_arm(&s, 0);
+		if (!tx_isp_ae_start_probe(&s, 1000, 1, 100000) || tx_isp_ae_start_judge(&s, 1, 60, 640, 0) != 100000 ||
+		    tx_isp_ae_start_step(&s, set_at ? 700 : 20, 60, 640, 1, 0, &num, &den) != (set_at ? TX_ISP_AES_SCALE : TX_ISP_AES_LAW))
+			bad = 1, printf("FAIL: black start, then mean %d\n", set_at ? 700 : 20);
+	}
 	for (set_at = 1; !old && set_at <= 9; set_at++)	/* openimp #2627: a restart in the same light with a setting in its first runs */
 		for (set_kind = 1; set_kind <= 2; set_kind++)
 			for (pause_s = 0; pause_s <= 2; pause_s++)

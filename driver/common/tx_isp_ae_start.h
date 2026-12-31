@@ -80,6 +80,13 @@ static inline void tx_isp_ae_start_on(struct tx_isp_ae_start *s, unsigned long n
 #ifndef TX_ISP_AES_NIGHT	/* T32 / T33 have their own */
 #define TX_ISP_AES_NIGHT	8U
 #endif
+/*
+ * What a black short start (mean 0 or 1) leads to.  0: the kept exposure, white if the room is only dim.  1: the exposure
+ * for mean 1, never too bright; a dark room gets there in one or two more steps.
+ */
+#ifndef TX_ISP_AES_CLIMB
+#define TX_ISP_AES_CLIMB	0
+#endif
 
 static inline int tx_isp_ae_start_probe(struct tx_isp_ae_start *s, unsigned int lines, unsigned int gain,
 					unsigned int kept)
@@ -116,7 +123,7 @@ static inline unsigned int tx_isp_ae_start_judge(struct tx_isp_ae_start *s, unsi
 		s->cuts = TX_ISP_AES_CUTS;	/* no further step: the stock law goes on from it */
 		return s->kept;
 	}
-	if (mean == 1) {	/* black, tells nothing more: the kept exposure, a white picture still takes it back */
+	if (mean == 1 && !TX_ISP_AES_CLIMB) {	/* black, tells nothing more: the kept exposure, a white picture still takes it back */
 		s->black = 1;
 		return s->kept;
 	}

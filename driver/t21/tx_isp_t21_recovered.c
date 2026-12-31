@@ -24027,6 +24027,7 @@ static void t21_ae_session_start(u32 height, u32 width)
 		res[3] = T21_AES_PROBE << q;
 	}
 	t21_ae_result_send();
+	*(u32 *)(void *)oem_expt_first_frame = 1;	/* #2650: fill the delay lines, no digital gain of the last session */
 	t21_ae_start_first = true;
 	t21_ae_start_send = true;
 }

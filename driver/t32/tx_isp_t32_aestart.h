@@ -7,11 +7,18 @@
  * R + 624 = longest integration time, X = EV in Q sh.
  */
 #define TX_ISP_AES_NIGHT	4U	/* .136 in the cellar: 6 x the longest integration time, light on: 4 white pictures */
+#define TX_ISP_AES_CLIMB	1
 #include "../common/tx_isp_ae_start.h"
 #include "tx_isp_t32_stats.h"
 #include "tx_isp_t32_aekeep.h"
 
 #define T32_AES_CLIP	160U	/* mean (8 bit) of a clipped picture */
+/* the short start: this part of the longest integration time (.122, cellar light: the whole one was 3.7 x too long) */
+#ifdef TX_ISP_T33
+#define T32_AES_SHORT	2U
+#else
+#define T32_AES_SHORT	1U
+#endif
 static struct tx_isp_ae_start t32_aes;
 static unsigned int t32_aes_wait;	/* runs until a new exposure shows in the statistics */
 
@@ -41,7 +48,7 @@ static inline u32 t32_ae_start_expo(struct t32_ae_keep *k, u32 width, u32 height
 				    u32 again, u32 wait, unsigned long now, u32 hz)
 {
 	t32_u64 ev;
-	u32 i;
+	u32 i, lines = max_it / T32_AES_SHORT;
 
 	t32_aes.armed = 0;
 	tx_isp_ae_start_on(&t32_aes, now, hz);
@@ -51,16 +58,16 @@ static inline u32 t32_ae_start_expo(struct t32_ae_keep *k, u32 width, u32 height
 	t32_aes_wait = wait;
 	tx_isp_ae_start_arm(&t32_aes, wait);
 	ev = t32_ld64(k->R, 0) >> 10;
-	if (ev >> 32 || !tx_isp_ae_start_probe(&t32_aes, max_it, 1, (u32)ev))
+	if (ev >> 32 || !tx_isp_ae_start_probe(&t32_aes, lines, 1, (u32)ev))
 		return t32_ae_keep_expo(expo, max_it);
 	for (i = 0; i < 10; i++)	/* long EV, then integration time, total / digital / analog gain of the last runs */
 		t32_wr64(k->R, 8 * i, (t32_u64)t32_aes.probe << 10);
 	for (i = 208; i < 368; i += 4)
 		t32_wr32(k->R, i, 1 << 10);
-	t32_wr32(k->R, 576, max_it);
+	t32_wr32(k->R, 576, lines);
 	t32_wr32(k->R, 580, 1 << 10);
 	t32_wr32(k->R, 588, 1 << 10);
-	return max_it | again << 16;
+	return lines | again << 16;
 }
 
 /*

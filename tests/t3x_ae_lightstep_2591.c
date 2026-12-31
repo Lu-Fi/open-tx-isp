@@ -14,15 +14,17 @@ typedef unsigned long long u64;
 #include "t32/tx_isp_t33_aealg.h"
 #define WAIT 5U
 #define FLOOR 256
+#define SHORT 2		/* the short start: this part of the longest integration time */
 #else
 #include "t32/tx_isp_t32_aechain.h"
 #define WAIT 3U
 #define FLOOR 0
+#define SHORT 1
 #endif
 #define TARGET 60U
 #define LAT ((int)WAIT)
 static u8 T[4096], B[16384], R[4096], P[4096], w[64];
-static int bad;
+static int bad, max_dark;
 static double ev(void) { return t32_ld32(R, 576) * (t32_ld32(R, 580) / 1024.0) * (t32_ld32(R, 588) / 1024.0); }
 static void hist(void) { t32_wr32(B, 7616, t32_ld32(R, 576)); t32_wr32(B, 7620, t32_ld32(R, 580)); t32_wr32(B, 7628, t32_ld32(R, 588)); }
 /* a stream start as the driver does it: the kept state, t32_ae_start_expo before the ISP runs; the sensor word it returns */
@@ -103,8 +105,8 @@ static void scene(const char *n, u32 it, u32 ag, u32 dg, double lines, unsigned 
 		hist();
 	}
 	printf("%-16s %s white %2d dark %2d settled at %2d (EV %.0f of %.0f)\n", n, old ? "stock law" : "new", white, dark, settle + 1, ev(), lines);
-	if (white > max_white || dark || settle >= max_settle) {
-		printf("FAIL: %s: at most %d white, 0 dark, settled by %d\n", n, max_white, max_settle);
+	if (white > max_white || dark > max_dark || settle >= max_settle) {
+		printf("FAIL: %s: at most %d white, %d dark, settled by %d\n", n, max_white, max_dark, max_settle);
 		bad = 1;
 	}
 }
@@ -115,35 +117,38 @@ static void words(void)
 
 	pause_j = LONG;
 	v = start(1310, 32768, 8192, 1300);
-	if (v != (1300 | 5 << 16) || t32_aes.probe != 1300 || t32_aes.kept != 1300 * 256)
+	if (v != (1300 / SHORT | 5 << 16) || t32_aes.probe != 1300 / SHORT || t32_aes.kept != 1300 * 256)
 		bad = 1, printf("FAIL: night: word %#x probe %u kept %u\n", v, t32_aes.probe, t32_aes.kept);
 	for (i = 0; i < 10; i++)
-		if (t32_ld64(K.R, 8 * i) != 1300 << 10 || t32_ld32(K.R, 248 + 4 * i) != 1024 || t32_ld32(K.R, 288 + 4 * i) != 1024 || t32_ld32(K.R, 328 + 4 * i) != 1024)
+		if (t32_ld64(K.R, 8 * i) != 1300 / SHORT << 10 || t32_ld32(K.R, 248 + 4 * i) != 1024 || t32_ld32(K.R, 288 + 4 * i) != 1024 || t32_ld32(K.R, 328 + 4 * i) != 1024)
 			bad = 1, printf("FAIL: delay line %u\n", i);
-	if (t32_ae_start(0, R, 10, 1300 << 10, 1, 40, &num, &den) != TX_ISP_AES_SCALE || num != 1300 * 256 || den != 1300)
-		bad = 1, printf("FAIL: still dark: %u / %u\n", num, den);
-	/* a black short start: back to the kept exposure, a later white picture still cuts it, a dark one never raises it */
+	/* a black short start: the exposure for mean 1 (40 x), then the statistics of it decide, up to 8 x per step */
 	for (i = 0; i < 2; i++) {
 		int act;
 
-		start(1310, 32768, 8192, 1300);
-		t32_ae_start(0, R, 10, 1300 << 10, 1, 40, &num, &den);
-		for (v = 0; v < WAIT && t32_ae_start(0, R, 10, (u64)1300 << 18, i ? 200 : 5, 40, &num, &den) == TX_ISP_AES_HOLD; v++)
+		v = start(1310, 32768, 8192, 1300);
+		if (t32_ae_start(0, R, 10, 1300 << 10, i, 40, &num, &den) != TX_ISP_AES_SCALE || num != 1300 / SHORT * 40 || den != 1300 / SHORT)
+			bad = 1, printf("FAIL: black, mean %u: %u / %u\n", i, num, den);
+		for (v = 0; v < WAIT && t32_ae_start(0, R, 10, (u64)1300 * 40 << 10, 2, 40, &num, &den) == TX_ISP_AES_HOLD; v++)
 			;
-		act = t32_ae_start(0, R, 10, (u64)1300 << 18, i ? 200 : 5, 40, &num, &den);
-		if (v != WAIT || act != (i ? TX_ISP_AES_SCALE : TX_ISP_AES_LAW) || !t32_aes.armed != !i)
-			bad = 1, printf("FAIL: black start, then mean %u: wait %u act %d armed %u\n", i ? 200 : 5, v, act, t32_aes.armed);
+		act = t32_ae_start(0, R, 10, (u64)1300 * 40 << 10, 2, 40, &num, &den);
+		if (v != WAIT || act != TX_ISP_AES_SCALE || num != 40 || den != 5)
+			bad = 1, printf("FAIL: black start, then mean 2: wait %u act %d %u / %u\n", v, act, num, den);
 	}
+	/* a kept exposure of up to 1.5 x that one is taken at once */
+	start(1310, 40 << 10, 1024, 1300);
+	if (t32_ae_start(0, R, 10, 1300 << 10, 1, 40 * SHORT, &num, &den) != TX_ISP_AES_SCALE || num != 1300 * 40 || den != 1300 / SHORT)
+		bad = 1, printf("FAIL: still dark: %u / %u\n", num, den);
 	/* the short start ends before its first statistics, restarts 2 s later: short again, the exposure held back is not lost */
 	v = start(1310, 32768, 8192, 1300);
 	pause_j = 200;
 	for (i = 0; i < 2; i++) {
 		v = stream(2560, 1300, v);
-		if (v != (1300 | 5 << 16) || t32_aes.probe != 1300 || t32_aes.kept != 1300 * 256)
+		if (v != (1300 / SHORT | 5 << 16) || t32_aes.probe != 1300 / SHORT || t32_aes.kept != 1300 * 256)
 			bad = 1, printf("FAIL: restart of a short start: word %#x probe %u kept %u\n", v, t32_aes.probe, t32_aes.kept);
 	}
-	if (t32_ae_start(0, R, 10, 1300 << 10, 1, 40, &num, &den) != TX_ISP_AES_SCALE || num != 1300 * 256 || den != 1300)
-		bad = 1, printf("FAIL: restart, still dark: %u / %u\n", num, den);
+	if (t32_ae_start(0, R, 10, 1300 << 10, 20, 40, &num, &den) != TX_ISP_AES_SCALE || num != 1300 / SHORT * 2)
+		bad = 1, printf("FAIL: restart, judged: %u / %u\n", num, den);
 	if (stream(2560, 1300, 1300 | 9 << 16) != (1300 | 9 << 16) || t32_aes.probe)
 		bad = 1, printf("FAIL: restart after the judged one\n");
 	pause_j = LONG;
@@ -166,7 +171,7 @@ static void pauses(void)
 	for (i = 0; i < sizeof(c) / sizeof(c[0]); i++) {
 		jiffies = c[i].t0; pause_j = c[i].pause;
 		v = start(1310, 32768, 8192, 1310);
-		if (v != (c[i].keep ? 1310 | 77 << 16 : 1310 | 5 << 16) || t32_ld32(K.R, 580) != (c[i].keep ? 32768 : 1024) ||
+		if (v != (c[i].keep ? 1310 | 77 << 16 : 1310 / SHORT | 5 << 16) || t32_ld32(K.R, 580) != (c[i].keep ? 32768 : 1024) ||
 		    !t32_aes.probe != c[i].keep || !t32_aes.brief == c[i].keep)
 			bad = 1, printf("FAIL: pause %lu: word %#x probe %u brief %u\n", c[i].pause, v, t32_aes.probe, t32_aes.brief);
 	}
@@ -177,11 +182,11 @@ static void pauses(void)
 	pause_j = 200; start(1310, 32768, 8192, 1310);
 	tx_isp_ae_start_off(&t32_aes, jiffies); jiffies += 3000; tx_isp_ae_start_off(&t32_aes, jiffies);
 	v = t32_ae_start_expo(&K, 2560, 1440, 30, 1310, 1310 | 77 << 16, 5, WAIT, jiffies, 100);
-	if (v != (1310 | 5 << 16))
+	if (v != (1310 / SHORT | 5 << 16))
 		bad = 1, printf("FAIL: second stream-off: %#x\n", v);
 	start(1310, 32768, 8192, 1310);
 	v = t32_ae_start_expo(&K, 2560, 1440, 30, 1310, 1310 | 77 << 16, 5, WAIT, jiffies, 100);
-	if (v != (1310 | 5 << 16))
+	if (v != (1310 / SHORT | 5 << 16))
 		bad = 1, printf("FAIL: unknown pause: %#x\n", v);
 	start(1310, 32768, 8192, 1310); start(1310, 2048, 1024, 1310);
 	if (t32_aes.brief)
@@ -258,7 +263,11 @@ int main(int argc, char **argv)
 	scene("12 x brighter", 1310, 4096, 1024, 437, LONG, old, 2 * LAT + 1, 2 * LAT + 3);	/* 4 x the longest time: kept */
 	scene("lit room", 1310, 6 << 10, 1024, 780, LONG, old, 0, LAT + 3);	/* .136 in the cellar, 2026-12-30 */
 	scene("20 x, dim", 1310, 32768, 8192, 1310 * 13, LONG, old, 0, LAT + 3);
-	scene("3 x, dim", 1310, 32768, 8192, 1310 * 80, LONG, old, LAT + 1, 3 * LAT + 4);	/* the short start is black */
+	scene("3 x, dim", 1310, 32768, 8192, 1310 * 80, LONG, old, 0, 3 * LAT + 4);	/* the short start is black (openimp #2591: was white then) */
+	max_dark = LAT + 1;	/* the price: one more step in a room that is still dark */
+	scene("same dark room", 1310, 32768, 8192, 1310 * 256, LONG, old, 0, 2 * LAT + 4);
+	max_dark = 0;
+	scene("cellar light", 1310, 32768, 8192, 354, LONG, old, SHORT > 1 ? 0 : LAT + 1, SHORT > 1 ? LAT + 3 : 2 * LAT + 3);	/* .122: 365 of 1350 lines */
 	scene("380 x brighter", 1310, 32768, 8192, 884, LONG, old, 0, LAT + 3);
 	scene("100 x brighter", 1310, 32768, 8192, 3300, LONG, old, 0, LAT + 3);
 	scene("2000 x brighter", 1310, 32768, 8192, 160, LONG, old, 2 * LAT + 2, 3 * LAT + 3);

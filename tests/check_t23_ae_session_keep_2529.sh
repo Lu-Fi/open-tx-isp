@@ -84,7 +84,7 @@ static void ck(const char *n, uint32_t f0, uint32_t it, uint32_t ag, uint32_t dg
 	}
 }
 static void run_ae(uint32_t it, uint32_t ag, uint32_t dg, uint32_t code)
-{ flag[0] = 0; t23_ae_start.probe = 0; /* judged */ res[0] = it; res[1] = ag; res[2] = dg; res[3] = 7; t23_aelift_it = it; t23_aelift_again = code; }
+{ flag[0] = flag[9] = 0; t23_ae_start.probe = 0; /* judged */ res[0] = it; res[1] = ag; res[2] = dg; res[3] = 7; t23_aelift_it = it; t23_aelift_again = code; }
 static void pause_(unsigned long t) { t23_aelift_stream_off(); jiffies += t; t23_aelift_session_open(); t23_aelift_start(); }
 int main(void)
 {
@@ -94,10 +94,13 @@ int main(void)
 	run_ae(2994, 1632, 1025, 200);
 	/* a stream restart inside the session resumes, no fast approach */
 	t23_aelift_start(); ck("restart", 0, 2994, 1632, 1025, 2994, 200);
+	if (flag[9]) { printf("restart: delay lines filled\n"); bad = 1; }
 	run_ae(2994, 1632, 1025, 200);
 	/* new session: last exposure for the AE and the sensor, fast approach */
 	t23_aelift_session_open(); t23_aelift_start(); ck("second", 1, 2994, 1632, 1025, 2994, 200);
 	if (!t23_ae_start.armed || t23_ae_start.wait != 3) { printf("light step not armed (#2593)\n"); bad = 1; }
+	/* #2650: the first AE run fills the gain delay lines (vendor 0x4acec: IspAeFlag[9]), else the digital gain of the night is on */
+	if (flag[9] != 1) { printf("delay lines not filled (#2650)\n"); bad = 1; }
 	if (res[3] != 7) { printf("short words not carried\n"); bad = 1; }
 	/* a tool that opens and closes the node between two streamers does not lose it */
 	run_ae(500, 1024, 1024, 128);
@@ -122,6 +125,7 @@ int main(void)
 	/* vendor start */
 	init_ret = 0; t23_ae_session_keep = 0; run_ae(500, 1024, 1024, 128);
 	t23_aelift_session_open(); t23_aelift_start(); ck("keep 0", 0, 1, 1024, 1024, 0, 0);
+	if (flag[9]) { printf("vendor start: delay lines filled\n"); bad = 1; }
 	if (t23_aelift_mutex) { printf("mutex %d\n", t23_aelift_mutex); bad = 1; }
 	return bad;
 }
@@ -146,6 +150,7 @@ m() {	# name sed-expr
 }
 m default-off 's/^static unsigned int t23_ae_session_keep = 1;/static unsigned int t23_ae_session_keep = 0;/'
 m no-fast 's/\[0\] = 1;	\/\* stock fast approach/[0] = 0;	\/* stock fast approach/'
+m stale-gain 's/^	((uint32_t \*)(void \*)oem_IspAeFlag)\[9\] = 1;$//'
 m no-result 's/^	memcpy(oem__ae_result, carry, sizeof(oem__ae_result));$//'
 m no-sensor-it 's/t23_aelift_it = t23_aelift_last\[0\];/(void)0;/'
 m no-sensor-again 's/t23_aelift_again = t23_aelift_last\[1\];/(void)0;/'
@@ -168,4 +173,4 @@ sed '/^            t23_aelift_stream_off();/d' "$C" > "$W/c.c"
 offguard "$C" && ! offguard "$W/c.c" || { echo "$N: stream-off call not guarded"; bad=1; }
 sed '/memset(t23_aelift_last, 0/d' "$C" > "$W/c.c"
 guard "$W/c.c" && { echo "$N: mutation 'unbind' NOT caught"; bad=1; }
-[ $bad -eq 0 ] && echo "$N: 22 mutations caught"; exit $bad
+[ $bad -eq 0 ] && echo "$N: 23 mutations caught"; exit $bad
