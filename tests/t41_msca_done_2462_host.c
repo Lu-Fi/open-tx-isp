@@ -26,6 +26,8 @@ static int t41_kernel_data_ptr(const void *p) { return p != NULL; }
 static void t41_heapwatch_mark(const char *s) { }
 static void t41_note(const char *f, ...) { }
 static void t41_apply_pending_day_night(char *core) { dn_calls++; }
+struct t41_sync_core;
+static void t41_isr_bayer_change(struct t41_sync_core *core) { (void)core; }	/* #2670, has its own check */
 static void tisp_ae_get_fps(int ch, uintptr_t out) { *(uint32_t *)out = 0x000a00fa; }
 static int queue_work(int wq, int *w) { works++; return 1; }
 static void tisp_msca_addr_fifo_write(uint32_t ch, uint32_t y, uint32_t uv) { refills++; }
