@@ -956,7 +956,12 @@ static void t41_fr(uint32_t id, uint32_t a, uint32_t b)
 	wmb();
 }
 
-static int t41_defer_vic_irq = 1;
+/*
+ * Bring-up switches: hold one producer of the input back until the first
+ * output starts.  Off = stock: CSI, VIC and sensor start once, in that order,
+ * at the video stream-on, in every session (openimp #2684).
+ */
+static int t41_defer_vic_irq;
 t41_bringup_param(t41_defer_vic_irq, int, 0);
 t41_bringup_param_desc(t41_defer_vic_irq,
 		 "defer VIC IRQ enable while isolating pre-buffer capture locks");
@@ -974,7 +979,7 @@ t41_bringup_param(t41_vic_frame_sync_work, int, 0);
 t41_bringup_param_desc(t41_vic_frame_sync_work,
 		 "schedule recovered sensor frame-sync work from VIC interrupt bit 0x10");
 
-static int t41_defer_vic_start = 1;
+static int t41_defer_vic_start;
 t41_bringup_param(t41_defer_vic_start, int, 0);
 t41_bringup_param_desc(t41_defer_vic_start,
 		 "defer VIC capture programming until frame-channel stream-on");
@@ -996,12 +1001,12 @@ t41_bringup_param(t41_defer_isp_fw_thread, int, 0);
 t41_bringup_param_desc(t41_defer_isp_fw_thread,
 		 "defer the ISP firmware event worker until capture is active");
 
-static int t41_defer_sensor_start = 1;
+static int t41_defer_sensor_start;
 t41_bringup_param(t41_defer_sensor_start, int, 0);
 t41_bringup_param_desc(t41_defer_sensor_start,
 		 "defer sensor video stream until frame-channel stream-on");
 
-static int t41_defer_csi_start = 1;
+static int t41_defer_csi_start;
 t41_bringup_param(t41_defer_csi_start, int, 0);
 t41_bringup_param_desc(t41_defer_csi_start,
 		 "defer CSI receiver programming until frame-channel stream-on");
@@ -1018,8 +1023,8 @@ module_param(t41_video_link_dry_run, int, 0644);
 MODULE_PARM_DESC(t41_video_link_dry_run,
 		 "resolve and inspect video-pad links without mutating pad state");
 
-/* Activate deferred producers only after the first frame buffer has crossed
- * the newly connected graph.  Bits: CSI=1, VIC-start=2, VIC-IRQ=4,
+/* Which producers held back by a t41_defer_* bring-up switch start with the
+ * first output.  Bits: CSI=1, VIC-start=2, VIC-IRQ=4,
  * ISP/IPC=8, sensor=16, firmware-worker=32. */
 static unsigned int t41_late_start_mask = 63;
 module_param(t41_late_start_mask, uint, 0);
@@ -7548,26 +7553,19 @@ int64_t vic_frame_channel_set_fmt(uintptr_t chan_addr, uintptr_t fmt_addr)
 	return 0;
 }
 
-/*
- * Bypass input start (isp_bypass_graph=1 only).  The open driver defers the
- * CSI receiver, the VIC, its interrupt and the sensor stream until the first
- * output is started; that late start lives in ispcore_frame_channel_streamon,
- * which a bypassed channel never reaches (its stream-on is the VIC
- * frame-channel op).  Without this the VIC MDMA was armed but no line ever
- * arrived (camera: 0 raw frames, no oops).  Same gate and flags as the ISP
- * output path; the MSCA/tuning replays of that path are output-specific and
- * not needed for raw capture.
- */
 static int t41_video_s_stream_late(void);
-static int t41_sensor_fps_reapply(void);
-static int t41_start_isp_fw_thread_late(void);
 
-static int t41_bypass_input_start(void)
+/*
+ * Start the producers a bring-up switch held back at the video stream-on.
+ * Nothing held back = they already run: a second pass would reset the live CSI
+ * receiver (openimp #2684).
+ */
+static int t41_input_start_late(void)
 {
-	int ret = tx_isp_t41_capture_start_begin(t41_video_stream_vinum);
-
-	if (ret <= 0)
-		return ret;
+	if (t41_defer_csi_start <= 0 && t41_defer_vic_start <= 0 &&
+	    t41_defer_vic_irq <= 0 && t41_defer_isp_start <= 0 &&
+	    t41_defer_sensor_start <= 0)
+		return 0;
 	if (t41_late_start_mask & 0x01)
 		t41_defer_csi_start = 0;
 	if (t41_late_start_mask & 0x02)
@@ -7578,7 +7576,25 @@ static int t41_bypass_input_start(void)
 		t41_defer_isp_start = 0;
 	if (t41_late_start_mask & 0x10)
 		t41_defer_sensor_start = 0;
-	ret = t41_video_s_stream_late();
+	return t41_video_s_stream_late();
+}
+
+/*
+ * Bypass input start (isp_bypass_graph=1 only): a bypassed channel never
+ * reaches ispcore_frame_channel_streamon, its stream-on is the VIC
+ * frame-channel op.  Same gate as the ISP output path; the MSCA/tuning
+ * replays of that path are output-specific and not needed for raw capture.
+ */
+static int t41_sensor_fps_reapply(void);
+static int t41_start_isp_fw_thread_late(void);
+
+static int t41_bypass_input_start(void)
+{
+	int ret = tx_isp_t41_capture_start_begin(t41_video_stream_vinum);
+
+	if (ret <= 0)
+		return ret;
+	ret = t41_input_start_late();
 	if (!ret && !t41_defer_sensor_start)
 		t41_sensor_fps_reapply();
 	if (!ret && (t41_late_start_mask & 0x20))
@@ -40692,18 +40708,7 @@ int32_t ispcore_frame_channel_streamon(void *chan)
         ret = tx_isp_t41_capture_start_begin(t41_video_stream_vinum);
         if (ret <= 0)
             return ret;
-        if (t41_late_start_mask & 0x01)
-            t41_defer_csi_start = 0;
-        if (t41_late_start_mask & 0x02)
-            t41_defer_vic_start = 0;
-        if (t41_late_start_mask & 0x04)
-            t41_defer_vic_irq = 0;
-        if (t41_late_start_mask & 0x08)
-            t41_defer_isp_start = 0;
-        if (t41_late_start_mask & 0x10)
-            t41_defer_sensor_start = 0;
-
-        ret = t41_video_s_stream_late();
+        ret = t41_input_start_late();
         if (!ret && !t41_defer_sensor_start)
             t41_sensor_fps_reapply();
         if (!ret && channel_index < 3 && t41_safe_msca_start <= 0) {
@@ -40753,8 +40758,7 @@ int32_t ispcore_frame_channel_streamon(void *chan)
             t41_apply_stock_awb_stats_profile();
         if (!ret)
             t41_apply_stock_awb_gains();
-        /* Sensor stream-on and its initial gain notification run inside
-         * t41_video_s_stream_late().  Those callbacks refresh the
+        /* Sensor stream-on and its initial gain notification refresh the
          * gain-dependent YDNS/YSP/SDNS/LCE words after their early tisp_init
          * image was installed.  Replay the same measured stock snapshot at
          * this late boundary so the first captured frame sees a coherent
@@ -42451,9 +42455,9 @@ int ispcore_video_s_stream(void *sd_arg, int32_t *stream_arg)
             continue;
 
         /*
-         * The outer video stream path deliberately delays producers until
-         * frame-channel streamon has primed the MSCA address FIFOs.  The
-         * ispcore child fan-out must honor that delay as well: slot 2 is the
+         * Bring-up switch t41_defer_sensor_start: the outer video stream path
+         * delays producers until frame-channel streamon has primed the MSCA
+         * address FIFOs.  This fan-out must honor that as well: slot 2 is the
          * VIN/sensor subdevice.  Starting it during the early pass leaves the
          * sensor sending RAW10 for roughly 200 ms before the deferred CSI
          * receiver is enabled.  CSI then locks at an arbitrary point in a
