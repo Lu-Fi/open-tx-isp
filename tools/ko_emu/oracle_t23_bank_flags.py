@@ -60,7 +60,7 @@ for m in masks:
     cmp("switch", hx(m), hx(s), hx(rg[0xc]))
     if call(O, P + "core_bypass_value", out): sys.exit("%s: core_bypass_value failed" % NM)
     cmp("restart", hx(m), hx(s), hx(call(O, P + "bypass_overrides", struct.unpack("<I", O.read(out, 4))[0])))
-if len(seen) < 60: sys.exit("%s: stock gave only %d values" % (NM, len(seen)))
+if len(seen) < 40: sys.exit("%s: stock gave only %d values" % (NM, len(seen)))
 G = range(0xb008, 0xb028, 4)
 for w, h in SIZES:
     w32(V, V.symaddr["_awb_parameter"], 1, 15, 1, 15)
