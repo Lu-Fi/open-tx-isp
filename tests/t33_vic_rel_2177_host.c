@@ -28,6 +28,7 @@ static int t33_vic_hold;
 static u32 t32_flip_vic_rel = 0x4440;
 static struct { u32 requests, applied, mode, holds, releases, deferred, stop_releases; } t33_flip_st;
 static struct { u32 calls, holds, ipc_waits, ipc_timeouts; } t33_binsw_st, t32_binsw_st;
+static void t32_bayer_release(void) { }	/* tested by check_t32_flip_bayer_2680.sh */
 REL_BODIES
 static int fails;
 #define CHECK(c, ...) do { if (!(c)) { printf("FAIL: " __VA_ARGS__); printf("\n"); fails++; } } while (0)

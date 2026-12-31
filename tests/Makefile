@@ -5317,6 +5317,13 @@ t32_fcopen_1927_check:
 t33_vic_rel_2177_check:
 	CC="$(CC)" sh ./check_t33_vic_rel_2177.sh ../driver
 
+# openimp #2680: T32 / T33 write the Bayer order after a live sensor flip; vendor run with T32_OEM_KO / T33_OEM_KO
+.PHONY: t32_flip_bayer_2680_check
+CHECK_TARGETS += t32_flip_bayer_2680_check
+t32_flip_bayer_2680_check:
+	sh ./check_t32_flip_bayer_2680.sh ../driver
+	sh ./check_t32_flip_bayer_2680.sh ../driver --mutate
+
 # T32/T33 ISP soft reset = vendor private_reset_tx_isp_module (openimp #2178, host model + mutants)
 t32_srbc_2178_check:
 	CC="$(CC)" sh ./check_t32_srbc_2178.sh ../driver

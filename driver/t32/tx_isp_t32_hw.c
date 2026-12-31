@@ -2685,14 +2685,10 @@ static void t33_stats_sample(void)
  * (0x1e0 bit 4) down and then writes 0x4440 back to both VICs (0x4410 when the sensor attribute's data
  * type +0x94 is 2: module 0x2fc8-0x2ff4, lw a0,148(attr); li v0,2; bne -> 17472, else 17424; openimp #2177)
  * (t33_vic_hold_tick) and
- * notifies 0x1000009.  That notify (ispcore_core_ops_ioctl 0x1000009: mbus_to_bayer_write for an
- * input whose synced video_in +48 flag is set) rewrites the bayer of the unchanged mbus code: the
- * T33 sensors keep the code and move the bayer phase themselves (cv2005 register 0x3028), so it is
- * not run here.  Without the count the VICs stay on 0x4444 and the ISP gets no frame (device, #669).
+ * notifies 0x1000009 (t32_bayer_release).  Without the count the VICs stay on 0x4444 and the ISP gets no frame (device, #669).
  * T32 (openimp #689): the same flow in tx-isp-t32.ko (tx_isp_core_shvflip 0xc4ee8, ispcore_irq_fd_work0
  * entry 5 at core +0x540 / +0x544, vic_core_ops_ioctl 0x1000007, isp_vic_interrupt_service_routine);
- * its release picks 0x4410 / 0x4440 the same way.  The
- * T32 sensors keep the mbus code on a flip as well (gc4653: register 0x0101 only).
+ * its release picks 0x4410 / 0x4440 the same way.
  */
 static DEFINE_SPINLOCK(t33_flip_lock);
 static u32 t33_flip_pend, t33_flip_mode;
@@ -2708,6 +2704,54 @@ static struct {
 	u32 sns_frames;			/* #898: the sensor's last drop_frame answer (msg[1]; 0 = no answer) */
 #endif
 } t33_flip_st;
+
+/*
+ * Bayer order after a flip (openimp #2680).  With some sensors (os02g10, cv2003, os02h10) the order follows the flip:
+ * they sync a new media bus code with mbus_change = 1.  When the hold ends the vendor notifies 0x1000009:
+ * ispcore_core_ops_ioctl (T32 0xbbe7c, T33 0x1036fc) writes the order of the synced code into the low byte of the
+ * top register 0x78 (T33: word 8 of list 33) and clears the flag.  Sensors that keep their code: same value again.
+ */
+static u32 t32_bayer_code, t32_bayer_change;	/* under t33_flip_lock */
+
+void t32_hw_bayer_sync(u32 code, u32 change)
+{
+	unsigned long fl;
+
+	spin_lock_irqsave(&t33_flip_lock, fl);
+	t32_bayer_code = code;
+	t32_bayer_change = change;
+	spin_unlock_irqrestore(&t33_flip_lock, fl);
+}
+
+static void t32_bayer_release(void)
+{
+	static const u8 order[4] = { 1, 3, 2, 0 };	/* BGGR GBRG GRBG RGGB, 20 codes from 0x5200 (mbus_to_bayer_write) */
+	unsigned long fl;
+	u32 code, change, sel;
+
+	spin_lock_irqsave(&t33_flip_lock, fl);
+	code = t32_bayer_code;
+	change = t32_bayer_change;
+	if (change == 1)
+		t32_bayer_change = 0;
+	spin_unlock_irqrestore(&t33_flip_lock, fl);
+	if (change != 1)
+		return;
+	if (code - T32_MBUS_SBGGR8 >= 20) {
+		isp_printf(2, "tx-isp-t32: no Bayer order for format 0x%08x\n", code);
+		return;
+	}
+#ifdef TX_ISP_T33
+	sel = ipcCfgMode ? 8 : 0x78;
+	tisp_reg_write_t33(0, T33_MOD_TOP, sel,
+			   (tisp_reg_read_t33(0, T33_MOD_TOP, sel) & ~0xffU) | order[code & 3]);
+	if (t33_st_isp_init_par_mode[226] == 1)
+		tisp_rcfg_module_cfg_trig(0, T33_MOD_TOP);
+#else
+	sel = 0x78;
+	isp_wr(sel, (isp_rd(sel) & ~0xffU) | order[code & 3]);
+#endif
+}
 
 /* isp_vic_interrupt_service_routine, frame start (0x1e0 bit 4) with the hold armed: count down, release */
 static void t33_vic_hold_tick(u32 sta)
@@ -2727,6 +2771,7 @@ static void t33_vic_hold_tick(u32 sta)
 	if (rel) {
 		t32_vic_wr(0, 0x1a8, t32_flip_vic_rel);
 		t32_vic_wr(1, 0x1a8, t32_flip_vic_rel);
+		t32_bayer_release();
 	}
 }
 

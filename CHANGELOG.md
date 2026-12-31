@@ -90,6 +90,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - The bring-up switches `t41_defer_*` (only in builds with `TX_ISP_T41_BRINGUP_PARAMS`) are off by default now.
 - Oracle `oracle_t41_session_2684.py`: two sessions and the four close states, stock against ours; guard `t41_session_2684_check`.
 
+## 2026-12-31: T32, T33: right colours after a live flip with sensors that change their Bayer order (openimp #2680; host tested)
+
+- With some sensors (os02g10, cv2003, os02h10) the Bayer order follows the flip. The driver did not write the new order, so red and blue
+  were swapped until the next stream start. It is written when the sensor flip is released, as in the stock modules (core ioctl
+  0x1000009, T32 0xbbe7c, T33 0x1036fc). gc4653 and cv2005 (T33) keep their order and look as before.
+- `t32_flip_bayer_2680_check`: driver code against both stock modules, 600 cases each.
+
 ## 2026-12-31: tests: the check of the skip count makes its own skips (openimp #2664, tests only)
 
 - `skip_count_1635_check` failed on machines with the T32 reference data (`T32_ORACLE_REF`): the two oracles it expects to be skipped ran
