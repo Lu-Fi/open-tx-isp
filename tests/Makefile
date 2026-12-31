@@ -6676,6 +6676,12 @@ ORACLES += t41_dev1906_check
 t41_dev1906_check:
 	sh ./check_t41_dev1906.sh --mutate
 
+CHECK_TARGETS += t41_dnrefresh_1906_check
+ORACLES += t41_dnrefresh_1906_check
+.PHONY: t41_dnrefresh_1906_check
+t41_dnrefresh_1906_check:
+	sh ./check_t41_dnrefresh_1906.sh --mutate
+
 # openimp #2610: T40 default bin path and SwitchBin name are copied, never a format; formats are constants
 .PHONY: t40_bin_path_2610_check
 CHECK_TARGETS += t40_bin_path_2610_check
