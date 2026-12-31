@@ -48,6 +48,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Host oracle `oracle_t41_dnrefresh_1906.py` against the stock module on a real sensor bin, 144 cases per block: DMSC 114
   mismatches before, 0 now; CDNS, YDNS, YSP and SDNS were equal. Not run on a camera.
 
+## 2026-12-31: T31: the defog keeps its values at a day / night switch (openimp #2679)
+
+- At every switch the driver set the air light and transmission of all 180 defog blocks back to their load values, for the frame at the
+  switch. The stock module (`tx-isp-t31.ko` 0x450a0) keeps the values of the last picture; now ours does too. Emulator proof, no camera test yet.
+- Tests: `t31_defog_dn_keep_2679_check` with `oracle_t31_defog_dn_keep.py`.
+
 ## 2026-12-31: tests: the check of the skip count makes its own skips (openimp #2664, tests only)
 
 - `skip_count_1635_check` failed on machines with the T32 reference data (`T32_ORACLE_REF`): the two oracles it expects to be skipped ran
