@@ -6695,6 +6695,13 @@ ORACLES += t41_dnrefresh_1906_check
 t41_dnrefresh_1906_check:
 	sh ./check_t41_dnrefresh_1906.sh --mutate
 
+# openimp #2669: the T41 white balance gets the plain EV like every other block (stock 0x321e8)
+CHECK_TARGETS += t41_awb_ev_2669_check
+ORACLES += t41_awb_ev_2669_check
+.PHONY: t41_awb_ev_2669_check
+t41_awb_ev_2669_check:
+	sh ./check_t41_awb_ev_2669.sh --mutate
+
 # openimp #2610: T40 default bin path and SwitchBin name are copied, never a format; formats are constants
 .PHONY: t40_bin_path_2610_check
 CHECK_TARGETS += t40_bin_path_2610_check
