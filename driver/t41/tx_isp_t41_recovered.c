@@ -30541,9 +30541,12 @@ int32_t tisp_dmsc_deinit(int32_t channel)
  */
 int32_t tisp_dmsc_dn_params_refresh(uint32_t channel)
 {
-    ((int32_t (*)(uint32_t))(uintptr_t)tisp_dmsc_all_reg_refresh)(channel);
+    /* stock 0x42534: a1 = the gain of the last refresh (info +8), openimp #1906 */
+    uint32_t *info = t41_dmsc_info_checked(channel);
 
-    return 0;
+    if (!info)
+        return -ENODEV;
+    return t41_dmsc_refresh_checked(channel, info[2] <= (16U << 16) ? info[2] : 0, 1);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000042534 origin=fragment_seed original=tisp_dmsc_param_array_get */
