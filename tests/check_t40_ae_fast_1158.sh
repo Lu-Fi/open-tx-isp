@@ -50,6 +50,8 @@ if [ "$1" = --mutate ] || [ "$2" = --mutate ]; then
 	mut $R 's/static int t40_ae_speed_mode T40AES;/static int t40_ae_speed_mode T40AES = 4;/' default
 	mut $R 's/t40_ae_speed_run == TX_ISP_AE_SPEED_LATCOMP ?$/t40_ae_speed_run ?/' select
 	mut $R '/^\t\tmode = 0;.*the stock words/d' words
+	mut $R '/t40_ae_fast_st.n = 0;/d' history
+	mut $R '/t40_ae_fast_st.delay = 0;/d' forget-delay
 	wait
 	cat "$o"/*
 	[ -n "$(cat "$o"/*)" ] && bad=1
@@ -68,6 +70,9 @@ grep -q '^static int t40_ae_speed_mode T40AES;$' "$c" || no "ae_speed default is
 grep -A2 'ev1 = judge == T40_AEK_RESTART ? ev0 :' "$c" | tr -d '\n' | grep -q 't40_ae_speed_run == TX_ISP_AE_SPEED_LATCOMP ? *t40_ae_speed_step(&f3a_bank, f3a_evl, f3a_tgl, &t40_ae_tune_st, ev0, t40_ae_oem_diag\[1\], f3a_band) :$' || no "step selection"
 grep -A2 't40_ae_speed_run == TX_ISP_AE_SPEED_LATCOMP ?' "$c" | grep -q '^ *t40_aet_tune2(&f3a_bank, f3a_evl, f3a_tgl, &t40_ae_tune_st, ev0, t40_ae_oem_diag\[1\], f3a_band);$' || no "stock step"
 grep -A1 'if (mode == TX_ISP_AE_SPEED_LATCOMP)' "$c" | grep -q 'mode = 0;' || no "the fast law does not run on the stock words"
+sw=$(grep -A3 'if (mode != t40_ae_speed_run) {' "$c")
+echo "$sw" | grep -q 't40_ae_fast_st.n = 0;' || no "a switch keeps the old exposure history"
+echo "$sw" | grep -q 't40_ae_fast_st.delay = 0;' || no "a switch keeps the measured loop delay"
 grep -q 'ev = t40_ae_fast_step(&t40_ae_fast_st, b, evl, tgl, st, ev, luma, band, b->mp48\[10\]);' "$c" || no "loop delay is not the bank depth"
 w=$(mktemp -d)
 if ${CC:-cc} -O1 -Wall -Werror -DAE_TARGET_H="\"$d/t40/tx_isp_t40_ae_target.h\"" -DAE_FAST_H="\"$d/t40/tx_isp_t40_ae_fast.h\"" -o "$w/t" "$here/t40_ae_fast_host.c" -lm; then
