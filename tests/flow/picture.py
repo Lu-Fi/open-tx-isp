@@ -8,7 +8,8 @@ block is visible, whoever hands it on.  After each frame every ISP register and 
 stock module; what may differ is listed with its reason in picture_known.txt.
 The brightness of a frame follows from the exposure the same module wrote to the sensor before, so both control loops are
 closed."""
-import random
+import math, random, zlib
+from unicorn import UC_HOOK_MEM_WRITE
 from restart import *
 ISP = 0x13300000
 
@@ -19,7 +20,23 @@ class Cam(Streamer):
     # emulator does not have (own oracle)
     ST = (1 << 0 | 1 << 3 | 1 << 4 | 1 << 5 | 1 << 7 | 1 << 8 | 1 << 9 | 1 << 10, 1 << 4 | 1 << 18 | 1 << 20 | 1 << 25 | 1 << 29, 0)
 
-    def __init__(self, soc, d, binf, extra=None): self.stock = extra is not None; super().__init__(soc, d, binf, extra)
+    def __init__(self, soc, d, binf, extra=None): self.stock = extra is not None; super().__init__(soc, d, binf, extra); self.boot_ports()
+    PORTS = {'t41': (0x50024, 0x50304)}
+
+    def boot_ports(self):
+        self.port = {p: [] for p in self.PORTS.get(self.soc, ())}; self.burst = {}
+        for p in self.port: self.k.e.uc.hook_add(UC_HOOK_MEM_WRITE, lambda u, acc, a, n, v, l: l.append(v & M), self.port[p], ISP + p, ISP + p + 3)
+        # the control word in front of the port starts an upload with 0x101: only the last complete one counts
+        for p in self.port: self.k.e.uc.hook_add(UC_HOOK_MEM_WRITE, lambda u, acc, a, n, v, l: l.clear() if v == 0x101 else None, self.port[p], ISP + p - 4, ISP + p - 1)
+
+    def state(self):
+        """a data port counts with the whole sequence written since the last frame, not with its last word"""
+        r, w = super().state()
+        for p, l in self.port.items():
+            if l: self.burst[p] = (len(l) << 32 | zlib.crc32(struct.pack('<%dI' % len(l), *l))); l.clear()
+            r[ISP + p] = self.burst.get(p, 0)
+        return r, w
+
     def rr(self, r): return struct.unpack('<I', self.k.e.uc.mem_read(ISP + r, 4))[0]
     def wr(self, r, v): self.k.e.uc.mem_write(ISP + r, struct.pack('<I', v & M))
     def dma(self, r, d): self.k.e.uc.mem_write(self.rr(r) & 0x1fffffff, d)
@@ -71,6 +88,7 @@ class Cam(Streamer):
         k.e.uc.mem_write(self.VIC + 0x1e0, struct.pack('<I', 0x10)); self.irq(self.VICIRQ); k.e.uc.mem_write(self.VIC + 0x1e0, bytes(4)); k.run_work()
         self.wr(0x19050, b | b << 4); self.wr(0x18050, b); self.wr(0x60, self.rr(0x60) | 2)
         self.dma(0x1902c + 4 * b, st['ae']); self.dma(0x1903c + 4 * b, st['hist']); self.dma(0x1803c + 4 * b, st['awb'])
+        self.dma(0x9514 + 4 * b, st['adr']); self.wr(0x9540, self.rr(0x9514 + 4 * b))
         for x in range(4): self.dma(0xc290 + 4 * x, st['lce'])
         for i, v in enumerate(st['rgb']): self.wr(0x180ac + 4 * i, v)
         for i, v in enumerate(st['aes']): self.wr(0x19060 + 4 * i, v)
@@ -85,6 +103,21 @@ def expo(s):
     g = lambda r: s.k.sreg.get(r, 0)
     it = ((g(0x3e00) & 15) << 16 | g(0x3e01) << 8 | g(0x3e02)) >> 4
     return max(1, it), {0: 1, 8: 2, 9: 4, 0xb: 8, 0xf: 16, 0x1f: 32}.get(g(0x3e09), 1) * (g(0x3e06) + 1) * (g(0x3e07) or 128) / 128
+
+
+def adr_stat(q, w, h, y):
+    """tone statistics: 24 tiles with a 20 step histogram of 18 bit counts, mean and maximum, then a 512 step histogram"""
+    def hist(n, tot):
+        v = [math.exp(-min(700, ((b - y * n) / (n * .2)) ** 2)) * q.uniform(.8, 1.2) for b in range(n)]; t = sum(v) or 1; return [int(tot * x / t) for x in v]
+    o = bytearray(4096); area = max(5120, w * h // 4) // 24
+    for z in range(24):
+        n = 0
+        for i, v in enumerate(hist(20, min(area, (1 << 18) - 1))): n |= v << 18 * i
+        a = min(3800, int(4095 * y * (.7 + z / 40))); n |= a << 360 | min(4095, a + 200) << 372
+        o[64 + z * 56:64 + z * 56 + 48] = (n & (1 << 384) - 1).to_bytes(48, 'little'); struct.pack_into('<2I', o, z * 56 + 56, area * a & 0x1fffffff, area * min(4095, a + 100) & 0x1fffffff)
+    for i, v in enumerate(hist(512, min(area * 24, (1 << 21) - 1))):
+        k = 0x548 + i // 3 * 8; struct.pack_into('<Q', o, k, struct.unpack_from('<Q', o, k)[0] | v << 21 * (i % 3))
+    return bytes(o)
 
 
 def scene(q, w, h, lux, ct, it, gain):
@@ -107,68 +140,118 @@ def scene(q, w, h, lux, ct, it, gain):
                 if k: tot = [tot[0] + R, tot[1] + G, tot[2] + B]
     # local contrast: 32 bit histogram words
     lce = struct.pack('<I', 2000) * 512
-    return dict(lce=lce, ae=bytes(z), hist=struct.pack('<256I', *[min(0x1fffff, a) for a in hist]) + bytes(1024), awb=bytes(o), rgb=[a & M for a in tot], aes=[int(Y * 1000 * (i + 1)) for i in range(6)]), Y
+    return dict(adr=adr_stat(q, w, h, Y / 255), lce=lce, ae=bytes(z), hist=struct.pack('<256I', *[min(0x1fffff, a) for a in hist]) + bytes(1024), awb=bytes(o), rgb=[a & M for a in tot], aes=[int(Y * 1000 * (i + 1)) for i in range(6)]), Y
 
 
 # switches of ours that go beyond the vendor on purpose, set to the vendor's behaviour for the comparison (docs/BEYOND_VENDOR.md)
-VENDOR_MODE = {'t41': {'t41_ae_speed_mode': 0}}
+VENDOR_MODE = {'t41': {'t41_ae_speed_mode': 0, 't41_awb_dim': 0}}
 # light, colour temperature, night.  The first switch happens at a constant gain (bright, gain 1): a block that is reloaded
 # with a wrong gain keeps the wrong values until the gain moves
-PHASES = ((.3, 5000, 0), (.3, 5000, 1), (.3, 2800, 1), (1e-3, 2800, 1), (1e-3, 6500, 0))
-LAG, STREAK = 3, 5      # ours may be up to 3 frames ahead or behind; 5 frames in a row outside of that is a wrong value
+PHASES = ((.1, 5000, 0), (.1, 5000, 1), (.1, 2800, 1), (1e-3, 2800, 1), (1e-3, 6500, 0))
+# Ours hands on the exposure that was just sent, stock the one that is effective: up to 3 frames earlier (docs/BEYOND_VENDOR.md,
+# openimp #2156).  So a value of ours is right when stock has it in the same frame, one before or up to three later.
+BEFORE, AFTER = 1, 3
+STREAK = 3              # wrong for so many frames in a row after a change
+END = 4                 # and none of the last frames of a scene may be wrong
 
 
-# TOP register bit -> registers of the block it bypasses; the stock dispatchers (0x1dc14, 0x1de00) skip a bypassed block, its
-# registers have no effect on the picture then
-BYPASS = {'t41': {9: (0xb000, 0xb100)}}
-
-
-# state of a block that keeps the values it was given: (name, how to find it in the stock module, our symbol, index, bytes)
-# 'bss+N' = pointer table at that offset of the stock .bss; the layout is the vendor's on both sides
+# TOP register (+0x40) bit -> registers of the block it bypasses.  The stock dispatchers (0x1d8e8 gain, 0x1dc14 EV, 0x1de00
+# colour temperature) skip a bypassed block; its registers have no effect on the picture then
+BYPASS = {'t41': {1: ((0x3000, 0x3100), (0x50020, 0x50028)), 9: ((0xb000, 0xb100),), 19: ((0x1c000, 0x1c100),), 22: ((0xf000, 0xf300), (0x1e000, 0x1e200))}}      # LSC, CCM, CDNS, TMO
+# state of a block that keeps the values it was given: name, pointer table in the stock .bss, our symbol, index, bytes
 STATE = {'t41': (('awb', 16004, 'awb_info', 1, 0xf54c),)}
+# with all of these TOP bits set the stock gain dispatcher (0x1dab4) does not hand the gain to the block: (block, word, bits)
+STATE_OFF = {'t41': (('awb', 0xea9c, 0x44),)}
 
 
 def block_state(s, soc):
     k = s.k; out = {}
     for name, off, sym, i, n in STATE.get(soc, ()):
-        if s.stock: base = next(b for x, b in k.e.secbase.items() if k.e.elf.get_section(x).name == '.bss') | KSEG0; p = k.r32(base + off)
+        if s.stock: p = k.r32((next(b for x, b in k.e.secbase.items() if k.e.elf.get_section(x).name == '.bss') | KSEG0) + off)
         else: p = k.r32(k.e.symaddr[sym])
-        out[name] = k.e.read(k.r32(p + 4 * i), n)
+        d = bytearray(k.e.read(k.r32(p + 4 * i), n))
+        for b, o, bits in STATE_OFF.get(soc, ()):
+            if b == name and s.rr(0x40) & bits == bits: d[o:o + 4] = bytes(4)
+        out[name] = bytes(d)
     return out
 
 
 def visible(st, soc):
-    top = st.get(ISP + 0x40, 0); off = [x for b, x in BYPASS.get(soc, {}).items() if top >> b & 1]
+    top = st.get(ISP + 0x40, 0); off = [x for b, xs in BYPASS.get(soc, {}).items() if top >> b & 1 for x in xs]
     return {r: v for r, v in st.items() if not any(ISP + a <= r < ISP + z for a, z in off)}
 
 
-def wrong(a, b):
-    """registers whose value in b is none of a's values around the same frame, STREAK frames in a row: {reg: (first frame, stock, ours)}"""
-    out = {}; n = len(b)
-    for r in sorted(set().union(*a, *b)):
-        va = [x.get(r, 0) for x in a]; k = 0
-        for f in range(n):
-            k = 0 if b[f].get(r, 0) in va[max(0, f - LAG):f + LAG + 1] else k + 1
-            if k == STREAK: out[r] = (f - STREAK + 1, va[f], b[f].get(r, 0)); break
+def judge(a, b, n):
+    """a, b = lists of {key: value} per frame, n = frames per scene.  -> {key: (kind, frame, stock, ours)}"""
+    out = {}
+    for r in sorted(set().union(*a, *b), key=str):
+        va = [x.get(r, 0) for x in a]; vb = [x.get(r, 0) for x in b]
+        if va == vb: continue
+        for p in range(0, len(va), n):
+            k = 0; last = p + n - AFTER          # the frames behind it have no complete window
+            for f in range(p, last):
+                k = 0 if vb[f] in va[max(p - BEFORE, f - BEFORE, 0):f + AFTER + 1] else k + 1
+                if k and f == last - 1 and k >= min(END, n - AFTER): out[r] = ('settled', f, va[f], vb[f])
+                elif k == STREAK: out.setdefault(r, ('change', f - k + 1, va[f - k + 1], vb[f - k + 1]))
     return out
 
 
+def words(a, b, name):
+    """state blocks as {(name, offset): value} per frame, only the words that ever differ in the same frame"""
+    n = len(a[0][name]) // 4; x = [struct.unpack('<%dI' % n, m[name][:4 * n]) for m in a]; y = [struct.unpack('<%dI' % n, m[name][:4 * n]) for m in b]
+    ks = [j for j in range(n) if any(p[j] != q[j] for p, q in zip(x, y))]
+    return [{(name, 4 * j): p[j] for j in ks} for p in x], [{(name, 4 * j): p[j] for j in ks} for p in y]
+
+
+def known(soc):
+    r = []
+    for l in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'picture_known.txt')):
+        f = l.split(None, 3)
+        if not f or f[0] != soc: continue
+        if f[1].startswith('state:'): nm, o = f[1][6:].split('+'); r.append(((nm, int(o, 16)), None, f[2], f[1]))
+        else: x, y = f[1].split('-'); r.append((int(x, 16), int(y, 16), f[2], f[1]))
+    return r
+
+
 def main():
-    soc, sd, d, binf = sys.argv[1:5]; n = int(sys.argv[sys.argv.index('--frames') + 1]) if '--frames' in sys.argv else 12; t = time.time(); c = SOC[soc]
-    V = Cam(soc, sd, binf, STOCK); O = Cam(soc, d, binf); f = swr = 0; hist = [[], []]; dn = 0; exps = []; mem = [[], []]
+    soc, sd, d, binf = sys.argv[1:5]; arg = lambda k, dv: type(dv)(sys.argv[sys.argv.index(k) + 1]) if k in sys.argv else dv
+    n = arg('--frames', 16); t = time.time(); c = SOC[soc]; bad = 0
+    if n < AFTER + 2 * END: print('%s: RED %d frames per scene are too few' % (soc, n)); return 1
+    V = Cam(soc, sd, binf, STOCK); O = Cam(soc, d, binf); f = swr = dn = 0; hist = [[], []]; mem = [[], []]; exps = []
     for n_, v in VENDOR_MODE.get(soc, {}).items(): O.k.w32(O.k.e.symaddr[n_], v)
     for s in (V, O): s.start(); s.k.run_work()
     h = lambda v: hex(v) if isinstance(v, int) else 'dma%#x+%#x' % v[1:]
-    for lux, ct, night in eval(os.environ['PHASES']) if os.environ.get('PHASES') else PHASES:
+    scenes = eval(os.environ['PHASES']) if os.environ.get('PHASES') else PHASES
+    for lux, ct, night in scenes:
         if night != dn: dn = night; V.night(dn); O.night(dn)
         for i in range(n):
             for w, s in enumerate((V, O)):       # each side sees the brightness its own exposure makes: a closed loop
                 it, g = expo(s); st, Y = scene(random.Random(7), c['w'], c['h'], lux, ct, it, g); s.k.swr = []; s.frame(f, st); hist[w].append(visible(s.state()[0], soc)); mem[w].append(block_state(s, soc))
             f += 1; swr += V.k.swr != O.k.swr; exps.append((expo(V), expo(O)))
-        print('frame %d: light %g ct %d night %d: Y %.0f it %d gain %.2f; sensor writes differed in %d frames' % (f, lux, ct, night, Y, it, g, swr), flush=True)
-    if '--save' in sys.argv: import pickle; pickle.dump(hist + [exps, mem], open(sys.argv[sys.argv.index('--save') + 1], 'wb'))
-    for r, (f0, x, y) in wrong(*hist).items(): print('    %05x from frame %d: stock %s ours %s' % (r & 0xfffff, f0, h(x), h(y)))
-    print('%.0f s' % (time.time() - t), V.k.fault, O.k.fault)
+        print('%s: light %g, %d K, %s: brightness %.0f, exposure %d lines gain %.2f' % (soc, lux, ct, 'night' if night else 'day', Y, it, g), flush=True)
+    if '--save' in sys.argv: import pickle; pickle.dump(hist + [exps, mem], open(arg('--save', ''), 'wb'))
+    # the picture must have moved, or equal means nothing
+    moved = len({r for x in hist[0] for r in x if x[r] != hist[0][0].get(r)}); gains = len({e[0] for e in exps})
+    if moved < 100 or gains < 10: print('%s: RED the scenes moved only %d stock registers and %d exposures' % (soc, moved, gains)); bad = 1
+    if swr: print('%s: RED exposure sent to the sensor differs in %d of %d frames' % (soc, swr, f)); bad = 1
+    res = judge(*hist, n)
+    for name in mem[0][0]:
+        res.update({k: v for k, v in judge(*words(*mem, name), n).items() if v[0] == 'settled'})
+    ok = known(soc); used = set(); new = []
+    for r, (kind, f0, x, y) in res.items():
+        reg = r - ISP if isinstance(r, int) else r
+        k = next((e for e in ok if (e[0] == reg if e[1] is None else isinstance(reg, int) and e[0] <= reg <= e[1])), None)
+        if k: used.add(k)
+        if not k or k[2] == 'change' and kind == 'settled': new.append((reg, kind, f0, x, y))
+    for reg, kind, f0, x, y in new[:40]:
+        print('%s: RED %s %s from frame %d (scene %d): stock %s, ours %s' % (soc, '%05x' % reg if isinstance(reg, int) else 'state %s+%#x' % reg, kind, f0, f0 // n + 1, h(x), h(y)))
+    if len(new) > 40: print('%s: RED and %d more' % (soc, len(new) - 40))
+    for k in ok:
+        if k not in used and not os.environ.get('PHASES'): print('%s: RED row of picture_known.txt not needed any more: %s' % (soc, k[3])); bad = 1
+    for s in (V, O):
+        if s.k.fault: print('%s: RED %s' % (soc, s.k.fault)); bad = 1
+    print('%s: %d frames, %d stock registers moved, %d values wrong, %d rows of the list used, %.0f s' % (soc, f, moved, len(new), len(used), time.time() - t))
+    return int(bool(bad or new))
 
 
 if __name__ == '__main__':

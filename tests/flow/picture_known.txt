@@ -1,0 +1,10 @@
+# picture.py: what may differ from the stock module.  SOC REGISTERS WHEN REASON
+# WHEN: always = never compared; change = may differ for some frames after a change of the scene, must be equal once it is settled
+# state:NAME+OFFSET = a word of a block's state.  A row that is not needed any more is red.
+t41 40-40 always bit 13 (MDNS): ours bypasses temporal denoise until the library hands over its buffer, the test hands over none
+t41 308-334 always version words, stock writes a date
+t41 1a000-1a0c8 always AF block off by default (openimp #179, parameter t41_af)
+t41 40020-40020 always AF interrupt has no consumer (comment at t41_isr_enable_word)
+t41 400a0-400a0 always only the frame-done bits with a consumer (comment at t41_isr_enable_word)
+t41 f01a4-f01a8 always done FIFOs not cleared by REQBUFS (docs/BEYOND_VENDOR.md, t41_msca_freebufs_fifo_clear)
+t41 state:awb+c5fc always frame counter of the stock interrupt handler, not kept by ours
