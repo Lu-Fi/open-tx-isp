@@ -255,6 +255,10 @@ t23_param_own_check:
 	sh ./check_t31_wdr_switch_1783.sh ../driver/t31 --mutate
 	sh ./check_v4l2_exp_limit_1099.sh ../driver
 	sh ./check_v4l2_exp_limit_1099.sh ../driver --mutate
+	sh ./check_t41_v4l2_gain_2654.sh ../driver
+	sh ./check_t41_v4l2_gain_2654.sh ../driver --mutate
+	sh ./check_t41_k7_compat_2652.sh ../driver/t41
+	sh ./check_t41_k7_compat_2652.sh ../driver/t41 --mutate
 	sh ./check_t31_ae_comp_hold.sh ../driver/t31
 	sh ./check_t23_ae_it_max.sh ../driver/t23
 	sh ./check_t41_rawinject_noprealloc.sh ../driver/t41

@@ -62,6 +62,26 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Tests: `t3x_ae_lightstep_2591_check` (53 mutants), `t23_ae_lightstep_2593_check`, `check_t23_ae_session_keep_2529`,
   `t31_ae_lightstep_2591_check`. T20 and T21 keep their start.
 
+## 2026-12-31: T41, kernel 7: gain range and steps of the sensor in use (openimp #2654, #2151)
+
+- The V4L2 sensor bridge used the GC8613 gain table for every sensor. An SC5336 made 1.78x where the AE counted 57x: dark pictures and a
+  wrong exposure value for day/night. The bridge now takes the steps from the sensor driver: Q10 controls (minimum 1024, most drivers of
+  the 7.4 tree) are read step by step, index controls (gc8613, sc5336) use the vendor table of that sensor. Other index controls are
+  reported in the log and stay at 1x.
+- The AE limit is the sensor's own: 32x on the SC5336 as in the vendor driver (`max_again` 327680), not 64x.
+- Gain code 0 is written like in the vendor drivers. It was skipped, so the gain could go up but not back to 1x.
+- `check_t41_v4l2_gain_2654`: for every request the gain told to the AE is the gain the sensor makes. Not on a camera yet.
+
+## 2026-12-31: T41 builds and runs on kernel 7.4 (openimp #2652)
+
+- `tx_isp_t41_kernel_compat.h` holds the API differences, `tx_isp_t41_compat.c` (7.x only) the vendor clock names, IRQ numbers, `/proc/jz`,
+  the MXU3 bracket and cache syncs of rmem buffers. Kernel structs are used by member instead of by 4.4 offset.
+- The driver passes gfp flags as 4.4 numbers. They are translated on 7.x: they were allocations without reclaim ("Unexpected gfp").
+- An unload removes `/proc/jz` and the clock lookups again.
+- The V4L2 nodes and the sensor bridge are 7.x only now (Kbuild).
+- 4.4.94: same imports, and all 751 functions disassemble the same except for data offsets, the resource names (now in the table) and a
+  NULL path in `isp_i2c_new_subdev_board`. 7.4.0: first boot on a T41NQ camera ran 30 minutes, no picture check yet.
+
 ## 2026-12-31: T41, kernel 7: the AE follows a frame rate change (openimp #1099)
 
 - The V4L2 sensor bridge read the notify callback at offset 124 of the sensor subdevice. `tx_isp_module_init` stores it at 128, and the
