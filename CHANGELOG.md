@@ -4,6 +4,13 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2027-01-01: T21: a stream restart at night keeps the exposure limits (openimp #2699)
+
+- After a stream restart in night mode the gain cap and the anti-flicker table came from the night tables of the bin (jxf23: 16.0 x
+  instead of 15.3 x, 9 steps instead of 7), stock keeps the ones of the day tables in both modes. Every start now begins on the day
+  tables and then goes through the normal switch to night. Whole flow in the emulator, 257 steps with 6 restarts: exposure different in
+  84 steps before, in none now; registers equal. No camera test yet.
+
 ## 2026-12-31: T21: static defect pixel correction can be switched off again (openimp #2695)
 
 - Register 0x204 kept the old bit 27. No effect with the shipped bins (0 by day and by night).

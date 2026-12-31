@@ -16031,9 +16031,9 @@ int32_t tisp_init(int32_t *sensor_info_arg)
 	if (ret != 0)
 		isp_printf(2, "no bin file on the system!!!\n", ret);
 
-	/* Streamer restart in night mode: day_night stays 1 across tiziano_init,
-	 * so bank, TOP bypass and 0x1730 must follow it (else day bank on night HW). */
-	memcpy(tparams, day_night ? tparams_night : tparams_day, 0x15380);
+	/* As stock: every start runs on the day bank (gain cap and anti-flicker
+	 * table come from it, also at night).  Night goes on below. */
+	memcpy(tparams, tparams_day, 0x15380);
 	memset(custom_eff, 0x80, 0x1e8);
 	memcpy(custom_eff + T21_CEFF_AT_DAY, tparams_day + T21_TP_AT_LIST, T21_AE_LIST_BYTES);
 	memcpy(custom_eff + T21_CEFF_EV_DAY, tparams_day + T21_TP_EV_LIST, T21_AE_LIST_BYTES);
@@ -16303,6 +16303,8 @@ int32_t tisp_init(int32_t *sensor_info_arg)
 	tisp_event_set_cb(8, (int32_t)tisp_ct_update);
 	t21_ct_ev_force_next();
 	tisp_event_set_cb(7, (int32_t)tisp_ae_ir_update);
+	if (day_night == 1)	/* streamer restart at night: the switch of the running stream (openimp #2699) */
+		tisp_day_or_night_s_ctrl(1);
 
 	ret = tisp_param_operate_init();
 	if (ret != 0)
