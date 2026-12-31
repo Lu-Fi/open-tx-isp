@@ -22,6 +22,7 @@
 #include <linux/compiler.h>
 #include <linux/bitops.h>
 #include "../include/tx_isp/tx_isp_plain_inline.h"
+#include "../common/tx_isp_cpm_change.h"
 #include "tx_isp_t21_load_stats.h"
 #pragma pop_macro("inline")
 #include <linux/mm.h>
@@ -13973,11 +13974,10 @@ int tx_isp_init(void)
 int32_t private_reset_tx_isp_module(uint32_t param61)
 {
     volatile uint32_t *reg = (volatile uint32_t *)0xb00000c4;
-    uint32_t val;
     uint32_t timeout;
 
     if (param61 == 0) {
-        *reg |= 0x200000;
+        tx_isp_cpm_change(reg, 0, 0x200000);
         timeout = 500;
         while (!(*reg & 0x100000)) {
             timeout--;
@@ -13985,12 +13985,8 @@ int32_t private_reset_tx_isp_module(uint32_t param61)
             if (timeout == 0)
                 return -1;
         }
-        val = *reg;
-        val = (val & 0xffdfffff) | 0x400000;
-        *reg = val;
-        val = *reg;
-        val &= 0xffbfffff;
-        *reg = val;
+        tx_isp_cpm_change(reg, 0x200000, 0x400000);
+        tx_isp_cpm_change(reg, 0x400000, 0);
         return 0;
     }
     return 0;

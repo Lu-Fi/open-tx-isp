@@ -62,6 +62,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Tests: `t3x_ae_lightstep_2591_check` (53 mutants), `t23_ae_lightstep_2593_check`, `check_t23_ae_session_keep_2529`,
   `t31_ae_lightstep_2591_check`. T20 and T21 keep their start.
 
+## 2026-12-31: T21, T30, T31: CPM reset register changed with the interrupts off (openimp #2661)
+
+- `private_reset_tx_isp_module` changed 0xb00000c4 (T30 also 0xb00000ac) with a plain read, change and write, as stock. The kernel USB PHY
+  and VPU drivers change their bits in the same register; a switch in between undid their change. Each change is one step now
+  (`driver/common/tx_isp_cpm_change.h`), as on T23, T32, T33 and T41. Values and order are those of stock.
+- `cpm_change_2661`: 21 mutants. The race was never seen on a camera.
+
 ## 2026-12-31: T40: a custom AWB library does not get the gains of the last session (openimp #2644)
 
 - The gains in the AWB info are those of the last register write. They were kept over a session end, so a library got the old pair until the

@@ -64,6 +64,7 @@
 #include "../include/tx_isp/tx_isp_frame_channel.h"
 #include "../include/tx_isp/tx_isp_frame_layout.h"
 #include "../include/tx_isp/tx_isp_sinfo.h"
+#include "../common/tx_isp_cpm_change.h"
 #include "../include/tx_isp/tx_isp_guard.h"
 
 /* T31/T31L expose at most 128 MiB of low physical DDR.  The MSCA address
@@ -7696,7 +7697,6 @@ static int vic_sensor_ops_ioctl(struct tx_isp_subdev *sd, unsigned int cmd, void
 int private_reset_tx_isp_module(int arg)
 {
     volatile u32 * const cpm_srbc = (volatile u32 *)0xb00000c4;
-    u32 reset_reg;
     int timeout = 500; /* 0x1f4 iterations like Binary Ninja */
 
     if (arg != 0) {
@@ -7706,23 +7706,16 @@ int private_reset_tx_isp_module(int arg)
     /* The vendor SDK deliberately accesses CPM through its uncached KSEG1
      * alias.  Keep the reset transaction on that exact path: generic
      * ioremap() mappings are not equivalent on this Ingenic 3.10 kernel. */
-    reset_reg = *cpm_srbc;
-    reset_reg |= 0x200000;
-    *cpm_srbc = reset_reg;
+    tx_isp_cpm_change(cpm_srbc, 0, 0x200000);
 
     /* Vendor private_cpm_reset(addr, 22), instruction-for-instruction order. */
     while (timeout > 0) {
-        reset_reg = *cpm_srbc;
-        if ((reset_reg & 0x100000) != 0) {
+        if ((*cpm_srbc & 0x100000) != 0) {
             /* Stock re-reads SRBC after observing READY, rather than using
              * the value returned by the poll.  Preserve that separate bus
              * transaction before issuing the bit-22 acknowledge pulse. */
-            reset_reg = *cpm_srbc;
-            reset_reg = (reset_reg & 0xffdfffff) | 0x400000;
-            *cpm_srbc = reset_reg;
-            reset_reg = *cpm_srbc;
-            reset_reg &= 0xffbfffff;
-            *cpm_srbc = reset_reg;
+            tx_isp_cpm_change(cpm_srbc, 0x200000, 0x400000);
+            tx_isp_cpm_change(cpm_srbc, 0x400000, 0);
             return 0;
         }
 
