@@ -178,7 +178,7 @@ TXispPrivParamManage* load_tx_isp_parameters(struct tx_isp_sensor_attribute *att
 	/* open file */
 	snprintf(file_name, sizeof(file_name), "/etc/sensor/%s.bin", attr->name);
 	file = filp_open(file_name, O_RDONLY, 0);
-	if (file < 0 || IS_ERR(file)) {
+	if (IS_ERR(file)) {
 		printk("ISP: open %s file for isp calibrate read failed\n", file_name);
 		ret = -1;
 		goto failed_open_file;
