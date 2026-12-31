@@ -28,6 +28,7 @@ fi
 PY=${T41_UC_PY:-python3}
 if [ ! -r "${T40_OEM_KO:-}" ] || [ ! -r "${T40_RECOVERED_NOINL_O:-}" ] || ! "$PY" -c "import unicorn, elftools" 2>/dev/null; then
 	echo "$N: source ok, oracle SKIP (T40_OEM_KO / T40_RECOVERED_NOINL_O / python3 unicorn+pyelftools)"
+	[ -z "${T40_ORACLE_STRICT:-}" ] || exit 1
 	exit 0
 fi
 out=$("$PY" "$H/../tools/ko_emu/oracle_t40_adr_start.py" "$T40_OEM_KO" "$T40_RECOVERED_NOINL_O" 2>&1); rc=$?
