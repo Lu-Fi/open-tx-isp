@@ -184,7 +184,7 @@ static int t40_ae_speed_run T40AES;	/* ae_speed of the current AE run (openimp #
  * already kept >= 0.5 by the T40 law itself (vendor tisp_ae_long_tune2) */
 #define T40_AET_UP_BOOST(s, af) tx_isp_ae_speed_up_boost_set2(&t40_ae_speed_st, t40_ae_speed_run, (af) == 0 ? 3 : 4, (s))
 module_param_named(ae_speed, t40_ae_speed_mode, int, 0644);
-MODULE_PARM_DESC(ae_speed, "oimp_ae_plus: AE fall speed after a brightness rise: 0 = vendor bin (default), 1 = T40-equal, 2 = fast, 3 = custom (ae_speed_dn/_dnk/_min/_boost/_hist), 4 = runs as 1 here (the latency-compensated law #1158 is T31 only), other values = 0");
+MODULE_PARM_DESC(ae_speed, "oimp_ae_plus: AE fall speed after a brightness rise: 0 = vendor bin (default), 1 = T40-equal, 2 = fast, 3 = custom (ae_speed_dn/_dnk/_min/_boost/_hist), 4 = stock law, a large light change goes straight to the target (latency-compensated, both directions), other values = 0");
 module_param_named(ae_speed_dn, t40_ae_speed_custom[0], uint, 0644);
 MODULE_PARM_DESC(ae_speed_dn, "ae_speed=3: fall coefficient, Q10 (bin 0x9a), 0 = bin");
 module_param_named(ae_speed_dnk, t40_ae_speed_custom[1], uint, 0644);
@@ -195,6 +195,9 @@ module_param_named(ae_speed_boost, t40_ae_speed_custom[3], uint, 0644);
 MODULE_PARM_DESC(ae_speed_boost, "ae_speed=3: over-exposed share boost (mp48[7]/[8], bin 2), 0 = bin");
 module_param_named(ae_speed_hist, t40_ae_speed_custom[4], uint, 0644);
 MODULE_PARM_DESC(ae_speed_hist, "ae_speed=3: luma history length (mp48[2], bin 1), 0 = bin");
+static unsigned int t40_ae_speed_attacks T40AES;
+module_param_named(ae_speed_attacks, t40_ae_speed_attacks, uint, 0444);
+MODULE_PARM_DESC(ae_speed_attacks, "ae_speed=4: large light changes the fast law answered (read-only)");
 
 static int isp_ch0_pre_dequeue_time;
 module_param(isp_ch0_pre_dequeue_time, int, 0444);
@@ -49421,6 +49424,8 @@ static int t40_f3a_bank_parse(void)
  */
 
 static noinline void t40_ae_speed_update(struct t40_aet_bank *b);	/* end of file (T40-LAYOUT) */
+static noinline uint32_t t40_ae_speed_step(const struct t40_aet_bank *b, const uint32_t *evl, const uint32_t *tgl,
+					   struct t40_aet_tune *st, uint32_t ev, uint32_t luma, const uint32_t *band);
 static bool t40_ae_af_enable T40C2 = true;     /* antiflicker in the frame AE (SetAntiFlickerAttr) */
 module_param_named(t40_ae_af_enable, t40_ae_af_enable, bool, 0644);
 
@@ -50009,6 +50014,8 @@ ae_meter:
                 t40_aek.ran = 1;
                 t40_ae_speed_update(&f3a_bank);   /* openimp #1104, default off */
                 ev1 = judge == T40_AEK_RESTART ? ev0 :
+                      t40_ae_speed_run == TX_ISP_AE_SPEED_LATCOMP ?
+                      t40_ae_speed_step(&f3a_bank, f3a_evl, f3a_tgl, &t40_ae_tune_st, ev0, t40_ae_oem_diag[1], f3a_band) :
                       t40_aet_tune2(&f3a_bank, f3a_evl, f3a_tgl, &t40_ae_tune_st, ev0, t40_ae_oem_diag[1], f3a_band);
                 if (judge == T40_AEK_DAWN)
                     ev1 = t40_ae_keep_night_ev(&t40_aek, ev0, t40_ae_oem_diag[1], t40_ae_oem_diag[3]);
@@ -66487,6 +66494,9 @@ EXPORT_SYMBOL(fix_point_div_32);
 
 #include "tx_isp_t40_vawb.h"
 
+#include "tx_isp_t40_ae_fast.h"
+static struct t40_ae_fast t40_ae_fast_st T40AES;
+
 /* openimp #1104 ae_speed: the update and the parameters (state next to f3a_bank); here at the end so the lifted
  * code above keeps its .rodata / .t40c2 layout (check-soc SAME) */
 static noinline __attribute__((noclone)) void t40_ae_speed_update(struct t40_aet_bank *b)
@@ -66495,10 +66505,23 @@ static noinline __attribute__((noclone)) void t40_ae_speed_update(struct t40_aet
 	const uint8_t sz[TX_ISP_AE_SPEED_N] = { 2, 2, 2, 2, 2, 2 };
 	int mode = READ_ONCE(t40_ae_speed_mode);
 
+	if (mode != t40_ae_speed_run)
+		t40_ae_fast_st.n = 0;	/* no exposure history from before the switch */
 	t40_ae_speed_run = mode;
+	if (mode == TX_ISP_AE_SPEED_LATCOMP)
+		mode = 0;	/* the stock words, the law is t40_ae_speed_step */
 	if (mode == 0 && !t40_ae_speed_st.active)
 		return;
 	tx_isp_ae_speed_apply_mixed(p, sz, T40_AET_Q, mode, t40_ae_speed_custom, &t40_ae_speed_st);
+}
+
+/* ae_speed=4: the attack law (tx_isp_t40_ae_fast.h) around t40_aet_tune2 */
+static noinline __attribute__((noclone)) uint32_t t40_ae_speed_step(const struct t40_aet_bank *b, const uint32_t *evl,
+	const uint32_t *tgl, struct t40_aet_tune *st, uint32_t ev, uint32_t luma, const uint32_t *band)
+{
+	ev = t40_ae_fast_step(&t40_ae_fast_st, b, evl, tgl, st, ev, luma, band, b->mp48[10]);
+	t40_ae_speed_attacks = t40_ae_fast_st.attacks;
+	return ev;
 }
 
 

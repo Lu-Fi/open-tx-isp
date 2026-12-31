@@ -231,6 +231,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   (`tisp_ccm_main_init` 0x6ffd8 clears its flag byte at 0x7010c and nothing sets it again before the next start); ours writes
   them at every start now (beyond vendor, `docs/BEYOND_VENDOR.md`).
 - `t40_ccm_session_2628_check`: three sessions on the real functions, red on the old code (4 mutants). Not run on a camera yet.
+## 2026-12-31: T40: ae_speed=4 goes straight to the new exposure after a large light change (openimp #1127, #1158)
+
+- OIMP Plus, default off (`ae_speed=0` = stock). The stock law needs more than 3 s until the picture is steady after a lamp goes on,
+  because it steps on a luma that is three frames old. With 4 the driver works out the exposure that picture needed and goes there, up
+  and down; small errors, noise and flicker stay on the stock law. `ae_speed_attacks` counts the fast changes. Before, 4 ran as 1.
+- Host tested in a closed loop with the driver code (0.55 s instead of 3.7 s, no dark dip, 11 mutants), not run on a camera yet.
 
 ## 2026-12-31: tests: flow tests of the module that ships, T23, T40, T41 (openimp #2682, tests only)
 
