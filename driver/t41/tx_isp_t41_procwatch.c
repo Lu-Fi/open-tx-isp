@@ -34,6 +34,7 @@
 #include <linux/fs.h>
 #include <linux/rbtree.h>
 #include <linux/completion.h>
+#include "tx_isp_t41_kernel_compat.h"
 
 static int t41_proc_watch = 1;
 module_param(t41_proc_watch, int, 0444);
@@ -210,7 +211,7 @@ static void t41_pw_check_tree(void)
 	}
 }
 
-static void t41_pw_tick(unsigned long unused)
+static void t41_pw_tick(T41_TIMER_ARG unused)
 {
 	unsigned long flags;
 	unsigned int i;
@@ -290,7 +291,7 @@ void t41_procwatch_start(void)
 	}
 	t41_pw_armed = true;
 	spin_unlock_irqrestore(&t41_pw_lock, flags);
-	setup_timer(&t41_pw_timer, t41_pw_tick, 0);
+	timer_setup(&t41_pw_timer, t41_pw_tick, 0);
 	mod_timer(&t41_pw_timer, jiffies + msecs_to_jiffies(T41_PW_INTERVAL_MS));
 }
 
@@ -305,7 +306,7 @@ void t41_procwatch_stop(void)
 	t41_pw_armed = false;
 	spin_unlock_irqrestore(&t41_pw_lock, flags);
 	if (armed)
-		del_timer_sync(&t41_pw_timer);
+		timer_delete_sync(&t41_pw_timer);
 	spin_lock_irqsave(&t41_pw_lock, flags);
 	t41_pw_n = 0;
 	t41_pw_busy = 0;

@@ -13,6 +13,7 @@
 #include <linux/slab.h>
 #include <linux/string.h>
 #include <linux/errno.h>
+#include "tx_isp_t41_kernel_compat.h"
 
 #include "../include/tx_isp/tx_isp_sinfo.h"
 
