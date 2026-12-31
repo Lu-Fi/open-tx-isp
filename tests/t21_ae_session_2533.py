@@ -38,13 +38,14 @@ static u64 L_tisp_set_sensor_analog_gain(u32 a, u32 b, u32 c, u32 d, u32 e) { s_
 static u64 L_system_reg_write_ae(u32 a, u32 b, u32 c, u32 d, u32 e) { if (a == 2 && b == 1032) dg1 = c; if (a == 2 && b == 1036) dg2 = c; return 0; }
 static u64 L_fix_point_mult3_32(u32 q, u32 a, u32 b, u32 c, u32 d) { return ((u64)a * b >> q) * c >> q; }
 static u64 L_tiziano_ae_init(u32 h, u32 w, u32 m, u32 d, u32 e) { memset(tisp_ae_ctrls, 0, 64); if (initrc) return (u32)-1; memcpy(_ae_result, tparams + 29572, 16); s_it = ((u32 *)_ae_result)[2]; ftune = 1; return 0; }
+static u8 oem_expt_first_frame[4] __attribute__((aligned(4)));
 static u32 total_gain_old, again_old, evs, evv[16];
 static int tisp_event_push(u32 *ev) { evs = evs << 4 | ev[2]; evv[ev[2]] = ev[4]; return 0; }
 static u64 L_fix_point_mult2_32(u32 q, u32 a, u32 b, u32 c, u32 d) { return (u64)a * b >> q; }
 static u64 L_tisp_log2_fixed_to_fixed(u32 v, u32 a, u32 b, u32 c, u32 d) { return v + a * b; }
 static u32 next[4], mean, target;
 static u32 sentc, sentv[8]; static int32_t t21_sensor_forward_ioctl(void *a, int32_t c, void *v) { sentc = sentc << 4 | (c & 15); sentv[c & 7] = *(u32 *)v; return a ? 0 : -1; }
-static int32_t t21_ae_process_run(void) { runs++; memcpy(_ae_result, next, 16); ((u32 *)_ae_wm_q)[14] = mean; ((u32 *)_ae_stat)[0] = target; ftune = 0; ((u32 *)trig_cal)[0] = 1; return 7; }
+static int32_t t21_ae_process_run(void) { runs++; memcpy(_ae_result, next, 16); ((u32 *)_ae_wm_q)[14] = mean; ((u32 *)_ae_stat)[0] = target; ftune = 0; ((u32 *)trig_cal)[0] = 1; ((u32 *)oem_expt_first_frame)[0] = 0; return 7; }
 static int adrs, adrw; static void t21_adr_regs(void) { adrw++; } static u32 L_tisp_adr_process(u32 a, u32 b, u32 c, u32 d, u32 e) { adrs++; return 0; }
 @CODE@
 #define RES ((u32 *)_ae_result)
@@ -102,7 +103,8 @@ int main(void)
 
 		jiffies = c[i].t0; t21_ae_session_stream(&sens, 1); step(4096, 1000, 16 << 10, 60, 60);
 		t21_ae_session_stream(&sens, 0); jiffies += c[i].pause; t21_ae_session_stream(&sens, 0);
-		tiziano_ae_init(1080, 1920, 1);
+		OK(!*(u32 *)oem_expt_first_frame); tiziano_ae_init(1080, 1920, 1);
+		OK(*(u32 *)oem_expt_first_frame == 1);	/* #2650: the delay lines start with this exposure (vendor 0x2c8e4 fills them once) */
 		OK(ARMED && (c[i].keep ? kept(4096, 1000, 16 << 10) : kept(1024, 1121, 2048)));
 		OK(t21_ae_start.probe == (c[i].keep ? 0 : 2242) && t21_ae_start.brief == (c[i].keep ? 2242 : 0) && t21_ae_start.kept == 64000);
 		sentc = adrw = 0;
@@ -151,8 +153,8 @@ MUT = [(H, a, b) for a, b in (
     ('min(k->res[1], max_dg)', 'k->res[1]'), ('min(k->res[2], max_it)', 'k->res[2]'), ('min(k->res[3], max_ag)', 'k->res[3]'), ('#define T21_AEK_HOLD	4U', '#define T21_AEK_HOLD	3U'))] + [
     (R, a, b) for a, b in (
     ('	LIFT_CALL(L_tisp_set_sensor_analog_gain, res[3], 0, 0, 0);\n', ''), ('	*(u32 *)(void *)trig_cal = 0;	/* the next', '	/* the next'), ('	((struct t21_ae_ctrls_view *)(void *)tisp_ae_ctrls)->ev_q10 =\n', '	(void)\n'),
-    ('core && core->sensor && (core->fps & 0xffff)', 'core && core->sensor'), ('	t21_ae_result_send();\n	t21_ae_start_first = true;', '	t21_ae_start_first = true;'), ('	if (!ctrls[0] && !ctrls[13])\n		memcpy', '	if (!ctrls[0])\n		memcpy'),
-    ('	if (ctrls[0] || ctrls[13])\n		t21_ae_start.armed', '	if (ctrls[0])\n		t21_ae_start.armed'), ('	tx_isp_ae_start_arm(&t21_ae_start, T21_AEK_HOLD);\n', ''), ('	t21_ae_start_first = true;\n', ''),
+    ('core && core->sensor && (core->fps & 0xffff)', 'core && core->sensor'), ('	t21_ae_result_send();\n	*(u32 *)', '	*(u32 *)'), ('	if (!ctrls[0] && !ctrls[13])\n		memcpy', '	if (!ctrls[0])\n		memcpy'),
+    ('	if (ctrls[0] || ctrls[13])\n		t21_ae_start.armed', '	if (ctrls[0])\n		t21_ae_start.armed'), ('	tx_isp_ae_start_arm(&t21_ae_start, T21_AEK_HOLD);\n', ''), ('	t21_ae_start_first = true;\n', ''), ('	*(u32 *)(void *)oem_expt_first_frame = 1;', '	;'),
     ('	t21_ae_start.armed = 0;\n	t21_ae_start_first = false;\n	t21_ae_start_send', '	t21_ae_start_send'), ('	t21_ae_start_send = false;	/* nor of one that ended before its stream-on */\n', ''),
     ('	if (!ret)\n		t21_ae_session_start', '	t21_ae_session_start'), ('	t21_ae_session_step();\n	return ret;', '	return ret;'), ('		t21_ae_session_events();\n', '		;\n'), ('else if (t21_ae_start_first)', 'else'),
     ('	total_gain_old = (u32)LIFT', '	u32 z_ = (u32)LIFT'), ('	again_old = res[3] << 6;\n', ''),

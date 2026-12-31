@@ -54,6 +54,8 @@ m o.inc 's/if (t23_ae_start.probe) {/if (0) {/'
 m o.inc 's/T23_AES_CLIP, T23_AES_WAIT) << (q & 31);/T23_AES_CLIP, T23_AES_WAIT);/'
 m s.h 's/if (s->brief \&\& /if (0 \&\& /'
 m s.h 's/^	s->open = s->armed .*//'
+m s.h 's/^		s->black = 1;$//'
+m s.h 's/if (mean == 1 \&\& !TX_ISP_AES_CLIMB) {/if (0) {/'
 m s.h 's/if (s->quick \&\& !open) {/if (s->quick) {/'
 # openimp #2627: a setting in the first runs
 m o.inc 's/ev_new == ev_old \&\& flag\[6\] == 0 \&\& flag\[7\] != 0/ev_new == ev_old/'

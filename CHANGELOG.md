@@ -17,6 +17,16 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Docs: the BEYOND_VENDOR row of the direct NV12 writer has the numbers from the camera, also under memory load; the path stays (openimp #2060).
 - Tests: `t30_ae_default_2052_check` (default, one ring step per frame, no compact state in the vendor path).
 
+## 2026-12-31: T21, T23, T33: the first pictures after the light came on are less bright (openimp #2650, #2591, beyond vendor)
+
+- T23, T21: the first AE run of a new session fills the delay lines of the gains. Stock does that once after insmod (`expt_first_frame`,
+  `tx-isp-t21.ko` 0x2cd18, cleared at 0x2ce18; `IspAeFlag[9]`, `tx-isp-t23.ko` 0x4acec), so the ISP digital gain of a night session
+  was on pictures 2 and 3 of the next one. `ae_session_keep=0` stays as stock.
+- T33: the short start after a night exposure has half of the longest integration time (the cellar light needs 365 of 1350 lines).
+- T32, T33: a short start that reads as black goes to the exposure for mean 1 and on from there, not straight to the night
+  exposure, which was white in a dim room. A room that is still dark takes one more step (about 5 dark pictures).
+- Host tested (mutants killed), camera proof open.
+
 ## 2026-12-31: T32: the stock load parameter streamoff_mode exists (openimp #2649)
 
 - `insmod tx-isp-t32.ko streamoff_mode=1` (the vendor manual asks for it with some sensors) is accepted and the value can be

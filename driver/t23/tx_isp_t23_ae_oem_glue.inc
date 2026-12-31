@@ -839,6 +839,11 @@ static void t23_aelift_session_keep(const uint32_t *carry)
 	uint16_t code = 0;
 
 	((uint32_t *)(void *)oem_IspAeFlag)[0] = 1;	/* stock fast approach (ae0_tune2: ftune_wmeans) */
+	/*
+	 * #2650: fill the gain and EV delay lines on the first AE run (tisp_ae0_process_impl; stock only after insmod).
+	 * Else the ISP digital gain of the last session (x 4 at night) is on the first pictures of this one.
+	 */
+	((uint32_t *)(void *)oem_IspAeFlag)[9] = 1;
 	if (!carry)
 		return;
 	tx_isp_ae_start_arm(&t23_ae_start, T23_AES_WAIT);	/* #2593: the light may have come on */
