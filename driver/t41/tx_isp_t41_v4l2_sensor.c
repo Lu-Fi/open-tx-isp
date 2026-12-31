@@ -384,25 +384,26 @@ static void t41_v4l2_sensor_sync_limits(struct t41_v4l2_sensor *s)
 	attr->max_integration_time = max;
 }
 
-static int t41_v4l2_sensor_update(struct t41_v4l2_sensor *s)
+/*
+ * Read the active format and hand over its Bayer order and depth. The order
+ * is the sensor's: a wrong one swaps red and blue (#2668).
+ */
+static int t41_v4l2_sensor_read_fmt(struct t41_v4l2_sensor *s,
+				    struct v4l2_subdev_format *fmt)
 {
-	struct t41_sensor_attr *attr = &s->sensor.attr;
 	struct t41_video_in *video = &s->sensor.video;
 	const struct t41_v4l2_mbus *bayer;
 	struct v4l2_subdev_state *state;
-	struct v4l2_subdev_format fmt = {
-		.which = V4L2_SUBDEV_FORMAT_ACTIVE,
-		.pad = 0,
-		.stream = 0,
-	};
-	s64 pixel_rate;
 	int ret;
+
+	memset(fmt, 0, sizeof(*fmt));
+	fmt->which = V4L2_SUBDEV_FORMAT_ACTIVE;
 
 	state = v4l2_subdev_lock_and_get_active_state(s->vsd);
 	if (!state)
 		return -EIO;
 
-	ret = v4l2_subdev_call(s->vsd, pad, get_fmt, state, &fmt);
+	ret = v4l2_subdev_call(s->vsd, pad, get_fmt, state, fmt);
 	v4l2_subdev_unlock_state(state);
 	if (ret) {
 		dev_err(&s->client->dev, "tx-isp-v4l2: get_fmt failed: %d\n",
@@ -410,14 +411,30 @@ static int t41_v4l2_sensor_update(struct t41_v4l2_sensor *s)
 		return ret;
 	}
 
-	/* The Bayer order is the sensor's: a wrong one swaps red and blue (#2668). */
-	bayer = t41_v4l2_mbus_find(fmt.format.code);
+	bayer = t41_v4l2_mbus_find(fmt->format.code);
 	if (!bayer) {
 		dev_err(&s->client->dev,
 			"tx-isp-v4l2: media bus format 0x%x not supported\n",
-			fmt.format.code);
+			fmt->format.code);
 		return -EINVAL;
 	}
+	video->mbus.code = bayer->vi_fmt;
+	s->sensor.attr.bus.mipi.mipi_sc.sensor_csi_fmt = bayer->csi_fmt;
+
+	return 0;
+}
+
+static int t41_v4l2_sensor_update(struct t41_v4l2_sensor *s)
+{
+	struct t41_sensor_attr *attr = &s->sensor.attr;
+	struct t41_video_in *video = &s->sensor.video;
+	struct v4l2_subdev_format fmt;
+	s64 pixel_rate;
+	int ret;
+
+	ret = t41_v4l2_sensor_read_fmt(s, &fmt);
+	if (ret)
+		return ret;
 
 	s->width = fmt.format.width;
 	s->height = fmt.format.height;
@@ -443,8 +460,6 @@ static int t41_v4l2_sensor_update(struct t41_v4l2_sensor *s)
 
 	video->mbus.width = s->width;
 	video->mbus.height = s->height;
-	video->mbus.code = bayer->vi_fmt;
-	attr->bus.mipi.mipi_sc.sensor_csi_fmt = bayer->csi_fmt;
 	video->mbus.colorspace = T41_COLORSPACE_SRGB;
 	video->vi_max_width = s->width;
 	video->vi_max_height = s->height;
@@ -627,20 +642,29 @@ static int t41_v4l2_sensor_set_expo(struct t41_v4l2_sensor *s, int value)
 
 static int t41_v4l2_sensor_set_vflip(struct t41_v4l2_sensor *s, int enable)
 {
-	int ret;
+	struct v4l2_subdev_format fmt;
+	int ret = 0;
+	int err;
 
-	if (s->hflip) {
+	if (!s->hflip && !s->vflip)
+		return 0;
+	if (s->hflip)
 		ret = v4l2_ctrl_s_ctrl(s->hflip, !!(enable & 0x1));
-		if (ret)
-			return ret;
-	}
-	if (s->vflip) {
+	if (!ret && s->vflip)
 		ret = v4l2_ctrl_s_ctrl(s->vflip, !!(enable & 0x2));
-		if (ret)
-			return ret;
+
+	/*
+	 * The Bayer order can follow the flip (jxf37). Report it like the
+	 * vendor drivers: the next ISP interrupt writes it (#2670). Also after
+	 * an error, one of the two flips may be on.
+	 */
+	err = t41_v4l2_sensor_read_fmt(s, &fmt);
+	if (!err) {
+		s->sensor.video.mbus_change = 1;
+		err = t41_v4l2_sensor_notify(s);
 	}
 
-	return 0;
+	return ret ? ret : err;
 }
 
 static int t41_v4l2_sensor_ioctl(void *sd, unsigned int cmd, void *arg)
@@ -970,6 +994,8 @@ static void *t41_v4l2_sensor_get_locked(struct i2c_adapter *adapter, const char 
 	s->sensor.video.attr = &s->sensor.attr;
 	s->sensor.video.info = &s->sensor.info;
 	s->sensor.video.state = T41_MODULE_DEINIT;
+	/* flips go to the sensor: the core takes a new Bayer order (#2670) */
+	s->sensor.video.shvflip = s->hflip || s->vflip;
 
 	t41_v4l2_active_sensor = s;
 

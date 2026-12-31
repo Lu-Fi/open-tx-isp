@@ -259,6 +259,8 @@ t23_param_own_check:
 	sh ./check_v4l2_gain_2654.sh ../driver --mutate
 	sh ./check_t41_v4l2_mbus_2668.sh ../driver/t41
 	sh ./check_t41_v4l2_mbus_2668.sh ../driver/t41 --mutate
+	sh ./check_flip_bayer_2670.sh ../driver
+	sh ./check_flip_bayer_2670.sh ../driver --mutate
 	sh ./check_t41_k7_compat_2652.sh ../driver/t41
 	sh ./check_t41_k7_compat_2652.sh ../driver/t41 --mutate
 	sh ./check_t31_ae_comp_hold.sh ../driver/t31

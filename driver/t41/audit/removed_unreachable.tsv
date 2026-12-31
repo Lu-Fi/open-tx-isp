@@ -634,7 +634,6 @@ lce_compress_data_part_1	0x434d0	21	dead-2162
 lce_head_tail_search	0x43824	59	dead-2162
 lce_std_hist_transform	0x446b0	18	dead-2162
 lib_tisp_debug_info	0x6b9b0	8	dead-2162
-mbus_to_bayer_write	0x7441c	24	dead-2162
 private_do_gettimeofday	0xfa4	13	dead-2162
 private_get_fs	0xd8c	13	dead-2162
 private_i2c_register_driver	0x8f4	6	dead-2162

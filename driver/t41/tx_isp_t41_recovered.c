@@ -39836,7 +39836,9 @@ struct t41_sync_sensor_info {
 struct t41_sync_video_in {
     uint32_t mbus_width;
     uint32_t mbus_height;
-    uint8_t reserved_008[44];
+    uint32_t mbus_code;                       /* +8 */
+    uint8_t reserved_00c[36];
+    uint32_t mbus_change;                     /* +48 */
     struct t41_sync_sensor_attr *attr;
     struct t41_sync_sensor_info *info;
     uint32_t vi_max_width;
@@ -39844,7 +39846,9 @@ struct t41_sync_video_in {
     uint32_t fps;
     uint32_t min_fps;
     uint32_t max_fps;
-    uint8_t reserved_080[16];
+    uint8_t reserved_080[8];
+    uint32_t shvflip;                         /* +88 */
+    uint32_t state;
 };
 
 /* Subdev prefix: dev_priv holds the core object. */
@@ -43353,6 +43357,37 @@ int64_t ispcore_interrupt_service_routine(uintptr_t core_addr)
 	return ret;
 }
 #endif
+/*
+ * Bayer order of a media bus code -> ISP input format, register 0x88 bits 0..4 (OEM mbus_to_bayer_write, 0x7441c).
+ * 20 codes from 0x5200, four per depth: BGGR = 1, GBRG = 3, GRBG = 2, RGGB = 0; another code leaves the register alone.
+ */
+static void mbus_to_bayer_write(uint32_t mbus_code)
+{
+    static const uint8_t order[4] = { 1, 3, 2, 0 };
+    uint32_t reg = system_reg_read(0x88) & ~0x1fU;
+    uint32_t idx = mbus_code - 0x5200U;
+
+    if (idx >= 20) {
+        isp_printf(2, "%s[%d] the format(0x%08x) of input couldn't be handled!\n", "mbus_to_bayer_write", 1461, mbus_code);
+        return;
+    }
+    system_reg_write(0x88, reg | order[idx & 3]);
+}
+
+/*
+ * Live sensor flip (openimp #2670; OEM ISR 0x7489c..0x748c8): a sensor whose Bayer order follows its flip puts the new
+ * code into its video, sets mbus_change and syncs it to the core.  The next interrupt writes the order.
+ */
+static void t41_isr_bayer_change(struct t41_sync_core *core)
+{
+    struct t41_sync_video_in *video = &core->video[0];
+
+    if (READ_ONCE(video->shvflip) != 1 || READ_ONCE(video->mbus_change) != 1)
+        return;
+    mbus_to_bayer_write(READ_ONCE(video->mbus_code));
+    WRITE_ONCE(video->mbus_change, 0);
+}
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000074494 origin=fragment_seed original=ispcore_interrupt_service_routine */
 #ifdef TX_ISP_LOAD_STATS
 static int64_t t41_isr_body(uintptr_t a0)
@@ -43508,6 +43543,10 @@ int64_t ispcore_interrupt_service_routine(uintptr_t a0)
                    work_queued);
         completion_trace_count++;
     }
+
+    core = *(char **)(subdev + 0x10c);
+    if (t41_kernel_data_ptr(core))
+        t41_isr_bayer_change((struct t41_sync_core *)core);
 
     /*
      * Stock maps MSCA channels 1 and 2 to ISP status bits 1 and 2.
