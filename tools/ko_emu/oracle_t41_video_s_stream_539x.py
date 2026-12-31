@@ -57,7 +57,7 @@ class Side:
         for n in QUIET_V if vendor else QUIET_O:
             e.hle[n] = keep(lambda: 0)
             if n in e.symaddr: e.stubname[e.symaddr[n]] = n
-        self.zero = [] if vendor else [e.symaddr[n] for n in OURS_ZERO]
+        self.zero = [] if vendor else [e.symaddr[n] for n in OURS_ZERO if n in e.symaddr]   # a switch that is always 0 has no symbol
         self.va = e.symaddr[FN]; self.size = [s["st_size"] for s in e.elf.get_section_by_name(".symtab").iter_symbols() if s.name == FN][0]
         self.seen = set(); e.uc.hook_add(UC_HOOK_CODE, lambda uc, ad, sz, ud: self.seen.add(ad), None, self.va, self.va + self.size - 1)
     def trap(self, name):

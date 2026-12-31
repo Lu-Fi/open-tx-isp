@@ -6552,6 +6552,13 @@ tests_wired_1918_check:
 t41_mipi_on_1745_check:
 	sh ./check_t41_mipi_on_1745.sh --mutate
 
+# openimp #2684, #2685: T41 input start once per session (stream-on), channel state after a close; oracle with T41_OEM_KO + T41_NOINL_O
+.PHONY: t41_session_2684_check
+CHECK_TARGETS += t41_session_2684_check
+t41_session_2684_check:
+	sh ./check_t41_session_2684.sh ../driver
+	sh ./check_t41_session_2684.sh ../driver --mutate
+
 # openimp #1674: T41 tx_isp_core_probe head readable and stock-equal (-ENOMEM on a failed core allocation, slake
 # call on the tuning-init failure path; source guard + mutations; Unicorn oracle when T41_OEM_KO and
 # T41_RECOVERED_O are set, else SKIP of the oracle part)

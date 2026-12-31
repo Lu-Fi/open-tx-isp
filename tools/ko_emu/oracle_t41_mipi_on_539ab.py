@@ -12,8 +12,8 @@ trapped on both sides; every trap logs its name, its first argument and a digest
 active count at that moment, so the order of the register writes around the delays and the lock is compared.
 Compared: the return value, that log, and every byte of the data region after the call.
 Ours on purpose, not generated: NULL / non-kernel pointers (ours returns -EINVAL, the vendor dereferences them), a
-vinum above 2 (ours -EINVAL).  Our bring-up gate t41_defer_csi_start is set to 0 as the frame-channel stream-on
-does before the real start.  Our t41_note trace lines are not compared; of the prints the level is.
+vinum above 2 (ours -EINVAL).  Our bring-up gate t41_defer_csi_start, if the build has it, is set to 0
+(its default since #2684).  Our t41_note trace lines are not compared; of the prints the level is.
 A NULL CSI device behind the argument is generated (-EINVAL on both sides).
 Coverage: all vendor instructions but the return for an error-pointer argument (+0x10..+0x18: not generated).
 --mutate K (1..8): OUR side gets a changed input; every mutant must show mismatches.  A mutant is judged by what
@@ -42,7 +42,7 @@ class Side:
                 if k == n or k.startswith(n + "@"): e.stubname[ad] = n
         self.va = e.symaddr[self.fn]; self.size = [s["st_size"] for s in e.elf.get_section_by_name(".symtab").iter_symbols() if s.name == self.fn][0]
         self.seen = set(); e.uc.hook_add(UC_HOOK_CODE, lambda uc, ad, sz, ud: self.seen.add(ad), None, self.va, self.va + self.size - 1)
-        if not vendor: e.write(e.symaddr["t41_defer_csi_start"], bytes(4))
+        if "t41_defer_csi_start" in e.symaddr: e.write(e.symaddr["t41_defer_csi_start"], bytes(4))
     def trap(self, name):
         e = self.e
         if name in QUIET: return 0

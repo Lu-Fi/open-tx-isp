@@ -80,6 +80,16 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   switch. The stock module (`tx-isp-t31.ko` 0x450a0) keeps the values of the last picture; now ours does too. Emulator proof, no camera test yet.
 - Tests: `t31_defog_dn_keep_2679_check` with `oracle_t31_defog_dn_keep.py`.
 
+## 2026-12-31: T41: the input starts once per session, tx-isp opens again after any close order (openimp #2684, #2685; host tested)
+
+- The CSI receiver, the VIC and the sensor start at the video stream-on, once per session, as with the stock module (0x80085407). Before,
+  the first session started them with the first output. From the second session on, both places did it, and the second one wrote the reset
+  lines of the CSI receiver (+0x08, +0x0c, +0x10) while the sensor was already sending. No effect on a picture is known.
+- A program that closed `/dev/tx-isp` before `/dev/framechan0` could not open `/dev/tx-isp` again until the module was reloaded: the
+  close of the channel overwrote its state. Now the state stays, as in the stock module (0x112cc). Killed streamers were not affected.
+- The bring-up switches `t41_defer_*` (only in builds with `TX_ISP_T41_BRINGUP_PARAMS`) are off by default now.
+- Oracle `oracle_t41_session_2684.py`: two sessions and the four close states, stock against ours; guard `t41_session_2684_check`.
+
 ## 2026-12-31: tests: the check of the skip count makes its own skips (openimp #2664, tests only)
 
 - `skip_count_1635_check` failed on machines with the T32 reference data (`T32_ORACLE_REF`): the two oracles it expects to be skipped ran
