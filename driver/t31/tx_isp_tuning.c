@@ -11351,10 +11351,11 @@ static uint8_t param_defog_fpga_para_array[0x40];
 /* Defog runtime block buffers: 180 u32 slots (10 rows x 18 columns),
  * 0x2d0 bytes each.  The hardware consumes the low byte of every slot. */
 #define TISP_DEFOG_BLOCK_COUNT (0x2d0 / sizeof(uint32_t))
-static uint32_t defog_block_air_light_r[TISP_DEFOG_BLOCK_COUNT];
-static uint32_t defog_block_air_light_g[TISP_DEFOG_BLOCK_COUNT];
-static uint32_t defog_block_air_light_b[TISP_DEFOG_BLOCK_COUNT];
-static uint32_t defog_block_transmit_t[TISP_DEFOG_BLOCK_COUNT];
+/* load values as in stock .data; a parameter refresh (day / night, bank change) keeps the last picture's values */
+static uint32_t defog_block_air_light_r[TISP_DEFOG_BLOCK_COUNT] = { [0 ... TISP_DEFOG_BLOCK_COUNT - 1] = 0xC8 };
+static uint32_t defog_block_air_light_g[TISP_DEFOG_BLOCK_COUNT] = { [0 ... TISP_DEFOG_BLOCK_COUNT - 1] = 0xC8 };
+static uint32_t defog_block_air_light_b[TISP_DEFOG_BLOCK_COUNT] = { [0 ... TISP_DEFOG_BLOCK_COUNT - 1] = 0xC8 };
+static uint32_t defog_block_transmit_t[TISP_DEFOG_BLOCK_COUNT] = { [0 ... TISP_DEFOG_BLOCK_COUNT - 1] = 0xE6 };
 
 static inline uint32_t le32_at(const uint8_t *p) {
     return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
@@ -11703,14 +11704,6 @@ static void tiziano_defog_params_refresh(void)
     } else if (!defog_bank_logged) {
         pr_notice("tiziano_defog_params_refresh: no usable tuning bank, built-in defog tables\n");
         defog_bank_logged = true;
-    }
-
-    /* OEM stores one byte-valued sample in each u32 slot. */
-    for (i = 0; i < TISP_DEFOG_BLOCK_COUNT; i++) {
-        defog_block_air_light_r[i] = 0xC8;
-        defog_block_air_light_g[i] = 0xC8;
-        defog_block_air_light_b[i] = 0xC8;
-        defog_block_transmit_t[i] = 0xE6;
     }
 
     /* Rebuild the working transmission lists from the refreshed source,
