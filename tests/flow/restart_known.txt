@@ -6,10 +6,3 @@ t41 * 0x1331e030 stock: 0xffffffff after the first start, 0 after the later ones
 t41 night-again 0x0 stock ignores the first night request after such a restart as well: the session stays in day mode (openimp #2691)
 t40 * 0x13300200 stock leaves the stop request set as well (stock module in the same harness)
 t40 * 0x13300204 answer to 0x200, see there
-t40 night 0x1330b004 colour matrix of the night session, written once per module load: stock as well (openimp #2628)
-t40 night 0x1330b008 colour matrix of the night session, written once per module load: stock as well (openimp #2628)
-t40 night 0x1330b00c colour matrix of the night session, written once per module load: stock as well (openimp #2628)
-t40 night 0x1330b010 colour matrix of the night session, written once per module load: stock as well (openimp #2628)
-t40 night 0x1330b014 colour matrix of the night session, written once per module load: stock as well (openimp #2628)
-t40 night 0x1330b018 colour matrix of the night session, written once per module load: stock as well (openimp #2628)
-t40 night 0x1330b01c colour matrix of the night session, written once per module load: stock as well (openimp #2628)
