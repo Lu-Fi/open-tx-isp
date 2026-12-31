@@ -62,6 +62,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Tests: `t3x_ae_lightstep_2591_check` (53 mutants), `t23_ae_lightstep_2593_check`, `check_t23_ae_session_keep_2529`,
   `t31_ae_lightstep_2591_check`. T20 and T21 keep their start.
 
+## 2026-12-31: a loaded host no longer fails the T32 / T33 LCE test (openimp #2621, tests only)
+
+- `check_t3x_lce_settle_2621` needs 90 s of CPU for the T32 bins and had a limit of 120 s in real time, so it failed when the full check
+  kept the CPUs busy. The limit counts CPU time now. A stopped run says so, and a stopped mutant no longer counts as detected.
+
 ## 2026-12-31: T31, kernel 7: gain range and steps of the sensor in use (openimp #2656)
 
 - The V4L2 sensor bridge wrote indices of the SC2336 gain table into the analogue gain control of every sensor. The sensor drivers of the
