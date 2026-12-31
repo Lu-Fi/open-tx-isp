@@ -71,6 +71,7 @@ if [ -r "${T40_OEM_KO:-}" ] && python3 -c "import unicorn, elftools" 2>/dev/null
 		python3 "$here/../tools/ko_emu/diff_t40_flicker.py" "$T40_OEM_KO" "$w/h" || fail=1
 else
 	echo "check_t40_flicker_1161: SKIP stock module comparison (T40_OEM_KO)"
+	[ -z "${T40_ORACLE_STRICT:-}" ] || fail=1
 fi
 rm -rf "$w"
 [ $fail -eq 0 ] && echo "check_t40_flicker_1161: PASS"
