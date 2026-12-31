@@ -52,6 +52,9 @@ class Session(Kernel):
         uc.reg_write(UC_MIPS_REG_SP, sp); uc.reg_write(UC_MIPS_REG_RA, ko_emu.STUB); uc.reg_write(UC_MIPS_REG_T9, f); e.stop = None; e.jump = 0
         try: uc.emu_start(f, ko_emu.STUB, count=e.max_insns)
         except Exception as x: raise_ = '%s at %s' % (e.stop or x, self.where(uc.reg_read(UC_MIPS_REG_PC))); self.bug('callback %s stopped: %s' % (self.where(f), raise_))
+        else:       # the instruction limit ends emu_start without an error
+            pc = uc.reg_read(UC_MIPS_REG_PC)
+            if e.stop or pc != ko_emu.STUB: raise Stopped('%s: callback %s stopped: %s at %s' % (self.name, self.where(f), e.stop or 'does not end', self.where(pc)))
         r = uc.reg_read(UC_MIPS_REG_V0); uc.context_restore(ctx); e.stop, e.jump = st
         return r
 
