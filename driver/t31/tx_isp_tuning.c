@@ -25100,9 +25100,10 @@ static void tisp_defog_soft_process(uint32_t *hist_info, uint32_t *sum_r,
         defog_trsy0_list_now, defog_trsy1_list_now, defog_trsy2_list_now,
         defog_trsy3_list_now, defog_trsy4_list_now,
     };
+    /* stock .data order: normal, narrow column, low row, corner */
     uint32_t area_div[4] = {
-        defog_block_area_div, defog_block_area_div_edge_h,
-        defog_block_area_div_edge_w, defog_block_area_div_corner,
+        defog_block_area_div, defog_block_area_div_edge_w,
+        defog_block_area_div_edge_h, defog_block_area_div_corner,
     };
     uint32_t t_x[5], t_y[5], fpga[8], ev_list[9], trsy_w[5][9];
     uint32_t tpar1[11], tpar2[29], manual_ctrl[7];
