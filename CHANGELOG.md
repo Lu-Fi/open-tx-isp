@@ -97,6 +97,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   0x1000009, T32 0xbbe7c, T33 0x1036fc). gc4653 and cv2005 (T33) keep their order and look as before.
 - `t32_flip_bayer_2680_check`: driver code against both stock modules, 600 cases each.
 
+## 2026-12-31: T23: the pad arrays of a sub device are freed at deinit (openimp #2681; host tested)
+
+- Every unload with `fast_start=1` lost 108 bytes (the frame source). `tx_isp_subdev_deinit` frees both arrays now, as the stock module
+  (0x1296c..0x12998), also for sensor modules. Guard `t23_pad_free_2681_check`.
+
 ## 2026-12-31: tests: the check of the skip count makes its own skips (openimp #2664, tests only)
 
 - `skip_count_1635_check` failed on machines with the T32 reference data (`T32_ORACLE_REF`): the two oracles it expects to be skipped ran
