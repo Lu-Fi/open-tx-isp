@@ -31,7 +31,7 @@ class Dev(Session):
             return 0 if v & 6 and csi else v
         # ISP +0x200 bit 0 asks the core to stop, +0x204 bit 0 says it has; the stock stream-off waits for it without a limit
         idle = lambda v: struct.unpack('<I', self.e.uc.mem_read(0x13300200, 4))[0] & 1
-        return {0x133e0000: vic, 0x13380000: vic, 0x13300204: idle}      # 0x13380000: T40
+        return {0x133e0000: vic, 0x13380000: vic, 0x13300204: idle}      # 0x13380000: T40, T41
 
 
 class Streamer:
