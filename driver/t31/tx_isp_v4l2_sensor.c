@@ -29,10 +29,10 @@
 #include "include/tx_isp.h"
 #include "include/tx_isp_device.h"
 #include "tx_isp_v4l2_sensor.h"
+#include "../common/tx_isp_v4l2_gain.h"
 
 #define TX_V4L2_NAME_LEN	32
 #define TX_V4L2_CHIP_ID		0xcb3a
-#define TX_V4L2_MAX_GAIN	327680
 #define TX_V4L2_MIN_EXPOSURE	2
 
 struct tx_isp_v4l2_sensor {
@@ -63,68 +63,10 @@ struct tx_isp_v4l2_sensor {
 	u32 lanes;
 	u64 link_freq_hz;
 	u32 pixel_rate_hz;
+	struct tx_v4l2_gain_steps gain_steps;
 };
 
 static struct tx_isp_subdev *tx_isp_v4l2_sensor_sd;
-
-/*
- * The mainline sc2336 driver maps the V4L2 analogue gain control to the
- * vendor gain table by index.  Keep the same ISP-gain to index mapping as
- * the vendor driver so the AE algorithm behaves identically.
- */
-static const u32 tx_v4l2_gain_lut[] = {
-	0, 2886, 5776, 8494, 11136, 13706, 16287, 18723,
-	21097, 23414, 25746, 27953, 30109, 32217, 34345, 36361,
-	38336, 40270, 42226, 44082, 45904, 47690, 49500, 51220,
-	52910, 54571, 56254, 57857, 59433, 60984, 62558, 64059,
-	65536, 68422, 71312, 74030, 76672, 79242, 81823, 84259,
-	86633, 88950, 91282, 93489, 95645, 97753, 99881, 101897,
-	103872, 105806, 107762, 109618, 111440, 113226, 115036, 116756,
-	118446, 120107, 121790, 123393, 124969, 126520, 128094, 129595,
-	131072, 133958, 136848, 139566, 142208, 144778, 147359, 149795,
-	152169, 154486, 156818, 159025, 161181, 163289, 165417, 167433,
-	169408, 171342, 173298, 175154, 176976, 178762, 180572, 182292,
-	183982, 185643, 187326, 188929, 190505, 192056, 193630, 195131,
-	196608, 199494, 202384, 205102, 207744, 210314, 212895, 215331,
-	217705, 220022, 222354, 224561, 226717, 228825, 230953, 232969,
-	234944, 236878, 238834, 240690, 242512, 244298, 246108, 247828,
-	249518, 251179, 252862, 254465, 256041, 257592, 259166, 260667,
-	262144, 265030, 267920, 270638, 273280, 275850, 278431, 280867,
-	283241, 285558, 287890, 290097, 292253, 294361, 296489, 298505,
-	300480, 302414, 304370, 306226, 308048, 309834, 311644, 313364,
-	315054, 316715, 318398, 320001, 321577, 323128, 324702, 326203,
-	327680,
-};
-
-static unsigned int tx_v4l2_alloc_again(unsigned int isp_gain,
-					unsigned char shift,
-					unsigned int *sensor_again)
-{
-	unsigned int i;
-
-	if (isp_gain == 0) {
-		*sensor_again = 0;
-		return 0;
-	}
-
-	for (i = 1; i < ARRAY_SIZE(tx_v4l2_gain_lut); i++) {
-		if (isp_gain < tx_v4l2_gain_lut[i]) {
-			*sensor_again = i - 1;
-			return tx_v4l2_gain_lut[i - 1];
-		}
-	}
-
-	*sensor_again = ARRAY_SIZE(tx_v4l2_gain_lut) - 1;
-	return tx_v4l2_gain_lut[ARRAY_SIZE(tx_v4l2_gain_lut) - 1];
-}
-
-static unsigned int tx_v4l2_alloc_dgain(unsigned int isp_gain,
-					unsigned char shift,
-					unsigned int *sensor_dgain)
-{
-	*sensor_dgain = 0;
-	return 0;
-}
 
 static struct tx_isp_v4l2_sensor *sd_to_v4l2_sensor(struct tx_isp_subdev *sd)
 {
@@ -134,6 +76,64 @@ static struct tx_isp_v4l2_sensor *sd_to_v4l2_sensor(struct tx_isp_subdev *sd)
 		return NULL;
 
 	return container_of(sensor, struct tx_isp_v4l2_sensor, sensor);
+}
+
+/* The vendor ABI passes no sensor: the bridge holds one at a time. */
+static unsigned int tx_v4l2_alloc_again(unsigned int isp_gain,
+					unsigned char shift,
+					unsigned int *sensor_again)
+{
+	struct tx_isp_subdev *sd = READ_ONCE(tx_isp_v4l2_sensor_sd);
+	struct tx_isp_v4l2_sensor *s = sd ? sd_to_v4l2_sensor(sd) : NULL;
+
+	if (!s) {
+		*sensor_again = 0;
+		return 0;
+	}
+	return tx_v4l2_gain_steps_alloc(&s->gain_steps, isp_gain, sensor_again);
+}
+
+/* What the sensor driver makes of a gain, without setting it. */
+static u32 tx_v4l2_gain_try(void *ctx, u32 val)
+{
+	struct v4l2_ctrl *ctrl = ctx;
+	s32 old;
+
+	if (!ctrl->ops || !ctrl->ops->try_ctrl)
+		return val;
+	v4l2_ctrl_lock(ctrl);
+	old = ctrl->val;
+	ctrl->val = val;
+	if (!ctrl->ops->try_ctrl(ctrl))
+		val = ctrl->val;
+	ctrl->val = old;
+	v4l2_ctrl_unlock(ctrl);
+	return val;
+}
+
+static void tx_v4l2_gain_init(struct tx_isp_v4l2_sensor *s)
+{
+	struct tx_v4l2_gain_steps *g = &s->gain_steps;
+	int ret = tx_v4l2_gain_steps_init(g, s->name, s->gain->minimum,
+					  s->gain->maximum, tx_v4l2_gain_try,
+					  s->gain);
+
+	if (ret)
+		dev_err(&s->client->dev,
+			"tx-isp-v4l2: %s: unknown analogue gain unit (%lld..%lld): %d, gain stays at 1x\n",
+			s->name, s->gain->minimum, s->gain->maximum, ret);
+	else
+		dev_info(&s->client->dev,
+			 "tx-isp-v4l2: %s: %u gain steps, max log2 %u/65536\n",
+			 s->name, g->num, g->max_log2);
+}
+
+static unsigned int tx_v4l2_alloc_dgain(unsigned int isp_gain,
+					unsigned char shift,
+					unsigned int *sensor_dgain)
+{
+	*sensor_dgain = 0;
+	return 0;
 }
 
 /*
@@ -170,6 +170,7 @@ static int tx_v4l2_sensor_update(struct tx_isp_v4l2_sensor *s)
 		.pad = 0,
 		.stream = 0,
 	};
+	u32 fps;
 	int ret;
 
 	state = v4l2_subdev_lock_and_get_active_state(s->vsd);
@@ -213,7 +214,17 @@ static int tx_v4l2_sensor_update(struct tx_isp_v4l2_sensor *s)
 	s->sensor.video.mbus = fmt.format;
 	s->sensor.video.vi_max_width = s->width;
 	s->sensor.video.vi_max_height = s->height;
-	s->sensor.video.fps = (30 << 16) | 1;
+	/*
+	 * VTS survives a stream restart, so the rate does too: keep it as long
+	 * as it describes the running frame, else derive it from the timing.
+	 */
+	fps = s->sensor.video.fps;
+	if (!(fps >> 16) || !(fps & 0xffff) ||
+	    DIV_ROUND_CLOSEST_ULL((u64)s->pixel_rate_hz * (fps & 0xffff),
+				  (u64)s->hts * (fps >> 16)) != s->vts)
+		s->sensor.video.fps =
+			((u32)DIV_ROUND_CLOSEST_ULL((u64)s->pixel_rate_hz,
+						    (u64)s->hts * s->vts) << 16) | 1;
 
 	return 0;
 }
@@ -358,13 +369,15 @@ static int tx_v4l2_sensor_set_expo(struct tx_isp_subdev *sd, int value)
 	}
 
 	/*
-	 * Index 0 is the 1.0x entry, not "no change": the vendor modules write
+	 * Code 0 is the lowest gain, not "no change": the vendor modules write
 	 * the gain on every EXPO event. Skipping it left the sensor at the
 	 * previous gain whenever the AE traded gain for integration time, so
 	 * that frame came out up to a stop too bright and the AE oscillated
 	 * between anti-flicker steps.
 	 */
-	ret = v4l2_ctrl_s_ctrl(s->gain, again);
+	if ((u32)again >= s->gain_steps.num)
+		again = s->gain_steps.num - 1;
+	ret = v4l2_ctrl_s_ctrl(s->gain, s->gain_steps.val[again]);
 	if (ret)
 		return ret;
 
@@ -692,6 +705,8 @@ struct tx_isp_subdev *tx_isp_v4l2_sensor_get(struct i2c_adapter *adapter,
 		return NULL;
 	}
 
+	tx_v4l2_gain_init(s);
+
 	sensor = &s->sensor;
 	attr = &sensor->attr;
 
@@ -709,7 +724,7 @@ struct tx_isp_subdev *tx_isp_v4l2_sensor_get(struct i2c_adapter *adapter,
 	attr->mipi.mipi_sc.sensor_frame_mode = TX_SENSOR_DEFAULT_FRAME_MODE;
 	attr->mipi.mipi_sc.sensor_mode = TX_SENSOR_DEFAULT_MODE;
 	attr->data_type = TX_SENSOR_DATA_TYPE_LINEAR;
-	attr->max_again = TX_V4L2_MAX_GAIN;
+	attr->max_again = s->gain_steps.max_log2;
 	attr->max_dgain = 0;
 	attr->min_integration_time = TX_V4L2_MIN_EXPOSURE;
 	attr->min_integration_time_native = TX_V4L2_MIN_EXPOSURE;

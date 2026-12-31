@@ -62,6 +62,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Tests: `t3x_ae_lightstep_2591_check` (53 mutants), `t23_ae_lightstep_2593_check`, `check_t23_ae_session_keep_2529`,
   `t31_ae_lightstep_2591_check`. T20 and T21 keep their start.
 
+## 2026-12-31: T31, kernel 7: gain range and steps of the sensor in use (openimp #2656)
+
+- The V4L2 sensor bridge wrote indices of the SC2336 gain table into the analogue gain control of every sensor. The sensor drivers of the
+  7.4 tree take a linear gain (1024 = 1x) and clamp every index to 1x, so the sensor stayed at 1x while the AE counted up to 32x. The
+  bridge now takes the steps from the sensor driver, as on T41: both use `driver/common/tx_isp_v4l2_gain.h`.
+- A stream restart no longer resets the published frame rate to 30: the VTS of `SetSensorFPS` survives it, so the rate does too.
+- `check_v4l2_gain_2654` covers both bridges. Built for 7.4; not on a camera.
+
 ## 2026-12-31: T41, kernel 7: a new streamer after a killed one (openimp #2658)
 
 - `tx_isp_release()` took `private_data` from a copy of the 4.4 `struct file` layout (+0x88). On 7.4 that is NULL: no close of `/dev/tx-isp`
@@ -76,7 +84,7 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   reported in the log and stay at 1x.
 - The AE limit is the sensor's own: 32x on the SC5336 as in the vendor driver (`max_again` 327680), not 64x.
 - Gain code 0 is written like in the vendor drivers. It was skipped, so the gain could go up but not back to 1x.
-- `check_t41_v4l2_gain_2654`: for every request the gain told to the AE is the gain the sensor makes. Not on a camera yet.
+- `check_v4l2_gain_2654`: for every request the gain told to the AE is the gain the sensor makes. Not on a camera yet.
 
 ## 2026-12-31: T41 builds and runs on kernel 7.4 (openimp #2652)
 
