@@ -6632,6 +6632,12 @@ CHECK_TARGETS += t31_core_reinit_2599_check
 t31_core_reinit_2599_check:
 	sh ./check_t31_core_reinit_2599.sh --mutate
 
+# openimp #2690: T40 sessions start in day mode, night set before or after a later stream start works
+.PHONY: t40_night_restart_2690_check
+CHECK_TARGETS += t40_night_restart_2690_check
+t40_night_restart_2690_check:
+	sh ./check_t40_night_restart_2690.sh --mutate
+
 # openimp #2607: T40 CSC of an application ends with the session, BCSH block and getter
 .PHONY: t40_csc_session_2607_check
 CHECK_TARGETS += t40_csc_session_2607_check
