@@ -19,8 +19,9 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 ## 2026-12-31: T21, T23, T33: the first pictures after the light came on are less bright (openimp #2650, #2591, beyond vendor)
 
-- T23, T21: the first AE run of a new session fills the delay lines of the gains. Stock does that once after insmod (`expt_first_frame`,
-  `tx-isp-t21.ko` 0x2cd18, cleared at 0x2ce18; `IspAeFlag[9]`, `tx-isp-t23.ko` 0x4acec), so the ISP digital gain of a night session
+- T23, T21: the first AE run of a new session fills the delay lines of the gains. Stock does that only after insmod (T21: `expt_first_frame`,
+  `tx-isp-t21.ko` 0x2cd18, cleared at 0x2ce18) or also after a day / night or WDR switch (T23: `IspAeFlag[9]`, `tx-isp-t23.ko`
+  0x4ace8, set at 0x4a670 and 0x49c88), so the ISP digital gain of a night session
   was on pictures 2 and 3 of the next one. `ae_session_keep=0` stays as stock.
 - T33: the short start after a night exposure has half of the longest integration time (the cellar light needs 365 of 1350 lines).
 - T32, T33: a short start that reads as black goes to the exposure for mean 1 and on from there, not straight to the night
