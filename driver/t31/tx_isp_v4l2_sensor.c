@@ -161,28 +161,36 @@ static void tx_v4l2_sensor_sync_limits(struct tx_isp_v4l2_sensor *s)
 	attr->max_integration_time = max;
 }
 
-static int tx_v4l2_sensor_update(struct tx_isp_v4l2_sensor *s)
+static int tx_v4l2_sensor_read_fmt(struct tx_isp_v4l2_sensor *s,
+				   struct v4l2_subdev_format *fmt)
 {
-	struct tx_isp_sensor_attribute *attr = &s->sensor.attr;
 	struct v4l2_subdev_state *state;
-	struct v4l2_subdev_format fmt = {
-		.which = V4L2_SUBDEV_FORMAT_ACTIVE,
-		.pad = 0,
-		.stream = 0,
-	};
-	u32 fps;
 	int ret;
+
+	memset(fmt, 0, sizeof(*fmt));
+	fmt->which = V4L2_SUBDEV_FORMAT_ACTIVE;
 
 	state = v4l2_subdev_lock_and_get_active_state(s->vsd);
 	if (!state)
 		return -EIO;
 
-	ret = v4l2_subdev_call(s->vsd, pad, get_fmt, state, &fmt);
+	ret = v4l2_subdev_call(s->vsd, pad, get_fmt, state, fmt);
 	v4l2_subdev_unlock_state(state);
-	if (ret) {
+	if (ret)
 		dev_err(&s->client->dev, "get_fmt failed: %d\n", ret);
+	return ret;
+}
+
+static int tx_v4l2_sensor_update(struct tx_isp_v4l2_sensor *s)
+{
+	struct tx_isp_sensor_attribute *attr = &s->sensor.attr;
+	struct v4l2_subdev_format fmt;
+	u32 fps;
+	int ret;
+
+	ret = tx_v4l2_sensor_read_fmt(s, &fmt);
+	if (ret)
 		return ret;
-	}
 
 	s->width = fmt.format.width;
 	s->height = fmt.format.height;
@@ -388,7 +396,9 @@ static int tx_v4l2_sensor_set_vflip(struct tx_isp_subdev *sd, int enable)
 {
 	struct tx_isp_v4l2_sensor *s = sd_to_v4l2_sensor(sd);
 	struct tx_isp_sensor *sensor;
-	int ret;
+	struct v4l2_subdev_format fmt;
+	int ret = 0;
+	int err;
 
 	if (!s)
 		return -ENODEV;
@@ -401,21 +411,26 @@ static int tx_v4l2_sensor_set_vflip(struct tx_isp_subdev *sd, int enable)
 	if (!s->hflip && !s->vflip)
 		return -ENOTSUPP;
 
-	if (s->hflip) {
+	if (s->hflip)
 		ret = v4l2_ctrl_s_ctrl(s->hflip, !!(enable & 0x1));
-		if (ret)
-			return ret;
-	}
-
-	if (s->vflip) {
+	if (!ret && s->vflip)
 		ret = v4l2_ctrl_s_ctrl(s->vflip, !!(enable & 0x2));
-		if (ret)
-			return ret;
+
+	/*
+	 * The Bayer order can follow the flip (jxf37). Report it like the
+	 * vendor drivers: the next ISP interrupt writes it (openimp #2670).
+	 * Also after an error, one of the two flips may be on.
+	 */
+	sensor = &s->sensor;
+	err = tx_v4l2_sensor_read_fmt(s, &fmt);
+	if (!err) {
+		sensor->video.mbus.code = fmt.format.code;
+		WRITE_ONCE(sensor->video.mbus_change, 1);
+		err = tx_isp_call_subdev_notify(sd, TX_ISP_EVENT_SYNC_SENSOR_ATTR,
+						&sensor->video);
 	}
 
-	sensor = &s->sensor;
-	return tx_isp_call_subdev_notify(sd, TX_ISP_EVENT_SYNC_SENSOR_ATTR,
-					 &sensor->video);
+	return ret ? ret : err;
 }
 
 static int tx_v4l2_sensor_ioctl(struct tx_isp_subdev *sd, unsigned int cmd,

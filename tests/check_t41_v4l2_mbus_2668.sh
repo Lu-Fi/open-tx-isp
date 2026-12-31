@@ -17,7 +17,7 @@ if [ "$2" = --mutate ]; then
 	}
 	mutant $B 's/video->mbus.code = bayer->vi_fmt;/video->mbus.code = 0x5207;/'
 	mutant $B 's/sensor_csi_fmt = bayer->csi_fmt;/sensor_csi_fmt = 1;/'
-	mutant $B 's/t41_v4l2_mbus_find(fmt.format.code)/t41_v4l2_mbus_find(MEDIA_BUS_FMT_SRGGB10_1X10)/'
+	mutant $B 's/t41_v4l2_mbus_find(fmt->format.code)/t41_v4l2_mbus_find(MEDIA_BUS_FMT_SRGGB10_1X10)/'
 	mutant $H 's/SBGGR10_1X10, 0x5204/SBGGR10_1X10, 0x5207/'
 	mutant $H 's/SGBRG10_1X10, 0x5205/SGBRG10_1X10, 0x5206/'
 	mutant $H 's/0x5208, 2/0x5208, 1/'
@@ -29,9 +29,11 @@ fail() { echo "$n: $1"; exit 1; }
 o=$(mktemp); trap 'rm -f "$o"' EXIT
 ${HOSTCC:-cc} -Wall -Wextra -Werror -O1 -I"$d" -o "$o" "$t/v4l2_mbus_2668.c" || fail "host build"
 "$o" || fail "Bayer order or depth"
-u=$(awk '/^static int t41_v4l2_sensor_update\(/{on=1} on{print} on&&/^}/{exit}' "$d/$B")
-for l in 'bayer = t41_v4l2_mbus_find(fmt.format.code);' 'video->mbus.code = bayer->vi_fmt;' 'attr->bus.mipi.mipi_sc.sensor_csi_fmt = bayer->csi_fmt;'; do
-	echo "$u" | grep -qF "$l" || fail "sensor_update: no '$l'"
+u=$(awk '/^static int t41_v4l2_sensor_read_fmt\(/{on=1} on{print} on&&/^}/{exit}' "$d/$B")
+for l in 'bayer = t41_v4l2_mbus_find(fmt->format.code);' 'video->mbus.code = bayer->vi_fmt;' 's->sensor.attr.bus.mipi.mipi_sc.sensor_csi_fmt = bayer->csi_fmt;'; do
+	echo "$u" | grep -qF "$l" || fail "sensor_read_fmt: no '$l'"
 done
+awk '/^static int t41_v4l2_sensor_update\(/{on=1} on{print} on&&/^}/{exit}' "$d/$B" | grep -q '^	ret = t41_v4l2_sensor_read_fmt(s, &fmt);' ||
+	fail "sensor_update does not read the format"
 [ "$(grep -cE 'mbus\.code =|sensor_csi_fmt =' "$d/$B")" = 2 ] || fail "the format is set in a second place"
 echo "$n: OK"

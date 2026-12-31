@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-31: T41: the colours stay right after a live flip (openimp #2670)
+
+- With some sensors (jxf37, cv2003, os02h10 and others) the Bayer order follows the sensor flip. Stock writes the new order at the next interrupt
+  (0x7489c); the T41 driver did not, so red and blue were swapped until the next stream start. The step is back.
+- 7.x: the T41 sensor bridge reports the new order after a flip. The T31 bridge does it too, but nothing changes there today: it does not
+  offer the sensor flip to the core, so T31 on 7.x flips in the scaler.
+- Host and vendor module comparison only, no camera with such a sensor yet. sc5336, gc5603 and other sensors with a fixed order: no change.
+- Tests: `check_flip_bayer_2670` (flip functions of both bridges, 8 mutants) and `oracle_t41_flip_bayer_2670.py` (interrupt handler against
+  the vendor module).
+
 ## 2026-12-31: T41 on 7.x: red and blue are no longer swapped (openimp #2668)
 
 - The V4L2 sensor bridge told the core RGGB 10 bit for every sensor. On sensors with another order (sc5336 and most SmartSens: BGGR; gc5603,
