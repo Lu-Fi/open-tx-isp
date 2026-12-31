@@ -13,7 +13,7 @@ src() {
 	[ -s "$T/fn.c" ] || { echo "check_t41_core_remove_2146: tx_isp_core_remove not found"; return 1; }
 	awk '/^	if \(READ_ONCE\(ispcore_sd\) == \(uint32_t\)\(uintptr_t\)module\)$/{a=1; next}
 	     a==1&&/^		WRITE_ONCE\(ispcore_sd, 0\);$/{a=2; next}
-	     a==2&&/^	cancel_work_sync\(\(struct work_struct \*\)\(void \*\)main_fs_work\);$/{b++}
+	     a==2&&/^	cancel_work_sync\(&main_fs_work\);$/{b++}
 	     a==2&&/^	cancel_work_sync\(&main_fd_work\);$/{b++}
 	     a==2&&/^	cancel_work_sync\(&t41_native_awb_work\);$/{b++}
 	     /^	tx_isp_subdev_deinit\(module\);$/{if (a==2 && b==3) print "ok"; exit}' "$T/fn.c" | grep -q ok ||
