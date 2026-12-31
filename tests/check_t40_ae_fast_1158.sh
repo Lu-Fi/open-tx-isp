@@ -8,22 +8,21 @@ d=$here/../driver
 if [ "$1" = --mutate ] || [ "$2" = --mutate ]; then
 	bad=0
 	n=0
+	o=$(mktemp -d)
 	mut() {
-		t=$(mktemp -d)
-		mkdir -p "$t/driver/t40"
-		cp "$d/t40/tx_isp_t40_ae_fast.h" "$d/t40/tx_isp_t40_ae_target.h" "$d/t40/tx_isp_t40_recovered.c" "$t/driver/t40/"
-		sed -i "$2" "$t/driver/t40/$1"
-		cmp -s "$d/t40/$1" "$t/driver/t40/$1" && {
-			echo "mutation $3 stale"
-			bad=1
-		}
-		sh "$0" "$t/driver" >/dev/null 2>&1
-		[ $? -eq 1 ] || {
-			echo "mutation $3 not caught"
-			bad=1
-		}
 		n=$((n + 1))
-		rm -rf "$t"
+		(
+			t=$(mktemp -d)
+			mkdir -p "$t/driver/t40"
+			cp "$d/t40/tx_isp_t40_ae_fast.h" "$d/t40/tx_isp_t40_ae_target.h" "$d/t40/tx_isp_t40_ae_api.h" "$d/t40/tx_isp_t40_recovered.c" "$t/driver/t40/"
+			sed -i "$2" "$t/driver/t40/$1"
+			cmp -s "$d/t40/$1" "$t/driver/t40/$1" && echo "mutation $3 stale"
+			sh "$0" "$t/driver" >/dev/null 2>&1
+			[ $? -eq 1 ] || echo "mutation $3 not caught"
+			rm -rf "$t"
+		) >"$o/$n" &
+		[ $((n % 8)) -eq 0 ] && wait
+		return 0
 	}
 	sh "$0" "$d" >/dev/null || {
 		echo "mutation base is red"
@@ -31,7 +30,15 @@ if [ "$1" = --mutate ] || [ "$2" = --mutate ]; then
 	}
 	H=tx_isp_t40_ae_fast.h
 	R=tx_isp_t40_recovered.c
-	mut $H 's/eff = f->ev\[lag\];/eff = ev;/' delay
+	mut $H 's/first = lag ? lag - 1U : 0U;/first = 0U;/' window
+	mut $H 's/^#define T40_AEF_SPAN\t4U/#define T40_AEF_SPAN\t2U/' span
+	mut $H 's/aim = t40_aef_aim(evl, tgl, hi, luma, &tgt);/;/' near-end
+	mut $H 's/return second \/ 3U > err\[b\] \/ 2U ?/return 1 ?/' vote
+	mut $H 's/err\[i\] < err\[b\]/err[i] > err[b]/' measure
+	mut $H 's/first = last = f->delay - 1U;/;/' use-delay
+	mut $H 's/f->pin = ev;.*/;/' pin
+	mut $H 's/f->used -= f->used < .*/;/' refund
+	mut $H 's/if (f->pin != ev)/if (0)/' pin-clear
 	mut $H 's/aim += aim \/ 2U;/;/' highlight
 	mut $H 's/f->conf < 2U/f->conf < 0U/' always
 	mut $H 's/f->used += T40_AEF_COST;/;/' budget
@@ -43,6 +50,10 @@ if [ "$1" = --mutate ] || [ "$2" = --mutate ]; then
 	mut $R 's/static int t40_ae_speed_mode T40AES;/static int t40_ae_speed_mode T40AES = 4;/' default
 	mut $R 's/t40_ae_speed_run == TX_ISP_AE_SPEED_LATCOMP ?$/t40_ae_speed_run ?/' select
 	mut $R '/^\t\tmode = 0;.*the stock words/d' words
+	wait
+	cat "$o"/*
+	[ -n "$(cat "$o"/*)" ] && bad=1
+	rm -rf "$o"
 	[ $bad -eq 0 ] && echo "check_t40_ae_fast_1158: $n mutations caught"
 	exit $bad
 fi
@@ -63,6 +74,12 @@ if ${CC:-cc} -O1 -Wall -Werror -DAE_TARGET_H="\"$d/t40/tx_isp_t40_ae_target.h\""
 	"$w/t" || fail=1
 else
 	no "host test does not build"
+fi
+# the loop delay is not what the bank says, limits, night, mixed light, noise
+if ${CC:-cc} -O2 -Wall -Werror -DAE_TARGET_H="\"$d/t40/tx_isp_t40_ae_target.h\"" -DAE_API_H="\"$d/t40/tx_isp_t40_ae_api.h\"" -DAE_FAST_H="\"$d/t40/tx_isp_t40_ae_fast.h\"" -o "$w/d" "$here/t40_ae_delay_host.c" -lm; then
+	"$w/d" || fail=1
+else
+	no "delay test does not build"
 fi
 rm -rf "$w"
 [ $fail -eq 0 ] && echo "check_t40_ae_fast_1158: PASS"

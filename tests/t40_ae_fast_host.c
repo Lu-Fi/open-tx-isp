@@ -173,11 +173,11 @@ int main(void)
 			CHECK(b.beyond < 0.04, "step %g sigma %g: %.1f %% past the end", steps[i], sg, 100 * b.beyond);
 			CHECK(b.tail == 0 && b.attacks == 1, "step %g sigma %g: tail %g attacks %u", steps[i], sg, b.tail, b.attacks);
 		}
-	/* the statistics are fresher than the bank says: slower, still no dip; one run older: bounded and settled */
+	/* the statistics are one run fresher or older than the bank says: no dip (more in t40_ae_delay_host.c) */
 	b = loop(4, 2, 2, 26.4, 1.2, 0, 0, 0, 10);
-	CHECK(b.beyond < 0.03 && b.s5 < 1.2, "delay 2 with lag 2: beyond %.2f s5 %.2f", b.beyond, b.s5);
+	CHECK(b.beyond < 0.03 && b.s5 < 1.4, "delay 2 with lag 2: beyond %.2f s5 %.2f", b.beyond, b.s5);
 	b = loop(4, 4, 2, 26.4, 1.2, 0, 0, 0, 10);
-	CHECK(b.beyond < 0.6 && b.s5 < 2.5 && b.tail == 0, "delay 4 with lag 2: beyond %.2f s5 %.2f tail %g", b.beyond, b.s5, b.tail);
+	CHECK(b.beyond < 0.04 && b.s5 < 1.4 && b.tail == 0, "delay 4 with lag 2: beyond %.2f s5 %.2f tail %g", b.beyond, b.s5, b.tail);
 	/* small steps, noise and a mains beat never start an attack: bit for bit the stock law */
 	{
 		static const double q[][4] = { { 1.15, 0.03, 0, 0 }, { 0.87, 0.03, 0, 0 }, { 1.01, 0.05, 0, 0 },
@@ -210,8 +210,8 @@ int main(void)
 		for (i = 0; i < 6; i++)
 			t40_ae_fast_step(&f, &bank, evl, tgl, &s2, 5000 << 10, 250, bd, 2);
 		s2.refresh = 0;
-		for (i = 0; i < 6; i++)
-			t40_ae_fast_step(&f, &bank, evl, tgl, &s2, 5000 << 10, 250, bd, 2);
+		for (i = 0, x = 90000 << 10; i < 6; i++)
+			x = t40_ae_fast_step(&f, &bank, evl, tgl, &s2, x, 250, bd, 2);
 		CHECK(f.run > 0, "no attack on a luma of 4 x the target");
 		s2.refresh = 1;
 		s1 = s2;
@@ -220,8 +220,11 @@ int main(void)
 		CHECK(x == y && !f.run && !memcmp(&s1, &s2, sizeof(s1)), "refresh inside an attack is not the stock step");
 		/* arrived: the hold state of the stock law with the target it holds on */
 		s2.refresh = 0;
-		for (i = 0; i < 4; i++)
-			t40_ae_fast_step(&f, &bank, evl, tgl, &s2, 5000 << 10, 250, bd, 2);
+		for (i = 0, x = 90000 << 10; i < 6; i++)
+			x = t40_ae_fast_step(&f, &bank, evl, tgl, &s2, x, 250, bd, 2);
+		f.want = 5000 << 10;
+		for (i = 0; i < T40_AEF_HIST; i++)
+			f.ev[i] = 5000 << 10;
 		x = t40_ae_long_target(5000 << 10, evl, tgl, 10);
 		y = t40_ae_fast_step(&f, &bank, evl, tgl, &s2, 5000 << 10, x, bd, 2);
 		CHECK(y == 5000 << 10 && s2.stable == 1 && s2.tgt == x && !f.run, "arrived: ev %u stable %u target %u (%u)", y, s2.stable, s2.tgt, x);
