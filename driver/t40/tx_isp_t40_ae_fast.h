@@ -10,7 +10,7 @@
  * overstates such a luma, and the exact exposure would be a dark dip.  When the picture is on the target the stock law
  * goes on, stable.
  *
- * Which exposure the picture has is a matter of the loop delay, and a delay taken one run too short is a 40 % dip.  So
+ * Which exposure the picture has is a matter of the loop delay, and one run too few is up to 33 % too dark.  So
  * the delay is not trusted: until it is measured, the target is an interval over the exposures of T40_AEF_SPAN runs
  * (one run less to two more than the bank says), the step goes to its near end and stands still inside it.  Every
  * attack measures the delay: luma over exposure changes least with the right one.
