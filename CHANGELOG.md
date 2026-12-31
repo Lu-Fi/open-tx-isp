@@ -88,6 +88,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   first AWB pass of the new session. The AWB init clears them now; until that pass the info has the stored pair, as in stock.
 - Host tested, camera run owed with the rest of #2644.
 
+## 2026-12-31: T30: the comparison with the Ingenic SDK source runs again (openimp #1820, tests only)
+
+- `t30_sdk_oracle` and the offset part of `t30_temper_check` looked for the SDK source in a directory the pinned `external/ingenic-sdk` no
+  longer has and skipped. They use `3.10.14/isp/t30` now.
+- `exec_oracle.py` follows the driver functions rewritten since then (customer field tables, sensor messages, event enums). Driver and SDK
+  agree in all five parts, and each of the five mutants is detected.
+
 ## 2026-12-31: a loaded host no longer fails the T32 / T33 LCE test (openimp #2621, tests only)
 
 - `check_t3x_lce_settle_2621` needs 90 s of CPU for the T32 bins and had a limit of 120 s in real time, so it failed when the full check
