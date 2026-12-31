@@ -19,6 +19,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - An idle main channel (stream off and on inside one session) keeps the mode as before.
 - Emulator and host proof only, camera check owed. Test: `check_t40_night_restart_2690` (8 mutants).
 
+## 2027-01-01: T21: a stream restart at night keeps the exposure limits (openimp #2699)
+
+- After a stream restart in night mode the gain cap and the anti-flicker table came from the night tables of the bin (jxf23: 16.0 x
+  instead of 15.3 x, 9 steps instead of 7), stock keeps the ones of the day tables in both modes. Every start now begins on the day
+  tables and then goes through the normal switch to night. Whole flow in the emulator, 257 steps with 6 restarts: exposure different in
+  84 steps before, in none now; registers equal. No camera test yet.
+
 ## 2026-12-31: T21: static defect pixel correction can be switched off again (openimp #2695)
 
 - Register 0x204 kept the old bit 27. No effect with the shipped bins (0 by day and by night).
