@@ -45,6 +45,8 @@ TARGET_TESTS := $(basename $(wildcard t41_v4l2_*_test.c)) t41_antiflicker_ioctl_
 TEST_TIMEOUT ?= 600
 # make check / check-par count every skip form (tests/skip_detect.sh) as SKIPPED, never as passed (openimp #1831).
 CHECK_TARGETS += skip_detect_selftest
+# the content selection of check-par (README.check-select.md, openimp #2671)
+CHECK_TARGETS += unit_select_selftest
 
 TESTS += tx_isp_t41_ysp_test
 TESTS += tx_isp_t41_switchbin_test
@@ -823,6 +825,15 @@ SERIAL_TESTS ?=
 CHECK_DURATIONS ?= check_durations.txt
 CHECK_DURATIONS_OUT ?=
 
+# CHECK_SEL (README.check-select.md): select = leave out the units of select_classes.txt whose inputs are all unchanged
+# against a record in CHECK_SEL_STORE; record = run everything and write the records; empty = run everything (default).
+# Set only by the full-check path of the merge queue.
+CHECK_SEL ?=
+CHECK_SEL_STORE ?=
+CHECK_SEL_STRACE ?= strace
+# files outside the tree that count as an input of every unit (the script that sets the oracle environment), comma separated
+CHECK_SEL_EXTRA ?=
+
 check-par:
 	@$(MAKE) --no-print-directory -j$(CHECK_JOBS) -k $(CHECK_TESTS) >/dev/null 2>&1; \
 	d=$$(mktemp -d); export D=$$d; trap 'rm -rf "$$d"' EXIT; export TEST_TIMEOUT=$(TEST_TIMEOUT); \
@@ -834,12 +845,15 @@ check-par:
 	if [ "$$(sort $$d/par.lst | tr '\n' ' ')" != "$$(sort $$d/order.lst | tr '\n' ' ')" ]; then \
 		echo "=== check-par: check_par_order.sh changed the item list, using the plain order (items still fail closed)"; \
 		cp $$d/par.lst $$d/order.lst; fi; \
+	if [ -n "$(CHECK_SEL)" ]; then \
+		env -u MAKEFLAGS -u MAKELEVEL CHECK_SEL="$(CHECK_SEL)" CHECK_SEL_STORE="$(CHECK_SEL_STORE)" CHECK_SEL_STRACE="$(CHECK_SEL_STRACE)" CHECK_SEL_EXTRA="$(CHECK_SEL_EXTRA)" \
+			python3 -I ./unit_select.py begin $$d $(CHECK_TARGETS) || echo "check-select: begin failed, every unit runs"; fi; \
 	tr ':' ' ' < $$d/order.lst | \
 		env -u MAKEFLAGS -u MAKELEVEL xargs -P $(CHECK_JOBS) -L1 sh -c './check_par_one.sh "$$0" "$$1" "$$D"'; \
 	for i in $$ser; do env -u MAKEFLAGS -u MAKELEVEL ./check_par_one.sh $${i%%:*} $${i#*:} $$d; done; \
-	pass=; fail=; skip=; \
+	pass=; fail=; skip=; unch=; \
 	for i in $$items; do n=$${i#*:}; cat $$d/$$n.out; r=$$(cat $$d/$$n.res 2>/dev/null); \
-		case "$$r" in pass) pass="$$pass $$n";; fail:*) fail="$$fail $${r#fail:}";; \
+		case "$$r" in pass) pass="$$pass $$n";; unchanged:*) unch="$$unch $$n";; fail:*) fail="$$fail $${r#fail:}";; \
 		*) echo "=== $$n: NO RESULT (runner died)"; fail="$$fail $$n(norun)";; esac; \
 		[ -e $$d/$$n.skip ] && skip="$$skip $$n"; done; \
 	for f in *_test.c; do \
@@ -853,6 +867,9 @@ check-par:
 	np=$$(echo $$pass | wc -w); \
 	echo; echo "==== check summary: $$np passed, $$nf failed, $$ns skipped (a skip is NOT a pass: it did not run)"; \
 	echo "passed:$$pass" | fold -s -w 100; \
+	if [ -n "$$unch" ]; then \
+		echo; echo "==== check unchanged: $$(echo $$unch | wc -w) unchanged, left out (did NOT run now, NOT counted as passed or skipped), proven by: $$(cut -d' ' -f3 $$d/sel.unchanged | sort | uniq -c | awk '{printf "%s%s (%s)", s, $$2, $$1; s=", "}')"; \
+		echo "unchanged:$$unch" | fold -s -w 100; fi; \
 	if [ $$ns -ne 0 ]; then \
 		echo; echo "!!!! $$ns oracles SKIPPED (set T40_OEM_KO/T40_CC, T40_TUNING_BIN, T32 reference C of PR #15; they are NOT counted as passed, they did NOT run):"; \
 		echo "skipped:$$skip" | fold -s -w 100; \
@@ -860,6 +877,9 @@ check-par:
 	fi; \
 	for p in $$allpass; do case " $$skip " in *" $$p "*) echo "ORACLE-RES $$p skip";; *) echo "ORACLE-RES $$p ran";; esac; done; \
 	for p in $$fail; do echo "ORACLE-RES $$(echo $$p | sed 's/(.*//') fail"; done; \
+	for p in $$unch; do echo "ORACLE-RES $$p $$(tr ':' ' ' < $$d/$$p.res)"; done; \
+	if [ -e $$d/sel.json ]; then tail -n 20 $$d/sel.err 2>/dev/null; \
+		env -u MAKEFLAGS -u MAKELEVEL CHECK_SEL_EXTRA="$(CHECK_SEL_EXTRA)" python3 -I ./unit_select.py end $$d || echo "check-select: no records from this run"; fi; \
 	for i in $$items; do n=$${i#*:}; echo "$$(cat $$d/$$n.dur 2>/dev/null || echo 0) $$n"; done | sort -k1,1rn -k2 > $$d/all.dur; \
 	sed 's/^/CHECK-DUR /' $$d/all.dur; \
 	if [ -n "$(CHECK_DURATIONS_OUT)" ]; then cp $$d/all.dur "$(CHECK_DURATIONS_OUT)"; fi; \
@@ -867,9 +887,12 @@ check-par:
 	if [ $$ns -ne 0 ] && [ -n "$${T40_ORACLE_STRICT:-}$${T41_ORACLE_STRICT:-}$${ORACLE_STRICT:-}" ]; then \
 		echo "FAILED (strict, openimp #2484): $$ns skipped items did not run:$$skip" | fold -s -w 100; exit 1; fi
 
-.PHONY: skip_detect_selftest
+.PHONY: skip_detect_selftest unit_select_selftest
 skip_detect_selftest:
 	sh ./skip_detect_selftest.sh
+
+unit_select_selftest:
+	sh ./unit_select_selftest.sh
 
 # The Unicorn / vendor-data oracles.  They SKIP (exit 0) in a plain `make check` when the vendor inputs are not
 # configured; here a SKIP is a failure, so a green `check-oracles` means every oracle really ran.
