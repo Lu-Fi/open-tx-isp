@@ -20,11 +20,11 @@ class Cam(Streamer):
     # emulator does not have (own oracle)
     ST = (1 << 0 | 1 << 3 | 1 << 4 | 1 << 5 | 1 << 7 | 1 << 8 | 1 << 9 | 1 << 10, 1 << 4 | 1 << 18 | 1 << 20 | 1 << 25 | 1 << 29, 0)
 
-    def __init__(self, soc, d, binf, extra=None): self.stock = extra is not None; super().__init__(soc, d, binf, extra); self.boot_ports()
-    PORTS = {'t41': (0x50024, 0x50304)}
+    def __init__(self, soc, d, binf, extra=None, ports=True): self.stock = extra is not None; super().__init__(soc, d, binf, extra); self.boot_ports(ports)
+    PORTS = {'t41': (0x50024, 0x50304), 't40': (0x50024, 0x50304)}
 
-    def boot_ports(self):
-        self.port = {p: [] for p in self.PORTS.get(self.soc, ())}; self.burst = {}
+    def boot_ports(self, on):
+        self.port = {p: [] for p in self.PORTS.get(self.soc, ()) if on}; self.burst = {}
         for p in self.port: self.k.e.uc.hook_add(UC_HOOK_MEM_WRITE, lambda u, acc, a, n, v, l: l.append(v & M), self.port[p], ISP + p, ISP + p + 3)
         # the control word in front of the port starts an upload with 0x101: only the last complete one counts
         for p in self.port: self.k.e.uc.hook_add(UC_HOOK_MEM_WRITE, lambda u, acc, a, n, v, l: l.clear() if v == 0x101 else None, self.port[p], ISP + p - 4, ISP + p - 1)
@@ -45,19 +45,20 @@ class Cam(Streamer):
         """every kernel thread runs until it waits with nothing to do"""
         k = self.k
         for a, fn, data in list(k.threads):
-            n0 = [0, 0]                                   # waits that ended without an event, loop passes
-            def stop(*_): n0[1] += 1; return int(n0[0] >= 2 or n0[1] > 200)
+            n0 = [0, 0]                                   # sleeps, checks.  Nothing else runs meanwhile, so a sleep means: no work left
+            def stop(*_): n0[1] += 1; return int(n0[0] >= 2 or n0[1] > 400)
+            def sleep(*_): n0[0] += 1; return 0
             def wait(c, t=1, *_):
                 n = k.r32(c)
-                if n: k.w32(c, n - 1); n0[0] = 0; return t or 1
-                n0[0] += 1; return 0
-            k.trap('kthread_should_stop', stop)
+                if n: k.w32(c, n - 1); return t or 1
+                return sleep()
+            k.trap('kthread_should_stop', stop); k.trap('schedule_timeout', sleep)
             for x in ('wait_for_completion_timeout', 'wait_for_completion_interruptible_timeout'): k.trap(x, wait)
             k.call(fn, data)
-            if n0[1] > 200: raise Stopped('thread %s never waits' % k.where(fn))
+            if n0[1] > 400: raise Stopped('thread %s never waits' % k.where(fn))
 
     def irq(self, n):
-        h, th, dev = self.k.res['irq'][n]; r = self.k.call(h, n, dev)
+        h, th, dev = self.k.res['irq'][n]; r = self.k.call(h, n, dev, irqs=0)
         if r == 2: self.k.call(th, n, dev)
 
     def night(self, on):
@@ -73,6 +74,10 @@ class Cam(Streamer):
             if not done[0]: tick(self.k.nested)
             return 0                                      # the condition is passed by value: the caller sleeps the full time
         self.k.trap('schedule_timeout', sleep)
+        if self.soc == 't23':                                 # {count (0 = set), id, value, sensor}
+            r, _ = self.k.ioctl('isp-m0', 0xc01056c6, struct.pack('<4I', 0, 0x080000e1, on, 0))
+            if r: raise Stopped('day / night control returns %d' % r)
+            self.k.run_work(); return
         u = self.k.user; r, _ = self.k.ioctl('isp-m0', 0xc0105435, struct.pack('<4I', 0, 0, 0x08000071, u + 0x100).ljust(0x100, b'\0') + struct.pack('<I', on))
         # stock 0x923c copies its condition before it waits, so it always reports a timeout (-145) after the switch
         if r and not (r == -145 and self.stock): raise Stopped('day / night control returns %d' % r)
@@ -102,7 +107,7 @@ def expo(s):
     """integration time (lines) and gain in the sensor registers of a SmartSens chip"""
     g = lambda r: s.k.sreg.get(r, 0)
     it = ((g(0x3e00) & 15) << 16 | g(0x3e01) << 8 | g(0x3e02)) >> 4
-    return max(1, it), {0: 1, 8: 2, 9: 4, 0xb: 8, 0xf: 16, 0x1f: 32}.get(g(0x3e09), 1) * (g(0x3e06) + 1) * (g(0x3e07) or 128) / 128
+    return max(1, it), {0: 1, 8: 2, 9: 4, 0xb: 8, 0xf: 16, 0x1f: 32}.get(g(0x3e09) & 31, 1) * (g(0x3e06) + 1) * (g(0x3e07) or 128) / 128
 
 
 def adr_stat(q, w, h, y):
@@ -144,13 +149,16 @@ def scene(q, w, h, lux, ct, it, gain):
 
 
 # switches of ours that go beyond the vendor on purpose, set to the vendor's behaviour for the comparison (docs/BEYOND_VENDOR.md)
-VENDOR_MODE = {'t41': {'t41_ae_speed_mode': 0, 't41_awb_dim': 0}}
+VENDOR_MODE = {'t41': {'t41_ae_speed_mode': 0, 't41_awb_dim': 0}, 't40': {}}
 # light, colour temperature, night.  The first switch happens at a constant gain (bright, gain 1): a block that is reloaded
 # with a wrong gain keeps the wrong values until the gain moves
 PHASES = ((.1, 5000, 0), (.1, 5000, 1), (.1, 2800, 1), (1e-3, 2800, 1), (1e-3, 6500, 0))
 # Ours hands on the exposure that was just sent, stock the one that is effective: up to 3 frames earlier (docs/BEYOND_VENDOR.md,
 # openimp #2156).  So a value of ours is right when stock has it in the same frame, one before or up to three later.
 BEFORE, AFTER = 1, 3
+# frames before the comparison (number, light, colour temperature): the T40 AE starts at the exposure the sensor really has,
+# stock at its own start value, 1.8 times as much (docs/BEYOND_VENDOR.md, openimp #2591)
+WARMUP = {'t40': (12, .02, 5000)}
 STREAK = 3              # wrong for so many frames in a row after a change
 END = 4                 # and none of the last frames of a scene may be wrong
 
@@ -219,9 +227,14 @@ def main():
     if n < AFTER + 2 * END: print('%s: RED %d frames per scene are too few' % (soc, n)); return 1
     V = Cam(soc, sd, binf, STOCK); O = Cam(soc, d, binf); f = swr = dn = 0; hist = [[], []]; mem = [[], []]; exps = []
     for n_, v in VENDOR_MODE.get(soc, {}).items(): O.k.w32(O.k.e.symaddr[n_], v)
+    for x in filter(None, os.environ.get('POKE', '').split(',')): O.k.w32(O.k.e.symaddr[x.split('=')[0]], int(x.split('=')[1], 0))
     for s in (V, O): s.start(); s.k.run_work()
     h = lambda v: hex(v) if isinstance(v, int) else 'dma%#x+%#x' % v[1:]
     scenes = eval(os.environ['PHASES']) if os.environ.get('PHASES') else PHASES
+    wn, lux, ct = WARMUP.get(soc, (0, 0, 0))
+    for i in range(wn):
+        for s in (V, O): it, g = expo(s); s.frame(i, scene(random.Random(7), c['w'], c['h'], lux, ct, it, g)[0])
+    if wn: print('%s: exposure after the first %d frames: stock %d x %.2f, ours %d x %.2f' % ((soc, wn) + expo(V) + expo(O)), flush=True)
     for lux, ct, night in scenes:
         if night != dn: dn = night; V.night(dn); O.night(dn)
         for i in range(n):

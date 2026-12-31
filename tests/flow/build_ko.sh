@@ -2,12 +2,14 @@
 # build_ko.sh SOC OUTDIR [DRIVERDIR]: build tx-isp-<soc> with the kernel's own Kbuild, the way package/open-tx-isp does.
 # Results in OUTDIR: tx-isp.ko (what ships: gc-sections, no local symbols), tx-isp.o (same objects before the final
 # link, all symbols), Module.symvers of the kernel.  DRIVERDIR = another driver/ tree (old code, mutant).
-# Kernel tree + toolchain: <SOC>_KBUILD_CMD (a Kbuild .cmd file of a thingino build) or <SOC>_KCC (KDIR= / HOSTBIN= lines).
+# Kernel tree + toolchain: <SOC>_FLOW_KIT (make_kit.sh), else <SOC>_KBUILD_CMD (a Kbuild .cmd file of a thingino build)
+# or <SOC>_KCC (KDIR= / HOSTBIN= lines).
 # Exit 0 built, 1 build error, 2 input missing.  Missing input is never a pass.
 set -u
 soc=${1:?soc}; out=${2:?outdir}; H=$(cd "$(dirname "$0")" && pwd); drv=${3:-$H/../../driver}
 U=$(echo "$soc" | tr a-z A-Z)
-eval "cmd=\${${U}_KBUILD_CMD:-} kcc=\${${U}_KCC:-} kdir=\${${U}_KDIR:-} hb=\${${U}_HOSTBIN:-}"
+eval "kit=\${${U}_FLOW_KIT:-} cmd=\${${U}_KBUILD_CMD:-} kcc=\${${U}_KCC:-} kdir=\${${U}_KDIR:-} hb=\${${U}_HOSTBIN:-}"
+[ -n "$kit" ] && kdir=$kit/linux hb=$kit/host/bin
 if [ -z "$kdir" ] && [ -r "$kcc" ]; then
 	kdir=$(sed -n "s/^KDIR='\([^']*\)'.*/\1/p" "$kcc"); hb=$(sed -n "s/.*HOSTBIN='\([^']*\)'.*/\1/p" "$kcc")
 fi
@@ -16,7 +18,7 @@ if [ -z "$kdir" ] && [ -r "$cmd" ]; then
 	hb=$(dirname "$(head -1 "$cmd" | sed 's/^cmd_[^:]*:= //' | awk '{print $1}')")
 fi
 bad() { echo "build_ko: INPUT MISSING: $*" >&2; exit 2; }
-[ -n "$kdir" ] || bad "${U}_KCC or ${U}_KBUILD_CMD (a kernel build tree for $soc)"
+[ -n "$kdir" ] || bad "${U}_FLOW_KIT (kernel tree and compiler for $soc, see make_kit.sh)"
 [ -s "$kdir/Module.symvers" ] || bad "$kdir/Module.symvers"
 [ -x "$kdir/scripts/mod/modpost" ] || bad "$kdir/scripts/mod/modpost"
 [ -x "$hb/mipsel-linux-gcc" ] || bad "$hb/mipsel-linux-gcc"

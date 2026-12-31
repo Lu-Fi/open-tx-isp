@@ -1,3 +1,2 @@
 # known faults of the module load test: SOC | text that must be in the red line | issue.  A row that no longer matches is
 # red too, so a fixed fault cannot stay listed.  Only rows with an open issue.
-t23 fast_start=1 | kmalloc not given back | openimp #2681

@@ -146,13 +146,18 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   them at every start now (beyond vendor, `docs/BEYOND_VENDOR.md`).
 - `t40_ccm_session_2628_check`: three sessions on the real functions, red on the old code (4 mutants). Not run on a camera yet.
 
-## 2026-12-31: tests: the shipped module is loaded and unloaded in the emulator, T23, T40, T41 (openimp #2682, tests only)
+## 2026-12-31: tests: flow tests of the module that ships, T23, T40, T41 (openimp #2682, tests only)
 
-- `tests/flow/check_module_load.sh <soc>` builds the module with the kernel's own Kbuild, checks its undefined symbols, runs init, probe,
-  remove and exit twice with the default and the firmware parameters, and compares the parameter defaults with `params_<soc>.txt`. What the
-  module took and did not give back is red. A missing input is red too. Not part of `make check` yet.
-- `tests/flow/restart.py` (work in progress, no gate): streamer calls with a real sensor module, later starts against the first one.
-- Found: T23 loses 108 bytes per unload with `fast_start=1` (openimp #2681, open).
+- New targets `t23_flow_check`, `t40_flow_check`, `t41_flow_check` (`tests/flow/check_flow.sh`), part of `make check`. The module is built
+  with the kernel's own Kbuild and entered only as the kernel, the streamer and the hardware enter it. No internal function is called.
+- **Load**: symbols, load, unload, load again, with the default and the firmware parameters. What the module took and did not give back is red.
+- **Restart**: after a stop, a killed streamer, `/dev/tx-isp` closed first, a stop in night mode, and night mode set again, the registers and
+  the sensor writes are the ones of the first start. Allowed differences with their reason: `restart_known.txt`.
+- **Picture** (T41 only): 80 frames of day, night, warm light and dark through the stock module and ours, each with its own exposure loop.
+  Registers, table ports, sensor writes and the AWB state are compared. Not covered: tone mapping, AF, WDR.
+- Inputs come from one directory per SoC, `<SOC>_FLOW_KIT`, made by `tests/flow/make_kit.sh`. A missing input is red, there is no SKIP.
+- `t23_flow_mutate`, `t40_flow_mutate`, `t41_flow_mutate` plant the faults of `mutants.txt` (not part of the check).
+- Found: #2681, #2684, #2685 (fixed) and #2690 (T40: a restart in night mode, open).
 
 ## 2026-12-31: tests: the check of the skip count makes its own skips (openimp #2664, tests only)
 

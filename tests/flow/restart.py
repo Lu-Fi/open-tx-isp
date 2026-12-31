@@ -5,6 +5,9 @@ The streamer calls run on the real file nodes with a real sensor driver.  Steps,
   stop          stop, start
   kill          the process dies: only the files are closed, in the order of that kernel, then start
   closed-first  a program closes /dev/tx-isp before the frame channel, then start
+  night         night mode, stop, start: on T40 / T41 a new session begins in day mode (stock as well) and must look like the
+                first one; T23 keeps the mode and must look like it did in night mode before the stop
+  night-again   the same and night mode set again (the library does that): like the first night mode
 After each start the registers of the ISP, CSI and VIC and the i2c writes to the sensor must equal those of the first
 start.  Allowed differences: restart_known.txt.  --stock = DIR holds the vendor module (link_sensor.sh); the list then
 shows what the vendor does, nothing is judged."""
@@ -15,6 +18,7 @@ SOC = {
  't40': dict(io=T40, sensor='sc830ai', w=3840, h=2160, chip={0x3107: 0xc1, 0x3108: 0x43}, info=100),
  't41': dict(io=T40, sensor='sc5336', w=2880, h=1620, chip={0x3107: 0xce, 0x3108: 0x50, 0x3040: 1}, info=100),
  't23': dict(io=T23, sensor='sc1a4t', w=1280, h=720, chip={0x3107: 0xda, 0x3108: 0x4d}, info=80)}
+NIGHT_STAYS = ('t23',)
 WINDOWS = ((0x10020000, 0x4000), (0x10054000, 0x1000), (0x13300000, 0x100000))
 
 
@@ -31,14 +35,18 @@ class Dev(Session):
             return 0 if v & 6 and csi else v
         # ISP +0x200 bit 0 asks the core to stop, +0x204 bit 0 says it has; the stock stream-off waits for it without a limit
         idle = lambda v: struct.unpack('<I', self.e.uc.mem_read(0x13300200, 4))[0] & 1
-        return {0x133e0000: vic, 0x13380000: vic, 0x13300204: idle}      # 0x13380000: T40, T41
+        # T40 +0x1617c: FIFO of the finished frame addresses of a scaler channel (bits 8..11 entries, bit 0 empty; the stock
+        # interrupt handler reads until bit 0 is set).  There is no picture data here, so it is empty
+        empty = lambda v: v & ~0xf00 | 1
+        return {0x133e0000: vic, 0x13380000: vic, 0x13300204: idle,      # 0x13380000: T40, T41
+                **({0x1331617c + 0x100 * c: empty for c in range(3)} if self.name == 't40' else {})}
 
 
 class Streamer:
     def __init__(self, soc, d, binf, extra=None):
         c = self.c = SOC[soc]; self.soc = soc; self.io = c['io']
         if not os.path.isfile(binf): raise Missing('tuning bin %s' % binf)
-        self.k = Dev(d + '/all.o', offsets(d + '/offs.txt'), dict(chip=c['chip']), name=soc, files={'%s-%s.bin' % (c['sensor'], soc): open(binf, 'rb').read()}, extra=extra)
+        self.k = Dev(d + '/all.o', offsets(d + '/offs.txt'), dict(chip=c['chip']), name=soc, files={'%s-%s.bin' % (c['sensor'], soc): open(binf, 'rb').read(), 'cmdline': b'mem=64M@0x0 rmem=96M@0x4000000\n'}, extra=extra)
         self.k.boot()
 
     def io_(self, node, cmd, *w, raw=None):
@@ -48,7 +56,11 @@ class Streamer:
         k, c, io = self.k, self.c, self.io; k.swr = []; n = c['sensor'].encode(); k.open('tx-isp')
         self.io_('tx-isp', io['reg'], raw=struct.pack('<32sI20sIIHHI', n, 1, n, 0x30, 0, 0, 0, 0).ljust(c['info'], b'\0'))
         a = (0, 0) if self.soc == 't23' else (1, 0)
-        self.io_('tx-isp', io['inp'], *a); k.open('isp-m0')
+        self.io_('tx-isp', io['inp'], *a)
+        if self.soc != 't23':       # the library asks for the size of the temporal denoise buffer and hands one over
+            n = struct.unpack('<3I', self.io_('tx-isp', 0x800c5410, 0, 0, 0)[1])[2]
+            if n: self.io_('tx-isp', 0x800c540f, 0, 0x6000000, n)
+        k.open('isp-m0')
         for x in ('on', 'link', 'lon'): self.io_('tx-isp', io[x], *a)
         if self.soc != 't23':
             k.open('framechan0'); w, h = c['w'], c['h']
@@ -107,20 +119,33 @@ def known(soc):
 def main():
     soc, d, binf = sys.argv[1:4]; stock = '--stock' in sys.argv; t = time.time(); bad = 0; ok = known(soc); used = set()
     h = lambda v: hex(v) if isinstance(v, int) else v and 'dma %#x+%#x' % v[1:]
-    for step in ('stop', 'kill', 'closed-first'):
-        s = Streamer(soc, d, binf, STOCK if stock else None); s.start(); first = s.state()
+    from picture import Cam
+    for step in os.environ.get('STEPS', 'stop kill closed-first night night-again').split():
+        s = Cam(soc, d, binf, STOCK if stock else None, ports=False); s.start(); first = s.state()
+        if step[:5] == 'night':
+            s.night(1); night = s.state()[0]
+            if soc in NIGHT_STAYS or step == 'night-again': first = (night, first[1])
         if len(first[0]) < 300 or not first[1]: print('%s: RED the first start did not reach the hardware (%d registers, %d sensor writes)' % (soc, len(first[0]), len(first[1]))); return 1
-        try: getattr(s, step.replace('-', '_'))(); s.start()
+        try:
+            getattr(s, 'stop' if step[:5] == 'night' else step.replace('-', '_'))()
+            s.start(); w = s.k.swr
+            if step == 'night-again': s.night(1); s.k.swr = w
         except Stopped as x:
             k = (step, 0); used.add(k)
             print('%s: %s, start: %s %s' % (soc, step, 'known (%s):' % ok[k] if k in ok else 'RED', x)); bad |= k not in ok; continue
-        now = s.state(); df = [a for a in sorted(set(first[0]) | set(now[0])) if first[0].get(a, 0) != now[0].get(a, 0)]
+        now = s.state(); quiet = step == 'night-again' and not (now[0].get(0x13300040, 0) ^ first[0].get(0x13300040, 0)) == 0
+        if quiet and (step, 0) in ok:            # the request had no effect: everything still has its day value
+            used.add((step, 0)); print('%s: %s, start: known (%s)' % (soc, step, ok[step, 0])); continue
+        # not a setting: the acknowledge words of the last interrupt, the FIFO state of the model
+        for x in now[0], first[0]:
+            for a in (0x13340024, 0x133400a4, 0x133400b4, 0x1331617c, 0x1331627c, 0x1331637c): x.pop(a, 0)
+        df = [a for a in sorted(set(first[0]) | set(now[0])) if first[0].get(a, 0) != now[0].get(a, 0)]
         keys = {a: next((k for k in ((step, a), ('*', a)) if k in ok), None) for a in df}; used |= set(keys.values()); new = [a for a in df if not keys[a]]
         print('%s: %s, start: %d of %d registers differ, %d allowed%s' % (soc, step, len(df), len(first[0]), len(df) - len(new), ''.join('\n    %s %#x: %s first, %s now' % ('' if stock else 'RED', a, h(first[0].get(a, 0)), h(now[0].get(a, 0))) for a in (df if stock else new)[:16])))
         if now[1] != first[1]: print('%s: RED %s: sensor writes differ: %d first, %d now' % (soc, step, len(first[1]), len(now[1]))); bad = 1
         if s.k.fault: print('%s: RED %s: %s' % (soc, step, s.k.fault)); bad = 1
         bad |= bool(new)
-    for k in sorted(set(ok) - used): print('%s: RED row of restart_known.txt not needed any more: %s %#x' % ((soc,) + k)); bad = 1
+    for k in sorted(set(ok) - used if 'STEPS' not in os.environ else ()): print('%s: RED row of restart_known.txt not needed any more: %s %#x' % ((soc,) + k)); bad = 1
     print('%s: %.0f s' % (soc, time.time() - t)); return 0 if stock else int(bad)
 
 
