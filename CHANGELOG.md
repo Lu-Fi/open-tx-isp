@@ -21,6 +21,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   depth. A format the core cannot take is refused with a message. 4.4.94 and the T31 bridge are not affected.
 - Tests: `check_t41_v4l2_mbus_2668` (every format against the decoder of the core), with 7 mutants.
 
+## 2026-12-31: T41: the day / night switch reloads the demosaic block at the current gain (openimp #1906)
+
+- `tisp_dmsc_dn_params_refresh` called the register refresh without its gain argument (stock 0x42534 passes the gain of the last
+  refresh, block info +8). After a day / night switch the demosaic, sharpness and false-colour values of the new bank were
+  interpolated at whatever the register held, or refused, until the gain moved by more than its threshold.
+- Host oracle `oracle_t41_dnrefresh_1906.py` against the stock module on a real sensor bin, 144 cases per block: DMSC 114
+  mismatches before, 0 now; CDNS, YDNS, YSP and SDNS were equal. Not run on a camera.
+
 ## 2026-12-31: tests: the check of the skip count makes its own skips (openimp #2664, tests only)
 
 - `skip_count_1635_check` failed on machines with the T32 reference data (`T32_ORACLE_REF`): the two oracles it expects to be skipped ran
