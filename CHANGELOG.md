@@ -26,7 +26,9 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - T33: the short start after a night exposure has half of the longest integration time (the cellar light needs 365 of 1350 lines).
 - T32, T33: a short start that reads as black goes to the exposure for mean 1 and on from there, not straight to the night
   exposure, which was white in a dim room. A room that is still dark takes one more step (about 5 dark pictures).
-- Host tested (mutants killed), camera proof open.
+- Camera, dark session, pause over 5 s, light on, luma from picture 1, old / new module: T23 149 214 212 127 / 148 142 139 130;
+  T33 179 179 179 170 57 57 / 123 124 124 118 104 106; T21 33 166 187 96 92 65 / 140 147 101 105 99 99; T33 in dim light 6 white
+  pictures / none. T32 in cellar light and dim light unchanged; its black start in a dim room is host tested only.
 
 ## 2026-12-31: T32: the stock load parameter streamoff_mode exists (openimp #2649)
 
