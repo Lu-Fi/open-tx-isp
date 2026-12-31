@@ -11,7 +11,7 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   and down; small errors, noise and flicker stay on the stock law. `ae_speed_attacks` counts the fast changes. Before, 4 ran as 1.
 - It does not trust the loop delay the tuning file names: one frame more than that gave up to 33 % too dark (lamp on) or 54 % too bright (lamp off) in the model. Until the
   delay is measured, the step stops at the near end of what delays of 2 to 5 frames allow; every fast change measures the delay
-  (`ae_speed_delay`, read-only) and the next one is quicker. At the exposure limit (dark night) nothing is started.
+  (`ae_speed_delay`, read-only) and the next one is quicker. At the exposure limit (dark night) nothing is started. Writing `ae_speed` anew forgets the measured delay.
 - Host tested in a closed loop with the driver code (1440 cases: delay 2..5 frames, 12.5 / 15 / 25 fps, 50 Hz steps, mixed and clipped
   light): steady after 0.9 s instead of 3.4 s, at most 6.5 % past the end up to 4 frames of delay and 16 % at 5. Ten minutes of noise and
   slow flicker are bit for bit stock. 20 mutants. Not run on a camera yet. `ae_speed=1` in the light box: 0.54 s, but a 10 % dark dip.
