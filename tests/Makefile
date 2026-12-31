@@ -6566,6 +6566,13 @@ t41_session_2684_check:
 	sh ./check_t41_session_2684.sh ../driver
 	sh ./check_t41_session_2684.sh ../driver --mutate
 
+# openimp #2681: T23 frees the pad arrays of a sub device at deinit
+.PHONY: t23_pad_free_2681_check
+CHECK_TARGETS += t23_pad_free_2681_check
+t23_pad_free_2681_check:
+	sh ./check_t23_pad_free_2681.sh ../driver
+	sh ./check_t23_pad_free_2681.sh ../driver --mutate
+
 # openimp #1674: T41 tx_isp_core_probe head readable and stock-equal (-ENOMEM on a failed core allocation, slake
 # call on the tuning-init failure path; source guard + mutations; Unicorn oracle when T41_OEM_KO and
 # T41_RECOVERED_O are set, else SKIP of the oracle part)

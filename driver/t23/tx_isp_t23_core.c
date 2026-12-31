@@ -13648,12 +13648,16 @@ int32_t tx_isp_subdev_init(struct platform_device *pdev, void *subdev, void *ops
 }
 void tx_isp_t23_sinfo_sensor_unbound(void *subdev, struct module *owner);
 
+static void regtrace_t23_release_subdev_pads_safe(unsigned char *sd);
+
 int32_t tx_isp_subdev_deinit(struct tx_isp_subdev *sd)
 {
     if (sd && regtrace_t23_sensor_sd == sd)
         t23_fs_sensor_going();    /* fast start: sensor remove() without driver_del (#1199 M2) */
     if (sd)
         *(uint32_t *)((char *)sd + REGTRACE_TX_ISP_SUBDEV_OPS_OFFSET) = 0;
+    /* the pad arrays of tx_isp_subdev_init() (stock 0x1296c..0x12998; openimp #2681) */
+    regtrace_t23_release_subdev_pads_safe((unsigned char *)sd);
     /* A sensor's remove() frees the subdev right after this call. */
     if (sd && regtrace_t23_sensor_sd == sd)
         tx_isp_t23_sinfo_sensor_unbound(sd, NULL);
