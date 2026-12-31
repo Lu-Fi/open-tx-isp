@@ -32,6 +32,7 @@ if [ "$1" = --mutate ] || [ "$2" = --mutate ]; then
 	H=tx_isp_t40_ae_fast.h
 	R=tx_isp_t40_recovered.c
 	mut $H 's/eff = f->ev\[lag\];/eff = ev;/' delay
+	mut $H 's/aim += aim \/ 2U;/;/' highlight
 	mut $H 's/f->conf < 2U/f->conf < 0U/' always
 	mut $H 's/f->used += T40_AEF_COST;/;/' budget
 	mut $H 's/if (r < ev \/ 2U)/if (0)/' floor
