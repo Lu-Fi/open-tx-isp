@@ -8,7 +8,7 @@ h=$(cd "$(dirname "$0")" && pwd); d=${1:-$h/../driver/t40}; N=check_t40_awb_info
 T=$(mktemp -d) || exit 2
 trap 'rm -rf "$T"' EXIT
 run() { # recovered.c, gain.inc
-	awk '/^static void t40_awb_info_gains\(/ || /^static int32_t t40_get_awb_algo_handle\(/ { p = 1 } p { print } /^}/ { p = 0 }' "$1" > "$T/fn.inc"
+	awk '/^static void t40_awb_info_gains\(/ || /^static int32_t t40_get_awb_algo_handle\(/ || /^int32_t tisp_awb_main_init\([^;]*$/ { p = 1 } p { print } /^}/ { p = 0 }' "$1" > "$T/fn.inc"
 	cp "$2" "$T/gain.inc"
 	${HOSTCC:-cc} -std=gnu11 -O1 -w -fno-strict-aliasing -fno-pie -no-pie -I"$T" -o "$T/host" "$h/t40_awb_info_2644_host.c" 2> "$T/err" || { head -20 "$T/err"; return 3; }
 	timeout 20 "$T/host"
@@ -28,6 +28,7 @@ done <<'M'
 c.c|s/^    if (!READ_ONCE(t40_vawb_live)) {$/    if (1) {/
 c.c|s/^    } else if (applied) {$/    } else {/
 c.c|s/^        t40_awb_info_gains(&rg, &bg);$//
+c.c|/WRITE_ONCE(t40_awb_applied, 0);/d
 c.c|s/\*bg = applied & 0xffffU;/*bg = applied >> 16;/
 g.inc|s/^		if (!ch)$/		if (1)/
 g.inc|s/t40_awb_applied = used;/;/

@@ -33,6 +33,11 @@ static int32_t tisp_g_awb_attr(u32 ch, uintptr_t buf) { u32 *w = (u32 *)buf; (vo
 static int32_t tisp_g_awb_global_statis_attr(u32 ch, uintptr_t b) { (void)ch; memset((void *)b, 0, 16); return 0; }
 static int32_t tisp_g_awb_statis_attr(u32 ch, uintptr_t b) { (void)ch; (void)b; return 0; }
 static int private_copy_to_user(int32_t u, int32_t k, u32 n) { (void)u; (void)k; memcpy(user_mem, info_mem, n); return 0; }
+static u32 t40_awb_tgain_last, t40_awb_tgain_total, regtrace_ae_soft_cur_again;
+static u32 regtrace_t40_again_log2_gain(u32 v) { return v; }
+static u32 regtrace_t40_ae_isp_dgain_log2(void) { return 0; }
+static int t40_vawb_main_init(u32 a, u32 b) { (void)a; (void)b; return 0; }
+#define printk(...) ((void)0)
 #include "fn.inc"
 
 static u32 conv[8], again[2] = { 1024, 1024 }, zt[8], ct = 4000, last_ct = 4000, zpair[2], oct;
@@ -96,5 +101,12 @@ int main(void)
 	mode = 0; conv[4] = 0x12345; conv[5] = 256;
 	t40_ag_set_gain(c, 0);
 	get(&r, &b); ck("large gain", r, b, 0xffff, 256);
+	/* next session: nothing written yet, not the gains of the last one */
+	tisp_awb_main_init(0, 0);
+	pair[0] = 300; pair[1] = 310;
+	get(&r, &b); ck("next session, before its first pass", r, b, 300, 310);
+	mode = 1;
+	t40_ag_set_gain(c, 0);
+	get(&r, &b); ck("next session, first pass", r, b, 300, 310);
 	return bad;
 }
