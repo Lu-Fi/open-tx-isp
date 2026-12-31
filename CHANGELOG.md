@@ -122,6 +122,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `unit_select_selftest` changes one input at a time (header, `driver/common`, conf, reference, flag, compiler, environment, record) and
   fails when a unit is left out wrongly. Details: `tests/README.check-select.md`.
 
+## 2026-12-31: T40: the luma blend of the colour matrix acts in every session (openimp #2628)
+
+- The registers 0xb018, 0xb01c and 0xb020 were written only by the first ISP start after a module load. A streamer restart left
+  them at the reset values, so the colour matrix ignored the luma blend of the tuning bank. Stock has the same fault
+  (`tisp_ccm_main_init` 0x6ffd8 clears its flag byte at 0x7010c and nothing sets it again before the next start); ours writes
+  them at every start now (beyond vendor, `docs/BEYOND_VENDOR.md`).
+- `t40_ccm_session_2628_check`: three sessions on the real functions, red on the old code (4 mutants). Not run on a camera yet.
+
 ## 2026-12-31: tests: the check of the skip count makes its own skips (openimp #2664, tests only)
 
 - `skip_count_1635_check` failed on machines with the T32 reference data (`T32_ORACLE_REF`): the two oracles it expects to be skipped ran
