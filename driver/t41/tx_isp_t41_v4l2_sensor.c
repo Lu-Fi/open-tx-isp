@@ -20,6 +20,7 @@
 #include <linux/i2c.h>
 #include <linux/list.h>
 #include <linux/math64.h>
+#include <linux/media-bus-format.h>
 #include <linux/module.h>
 #include <linux/mutex.h>
 #include <linux/kmod.h>
@@ -35,6 +36,7 @@
 #include "../include/tx_isp/tx_isp_sinfo.h"
 #include "tx_isp_t41_v4l2_sensor.h"
 #include "../common/tx_isp_v4l2_gain.h"
+#include "tx_isp_t41_v4l2_mbus.h"
 
 #define T41_V4L2_NAME_LEN		32
 #define T41_V4L2_CHIP_ID		0x8613
@@ -52,8 +54,6 @@
 #define T41_DBUS_MIPI			1
 #define T41_DATA_LINEAR			0
 #define T41_MIPI_OTHER_MODE		0
-#define T41_CSI_RAW10			1
-#define T41_VI_FMT_SRGGB10_1X10	0x5207
 #define T41_COLORSPACE_SRGB		8
 
 #define T41_MODULE_DEINIT		2
@@ -388,6 +388,7 @@ static int t41_v4l2_sensor_update(struct t41_v4l2_sensor *s)
 {
 	struct t41_sensor_attr *attr = &s->sensor.attr;
 	struct t41_video_in *video = &s->sensor.video;
+	const struct t41_v4l2_mbus *bayer;
 	struct v4l2_subdev_state *state;
 	struct v4l2_subdev_format fmt = {
 		.which = V4L2_SUBDEV_FORMAT_ACTIVE,
@@ -407,6 +408,15 @@ static int t41_v4l2_sensor_update(struct t41_v4l2_sensor *s)
 		dev_err(&s->client->dev, "tx-isp-v4l2: get_fmt failed: %d\n",
 			ret);
 		return ret;
+	}
+
+	/* The Bayer order is the sensor's: a wrong one swaps red and blue (#2668). */
+	bayer = t41_v4l2_mbus_find(fmt.format.code);
+	if (!bayer) {
+		dev_err(&s->client->dev,
+			"tx-isp-v4l2: media bus format 0x%x not supported\n",
+			fmt.format.code);
+		return -EINVAL;
 	}
 
 	s->width = fmt.format.width;
@@ -433,7 +443,8 @@ static int t41_v4l2_sensor_update(struct t41_v4l2_sensor *s)
 
 	video->mbus.width = s->width;
 	video->mbus.height = s->height;
-	video->mbus.code = T41_VI_FMT_SRGGB10_1X10;
+	video->mbus.code = bayer->vi_fmt;
+	attr->bus.mipi.mipi_sc.sensor_csi_fmt = bayer->csi_fmt;
 	video->mbus.colorspace = T41_COLORSPACE_SRGB;
 	video->vi_max_width = s->width;
 	video->vi_max_height = s->height;
@@ -829,7 +840,6 @@ static void t41_v4l2_fill_attr(struct t41_v4l2_sensor *s)
 	attr->bus.mipi.image_twidth = s->width;
 	attr->bus.mipi.image_theight = s->height;
 	attr->bus.mipi.settle_time_apative_en = 0;
-	attr->bus.mipi.mipi_sc.sensor_csi_fmt = T41_CSI_RAW10;
 	attr->bus.mipi.mipi_sc.sensor_frame_mode = 0;
 	attr->bus.mipi.mipi_sc.sensor_fid_mode = 0;
 	attr->bus.mipi.mipi_sc.sensor_mode = 0;
