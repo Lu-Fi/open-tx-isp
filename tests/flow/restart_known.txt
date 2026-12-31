@@ -5,3 +5,5 @@ t41 * 0x13300204 answer to 0x200, see there
 t41 * 0x1331e030 stock: 0xffffffff after the first start, 0 after the later ones as well
 t41 * 0x1002300c our fault, openimp #2684: the CSI is programmed a second time at the frame channel start
 t41 closed-first 0x0 our fault, openimp #2685: the open of tx-isp fails (0x0 = the start itself)
+t40 * 0x13300200 stock leaves the stop request set as well (stock module in the same harness)
+t40 * 0x13300204 answer to 0x200, see there
