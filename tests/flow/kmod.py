@@ -181,7 +181,12 @@ class Kernel:
         def f(*a): self.unknown[n] += 1; return 0
         return f
 
-    def call(self, f, *a, stack=(), ok=False):
+    def call(self, f, *a, stack=(), ok=False, irqs=1):
+        # a driver looks at the interrupt flag of the CPU before it sleeps; irqs=0: called as an interrupt handler
+        if not hasattr(self, '_ctx'):                    # e.call starts every call from this saved context
+            uc = self.e.uc; now = uc.context_save(); self._ctx = [self.e._ctx0]; uc.context_restore(self.e._ctx0)
+            uc.reg_write(UC_MIPS_REG_CP0_STATUS, uc.reg_read(UC_MIPS_REG_CP0_STATUS) | 1); self._ctx.append(uc.context_save()); uc.context_restore(now)
+        self.e._ctx0 = self._ctx[irqs]
         r = self.e.call(f, *a, stack_args=stack); e = self.e
         if r.stop or e.uc.reg_read(UC_MIPS_REG_PC) != ko_emu.STUB:
             pc, ra = (self.where(e.uc.reg_read(x)) for x in (UC_MIPS_REG_PC, UC_MIPS_REG_RA))
@@ -472,6 +477,20 @@ class Kernel:
         def nl(*_): a = self.raw(1024); self.take('netlink socket', a); return a
         T('__netlink_kernel_create', nl); T('netlink_kernel_release', lambda a, *_: self.give('netlink socket', a)); T('netlink_unicast', lambda *_: 0); T('__alloc_skb', lambda *_: 0)
         T('gpio_request', lambda n, *_: self.take('gpio', n)); T('gpio_free', lambda n, *_: self.res['gpio'].pop(n, 0) and 0); T('gpio_direction_output', lambda *_: 0); T('gpio_direction_input', lambda *_: 0); T('__gpio_get_value', lambda *_: 0); T('__gpio_set_value', lambda *_: 0); T('jzgpio_set_func', lambda *_: 0); T('gpio_to_desc', lambda n, *_: n); T('gpiod_direction_output_raw', lambda *_: 0); T('gpiod_direction_input', lambda *_: 0); T('gpiod_set_raw_value', lambda *_: 0); T('gpiod_get_raw_value', lambda *_: 0)
+
+        def memparse(p, end, *_):
+            m = re.match(r'(0[xX][0-9a-fA-F]+|\d+)([kKmMgG]?)', self.cstr(p)) or re.match('()()', ''); v = int(m[1], 0) if m[1] else 0
+            if end: self.w32(end, p + m.end())
+            self.e.uc.reg_write(UC_MIPS_REG_V1, 0); return v << {'': 0, 'k': 10, 'm': 20, 'g': 30}[m[2].lower()]
+        T('memparse', memparse)
+
+        def strtoull(p, end, base, *_):
+            t = self.cstr(p); m = re.match(r'0[xX][0-9a-fA-F]+' if base in (0, 16) and t[:2].lower() == '0x' else '[0-9a-fA-F]*' if base == 16 else r'\d*', t)
+            if end: self.w32(end, p + m.end())
+            v = int(m[0] or '0', base if base else 16 if m[0][:2].lower() == '0x' else 10) if m else 0
+            self.e.uc.reg_write(UC_MIPS_REG_V1, v >> 32); return v & M
+        T('simple_strtoull', strtoull)
+        T('memchr_inv', lambda a, c, n, *_: next((a + i for i, x in enumerate(self.e.read(a, n)) if x != c & 255), 0) if n else 0)
         T('filp_open', lambda p, *_: self.fopen(self.cstr(p))); T('filp_close', lambda f, *_: self.give('open file', f))
         T('vfs_read', self.vread); T('kernel_read', lambda f, _, off, hi: self.fread(f, *self.stk(2), off))      # (file, loff_t in a2:a3, buf, count)
         self.files = {}; self.cache = {}

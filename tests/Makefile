@@ -6873,3 +6873,14 @@ session_gates_2621_check:
 CHECK_TARGETS += t40_session_end_2636_check
 t40_session_end_2636_check:
 	sh ./check_t40_session_end_2636.sh --mutate ../driver/t40
+
+# openimp #2682: the module that ships in the emulator, entered only as the kernel, the streamer and the hardware enter it:
+# load / unload, stream restart, and one picture against the stock module (tests/flow/check_flow.sh).  Inputs: <SOC>_FLOW_KIT
+# (tests/flow/make_kit.sh); without them the target is red, there is no SKIP.
+.PHONY: t23_flow_check t40_flow_check t41_flow_check t23_flow_mutate t40_flow_mutate t41_flow_mutate
+CHECK_TARGETS += t23_flow_check t40_flow_check t41_flow_check
+t23_flow_check t40_flow_check t41_flow_check: %_flow_check:
+	@. ./oracle_local_defaults.sh; sh ./flow/check_flow.sh $*
+# plants the faults of flow/mutants.txt, 6 to 15 minutes: run it after a change of tests/flow (not part of the check)
+t23_flow_mutate t40_flow_mutate t41_flow_mutate: %_flow_mutate:
+	@. ./oracle_local_defaults.sh; sh ./flow/check_flow.sh $* --mutate
