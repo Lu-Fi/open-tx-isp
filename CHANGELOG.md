@@ -14,6 +14,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - An idle main channel (stream off and on inside one session) keeps the mode as before.
 - Emulator and host proof only, camera check owed. Test: `check_t40_night_restart_2690` (8 mutants).
 
+## 2026-12-31: tests: the defog cost test plants its third mutant again (openimp #2692)
+
+- `t33_defogcost_host` stopped with "mutation text not found" after the filter loops were changed for #1322. The same mutant (a range check in
+  every filter step) now goes into the new loop. 3 of 3 mutants are noticed. No driver change.
+
 ## 2026-12-31: T41: the colours stay right after a live flip (openimp #2670)
 
 - With some sensors (jxf37, cv2003, os02h10 and others) the Bayer order follows the sensor flip. Stock writes the new order at the next interrupt
