@@ -149,10 +149,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   lamp goes on, the same change goes on with it as soon as it is clear; a later one never does: in the light box the next step down swung by 16 %. At the exposure limit (dark night) nothing is started. Writing `ae_speed` anew forgets the measured delay.
 - Host tested in a closed loop with the driver code (1440 cases: delay 2..5 frames, 12.5 / 15 / 25 fps, 50 Hz steps, mixed and clipped
   light): steady after 0.8 s instead of 3.4 s, at most 6.5 % past the end up to 4 frames of delay and 16 % at 5. Ten minutes of noise and
-  slow flicker are bit for bit stock. `ae_speed=1` in the light box: 0.54 s, but a 10 % dark dip.
+  slow flicker are bit for bit stock.
 - `ae_speed_tone` (default 0): with 4 the exposure stands after 0.9 s, but the tone curves (local contrast, tone mapping) follow at their
   stock rate and the picture brightens for another second. 1 = tone mapping, 2 = local contrast, 3 = both follow at once during a
   large light change; three AE frames after the exposure is steady the stock rate is back. Steady light is not touched.
+- Light box, Eufy T40XP, 15 / 88 %, 3000 K, mean of 6 steps (stock down: 4): with `ae_speed=4 ae_speed_tone=3` the picture is steady 1.07 s after
+  a lamp goes on (stock 1.37 s, up to 4.7 % too dark on the way, stock 0.1 %) and 1.08 s after it goes down (stock 3.50 s, up to 5.1 % too bright on the way). With
+  `ae_speed_tone=0` it is 1.91 s and up to 11.7 % too dark after a lamp goes on. Steady light: no exposure movement, noise equal.
 
 ## 2026-12-31: T40: mains flicker is found also where the bands stand still (openimp #1161)
 
