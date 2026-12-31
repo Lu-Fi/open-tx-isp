@@ -9,6 +9,16 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `t33_defogcost_host` stopped with "mutation text not found" after the filter loops were changed for #1322. The same mutant (a range check in
   every filter step) now goes into the new loop. 3 of 3 mutants are noticed. No driver change.
 
+## 2026-12-31: T40: night mode works after a streamer restart (openimp #2690)
+
+- After a stream restart at night the picture ran with the day settings but without colour, and setting night mode again did nothing
+  until the next real change to day and back. The same happened when the streamer set night mode before the start of a later session.
+- Cause: the driver kept "night" over the end of the session while the new session loads the day settings. The mode now starts as day with
+  every session, as in the stock module (`isp_core_tuning_clear` 0xcf1c, called at core off 0x7aaac), and night mode set before the
+  stream start is applied by the block init. The colour also comes back when a session after a night session stays in day mode.
+- An idle main channel (stream off and on inside one session) keeps the mode as before.
+- Emulator and host proof only, camera check owed. Test: `check_t40_night_restart_2690` (8 mutants).
+
 ## 2026-12-31: T41: the colours stay right after a live flip (openimp #2670)
 
 - With some sensors (jxf37, cv2003, os02h10 and others) the Bayer order follows the sensor flip. Stock writes the new order at the next interrupt

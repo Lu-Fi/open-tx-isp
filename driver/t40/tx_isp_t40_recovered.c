@@ -19838,6 +19838,39 @@ t40_bringup_param_named(t40_release_reset, regtrace_t40_release_reset, bool, 064
 module_param_named(t40_release_reset_count, regtrace_t40_release_reset_count, uint, 0444);
 t40_bringup_param_named(t40_release_reset_last_ack, regtrace_t40_release_reset_last_ack, uint, 0444);
 
+/*
+ * openimp #2690: a session starts with the day bank, so its mode starts as day (stock isp_core_tuning_clear 0xcf1c, called at
+ * core off 0x7aaac).  A mode left at night: day bank without colour, and every night request was taken for "no change".
+ */
+static void t40_runmode_to_day(void)    /* with regtrace_t40_running_mode_lock held */
+{
+    uintptr_t core = (uintptr_t)ispcore_sd;
+
+    WRITE_ONCE(regtrace_running_mode, 0U);
+    WRITE_ONCE(day_night, 0U);
+    csc_switch = 0;
+    if (regtrace_is_kernel_ptr((void *)core))
+        isp_core_tuning_clear(0, (void *)(uintptr_t)*(uint32_t *)(core + 992));
+}
+
+static void t40_runmode_session_end(void)
+{
+    mutex_lock(&regtrace_t40_running_mode_lock);
+    t40_runmode_pending_valid = false;
+    t40_runmode_to_day();
+    mutex_unlock(&regtrace_t40_running_mode_lock);
+}
+
+/* the day bank was loaded for a new session: night set before the stream start is applied by the block init */
+static void t40_runmode_bank_loaded(void)       /* with regtrace_t40_running_mode_lock held */
+{
+    if (!READ_ONCE(regtrace_running_mode) || regtrace_isp_block_init_ran)
+        return;
+    t40_runmode_pending = 1U;
+    t40_runmode_pending_valid = true;
+    t40_runmode_to_day();
+}
+
 static void regtrace_t40_core_slake_reset(void)
 {
     uint32_t v = 0, i;
@@ -19861,6 +19894,7 @@ static void regtrace_t40_core_slake_reset(void)
      * init again, as the OEM does with tisp_init/tisp_main_init on every core init */
     regtrace_isp_block_init_ran = false;
     WRITE_ONCE(t40_pset_live, false);
+    t40_runmode_session_end();
     regtrace_lsc_lit_session_end();
     regtrace_t40_release_reset_count++;
     regtrace_fr_mark(0xe1U, regtrace_t40_release_reset_last_ack);
@@ -43847,9 +43881,11 @@ static uint32_t regtrace_tiziano_load_parameters_safe(uint32_t channel,
            REGTRACE_TISP_PARAM_BYTES);
     memset(regtrace_tisp_param_status_buf, 0xff, REGTRACE_TISP_STATUS_BYTES);
     /* a running stream keeps its bank: the day/night event of SwitchBin copies the one of the current mode (stock 0x1dad8) */
-    if (!path_arg)
+    if (!path_arg) {
         memcpy(regtrace_tisp_param_n_buf, regtrace_tisp_param_day_buf,
                REGTRACE_TISP_PARAM_BYTES);
+        t40_runmode_bank_loaded();
+    }
     mutex_unlock(&regtrace_t40_running_mode_lock);
 
     memset(regtrace_tisp_param_tsbin_buf, 0, REGTRACE_TISP_TSBIN_BYTES);
