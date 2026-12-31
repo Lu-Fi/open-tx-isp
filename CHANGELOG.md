@@ -4,6 +4,13 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-31: T41 on 7.x: red and blue are no longer swapped (openimp #2668)
+
+- The V4L2 sensor bridge told the core RGGB 10 bit for every sensor. On sensors with another order (sc5336 and most SmartSens: BGGR; gc5603,
+  gc4653: GRBG) the colours were wrong. It now hands over the order and the depth of the sensor driver (8, 10, 12 bit); the CSI gets the same
+  depth. A format the core cannot take is refused with a message. 4.4.94 and the T31 bridge are not affected.
+- Tests: `check_t41_v4l2_mbus_2668` (every format against the decoder of the core), with 7 mutants.
+
 ## 2026-12-31: tests: the check of the skip count makes its own skips (openimp #2664, tests only)
 
 - `skip_count_1635_check` failed on machines with the T32 reference data (`T32_ORACLE_REF`): the two oracles it expects to be skipped ran
