@@ -48,6 +48,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Host oracle `oracle_t41_dnrefresh_1906.py` against the stock module on a real sensor bin, 144 cases per block: DMSC 114
   mismatches before, 0 now; CDNS, YDNS, YSP and SDNS were equal. Not run on a camera.
 
+## 2026-12-31: T31: the defog divides each block by its own size (openimp #2683)
+
+- The reciprocals of the narrow column and the low row were swapped: a block mean was one step (of 255) off now and then. Not visible.
+- Tests: `t31_defog_area_2683_check` with `oracle_t31_defog_area.py` (43 of 84 cases wrong before, 0 after).
+
 ## 2026-12-31: T31: the defog keeps its values at a day / night switch (openimp #2679)
 
 - At every switch the driver set the air light and transmission of all 180 defog blocks back to their load values, for the frame at the
