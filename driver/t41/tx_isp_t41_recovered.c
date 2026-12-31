@@ -5165,7 +5165,7 @@ int32_t tisp_dpc_dn_params_refresh(uint32_t a0, uint32_t a1);
 int32_t tisp_dmsc_pm_get_regsize(uint32_t unused_channel, uint32_t *regsize);
 int32_t tisp_dmsc_pm_resume(void);
 int32_t tisp_dmsc_pm_suspend(uint32_t a0, uintptr_t a1);
-int32_t tisp_dmsc_all_reg_refresh(uint32_t channel, uint32_t gain);
+int32_t noinline tisp_dmsc_all_reg_refresh(uint32_t channel, uint32_t gain);
 int64_t tisp_dmsc_par_refresh(uint32_t a0, uint32_t a1, uint32_t a2);
 int32_t tisp_dmsc_refresh(uint32_t channel, uint32_t gain);
 int32_t tisp_dmsc_init(uint32_t vinum);
@@ -30544,9 +30544,7 @@ int32_t tisp_dmsc_dn_params_refresh(uint32_t channel)
     /* stock 0x42534: a1 = the gain of the last refresh (info +8), openimp #1906 */
     uint32_t *info = t41_dmsc_info_checked(channel);
 
-    if (!info)
-        return -ENODEV;
-    return t41_dmsc_refresh_checked(channel, info[2] <= (16U << 16) ? info[2] : 0, 1);
+    return tisp_dmsc_all_reg_refresh(channel, info && info[2] <= (16U << 16) ? info[2] : 0);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000042534 origin=fragment_seed original=tisp_dmsc_param_array_get */
