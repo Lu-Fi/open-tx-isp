@@ -35,7 +35,10 @@ if [ "$1" = --mutate ] || [ "$2" = --mutate ]; then
 	mut $H 's/aim = t40_aef_aim(evl, tgl, hi, luma, &tgt);/;/' near-end
 	mut $H 's/return second \/ 3U > err\[b\] \/ 2U ?/return 1 ?/' vote
 	mut $H 's/err\[i\] < err\[b\]/err[i] > err[b]/' measure
-	mut $H 's/first = last = f->delay - 1U;/;/' use-delay
+	mut $H 's/^\tlo = hi = f->ev\[first\];/\tif (f->delay > first \&\& f->delay <= last + 1U)\n\t\tfirst = last = f->delay - 1U;\n&/' use-delay
+	mut $R 's/^static unsigned int t40_ae_speed_tone T40AES;/static unsigned int t40_ae_speed_tone T40AES = 3;/' tone-default
+	mut $R 's/if (t40_ae_fast_st.run) {/if (1) {/' tone-always
+	mut $R '/WRITE_ONCE(t40_lce_tone_jump, true);/d' tone-jump
 	mut $H 's/f->pin = ev;.*/;/' pin
 	mut $H 's/f->used -= f->used < .*/;/' refund
 	mut $H 's/if (f->pin != ev)/if (0)/' pin-clear
@@ -74,6 +77,11 @@ sw=$(grep -A3 'if (mode != t40_ae_speed_run) {' "$c")
 echo "$sw" | grep -q 't40_ae_fast_st.n = 0;' || no "a switch keeps the old exposure history"
 echo "$sw" | grep -q 't40_ae_fast_st.delay = 0;' || no "a switch keeps the measured loop delay"
 grep -q 'ev = t40_ae_fast_step(&t40_ae_fast_st, b, evl, tgl, st, ev, luma, band, b->mp48\[10\]);' "$c" || no "loop delay is not the bank depth"
+grep -q '^static unsigned int t40_ae_speed_tone T40AES;$' "$c" || no "ae_speed_tone default is not 0"
+tn=$(grep -A10 'if (t40_ae_fast_st.run) {' "$c")
+for x in 'if (tone & 1U)' 'WRITE_ONCE(t40_adr_tone_left, T40_AEK_TONE);' 'if (tone & 2U) {' 'WRITE_ONCE(t40_lce_tone_jump, true);' 'WRITE_ONCE(t40_lce_tone_left, T40_AEK_TONE);'; do
+	echo "$tn" | grep -qF "$x" || no "tone curves: $x"
+done
 w=$(mktemp -d)
 if ${CC:-cc} -O1 -Wall -Werror -DAE_TARGET_H="\"$d/t40/tx_isp_t40_ae_target.h\"" -DAE_FAST_H="\"$d/t40/tx_isp_t40_ae_fast.h\"" -o "$w/t" "$here/t40_ae_fast_host.c" -lm; then
 	"$w/t" || fail=1
