@@ -34,10 +34,10 @@
 
 #include "../include/tx_isp/tx_isp_sinfo.h"
 #include "tx_isp_t41_v4l2_sensor.h"
+#include "tx_isp_t41_v4l2_gain.h"
 
 #define T41_V4L2_NAME_LEN		32
 #define T41_V4L2_CHIP_ID		0x8613
-#define T41_V4L2_GAIN_MAX_Q16		(6U << 16)
 #define T41_V4L2_MIN_EXPOSURE		1
 
 #define T41_SD_NOTIFY_OFF		128	/* tx_isp_module_init stores tx_isp_notify there */
@@ -280,22 +280,11 @@ struct t41_v4l2_sensor {
 	u32 lanes;
 	u64 link_freq_hz;
 	u32 pixel_rate_hz;
+	struct t41_gain_steps gain_steps;
 };
 
 int tx_isp_subdev_init(struct platform_device *pdev, void *sd, void *ops);
 void tx_isp_subdev_deinit(void *sd);
-
-/*
- * GC8613 vendor gain table, log2(gain) in Q16 as used by the T41 AE
- * (0 = 1x, 65536 = 2x, 382780 = ~57.3x).  The T41 vendor driver caps the
- * usable range at max_again = 393216 (6.0, i.e. 64x).
- */
-static const u32 t41_gain_lut[] = {
-	0, 13726, 32233, 46808, 64046, 75349, 88967, 107731,
-	124574, 140885, 158178, 174907, 192261, 200230, 216516, 234943,
-	254951, 264333, 281526, 298237, 313457, 330767, 347287, 365304,
-	382780, 399272,
-};
 
 static struct t41_v4l2_sensor *t41_v4l2_active_sensor;
 /* openimp #1604: AddSensor runs from tx_isp_unlocked_ioctl without a lock; two
@@ -307,33 +296,54 @@ static struct t41_v4l2_sensor *sd_to_v4l2_sensor(void *sd)
 	return (struct t41_v4l2_sensor *)sd;
 }
 
+/* The vendor ABI passes no sensor: the bridge holds one at a time. */
 static unsigned int t41_v4l2_alloc_again(unsigned int isp_gain,
 					 unsigned char shift,
 					 unsigned int *sensor_again)
 {
-	unsigned int i, last = 0;
+	struct t41_v4l2_sensor *s = READ_ONCE(t41_v4l2_active_sensor);
 
 	(void)shift;
-
-	for (i = 0; i < ARRAY_SIZE(t41_gain_lut); i++) {
-		if (t41_gain_lut[i] > T41_V4L2_GAIN_MAX_Q16)
-			break;
-		last = i;
-	}
-
-	if (isp_gain == 0) {
+	if (!s) {
 		*sensor_again = 0;
-		return t41_gain_lut[0];
+		return 0;
 	}
-	for (i = 1; i <= last; i++) {
-		if (isp_gain < t41_gain_lut[i]) {
-			*sensor_again = i - 1;
-			return t41_gain_lut[i - 1];
-		}
-	}
+	return t41_gain_steps_alloc(&s->gain_steps, isp_gain, sensor_again);
+}
 
-	*sensor_again = last;
-	return t41_gain_lut[last];
+/* What the sensor driver makes of a gain, without setting it. */
+static u32 t41_v4l2_gain_try(void *ctx, u32 val)
+{
+	struct v4l2_ctrl *ctrl = ctx;
+	s32 old;
+
+	if (!ctrl->ops || !ctrl->ops->try_ctrl)
+		return val;
+	v4l2_ctrl_lock(ctrl);
+	old = ctrl->val;
+	ctrl->val = val;
+	if (!ctrl->ops->try_ctrl(ctrl))
+		val = ctrl->val;
+	ctrl->val = old;
+	v4l2_ctrl_unlock(ctrl);
+	return val;
+}
+
+static void t41_v4l2_gain_init(struct t41_v4l2_sensor *s)
+{
+	struct t41_gain_steps *g = &s->gain_steps;
+	int ret = t41_gain_steps_init(g, s->name, s->gain->minimum,
+				      s->gain->maximum, t41_v4l2_gain_try,
+				      s->gain);
+
+	if (ret)
+		dev_err(&s->client->dev,
+			"tx-isp-v4l2: %s: unknown analogue gain unit (%lld..%lld): %d, gain stays at 1x\n",
+			s->name, s->gain->minimum, s->gain->maximum, ret);
+	else
+		dev_info(&s->client->dev,
+			 "tx-isp-v4l2: %s: %u gain steps, max log2 %u/65536\n",
+			 s->name, g->num, g->max_log2);
 }
 
 static unsigned int t41_v4l2_alloc_dgain(unsigned int isp_gain,
@@ -591,15 +601,15 @@ static int t41_v4l2_sensor_set_expo(struct t41_v4l2_sensor *s, int value)
 			return ret;
 	}
 
-	if (again) {
-		u32 max = s->gain->maximum;
-
-		if ((u32)again > max)
-			again = max;
-		ret = v4l2_ctrl_s_ctrl(s->gain, again);
-		if (ret)
-			return ret;
-	}
+	/*
+	 * Code 0 is the lowest gain, not "no change": the vendor modules write
+	 * the gain on every EXPO event (sc5336.c sensor_set_expo, #2151).
+	 */
+	if ((u32)again >= s->gain_steps.num)
+		again = s->gain_steps.num - 1;
+	ret = v4l2_ctrl_s_ctrl(s->gain, s->gain_steps.val[again]);
+	if (ret)
+		return ret;
 
 	return 0;
 }
@@ -801,7 +811,7 @@ static void t41_v4l2_fill_attr(struct t41_v4l2_sensor *s)
 	attr->cbus_device = s->client->addr;
 	attr->dbus_type = T41_DBUS_MIPI;
 	attr->data_type = T41_DATA_LINEAR;
-	attr->max_again = T41_V4L2_GAIN_MAX_Q16;
+	attr->max_again = s->gain_steps.max_log2;
 	attr->max_dgain = 0;
 	attr->min_integration_time = T41_V4L2_MIN_EXPOSURE;
 	attr->min_integration_time_native = T41_V4L2_MIN_EXPOSURE;
@@ -945,6 +955,7 @@ static void *t41_v4l2_sensor_get_locked(struct i2c_adapter *adapter, const char 
 		t41_v4l2_sensor_free(s);
 		return NULL;
 	}
+	t41_v4l2_gain_init(s);
 	t41_v4l2_fill_attr(s);
 	s->sensor.video.attr = &s->sensor.attr;
 	s->sensor.video.info = &s->sensor.info;
