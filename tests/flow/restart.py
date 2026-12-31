@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""restart.py SOC DIR BIN [--diff]: first start against every later start of one loaded module.
+"""restart.py SOC DIR BIN [--stock]: first start against every later start of one loaded module.
 
-The streamer calls run on the real file nodes with a real sensor driver: start; stop, start; killed (only the files are
-closed), start.  After each start the registers of the ISP, CSI and VIC and the i2c writes to the sensor must equal those
-of the first start.  Work in progress (openimp #2682): no day / night step, no compare of the module data, no list of
-allowed differences yet."""
+The streamer calls run on the real file nodes with a real sensor driver.  Steps, each on a freshly loaded module:
+  stop          stop, start
+  kill          the process dies: only the files are closed, in the order of that kernel, then start
+  closed-first  a program closes /dev/tx-isp before the frame channel, then start
+After each start the registers of the ISP, CSI and VIC and the i2c writes to the sensor must equal those of the first
+start.  Allowed differences: restart_known.txt.  --stock = DIR holds the vendor module (link_sensor.sh); the list then
+shows what the vendor does, nothing is judged."""
 import os, re, struct, sys, time
 from session import *
 
@@ -15,6 +18,10 @@ SOC = {
 WINDOWS = ((0x10020000, 0x4000), (0x10054000, 0x1000), (0x13300000, 0x100000))
 
 
+# the sensor driver calls these exports of our module; the stock module does not have them
+STOCK = {'tx_isp_sinfo_driver_add': lambda *_: 0, 'tx_isp_sinfo_driver_del': lambda *_: 0}
+
+
 class Dev(Session):
     def hwmodel(self):
         # VIC +0: the start / unlock bits fall when the block is idle; without an interface type in the CSI (+0x0c)
@@ -22,14 +29,16 @@ class Dev(Session):
         def vic(v):
             csi = any(struct.unpack('<I', self.e.uc.mem_read(a, 4))[0] for a in (0x1002300c, 0x1005400c))
             return 0 if v & 6 and csi else v
-        return {0x133e0000: vic, 0x13380000: vic}      # second address: T40
+        # ISP +0x200 bit 0 asks the core to stop, +0x204 bit 0 says it has; the stock stream-off waits for it without a limit
+        idle = lambda v: struct.unpack('<I', self.e.uc.mem_read(0x13300200, 4))[0] & 1
+        return {0x133e0000: vic, 0x13380000: vic, 0x13300204: idle}      # 0x13380000: T40
 
 
 class Streamer:
-    def __init__(self, soc, d, binf):
+    def __init__(self, soc, d, binf, extra=None):
         c = self.c = SOC[soc]; self.soc = soc; self.io = c['io']
         if not os.path.isfile(binf): raise Missing('tuning bin %s' % binf)
-        self.k = Dev(d + '/all.o', offsets(d + '/offs.txt'), dict(chip=c['chip']), name=soc, files={'%s-%s.bin' % (c['sensor'], soc): open(binf, 'rb').read()})
+        self.k = Dev(d + '/all.o', offsets(d + '/offs.txt'), dict(chip=c['chip']), name=soc, files={'%s-%s.bin' % (c['sensor'], soc): open(binf, 'rb').read()}, extra=extra)
         self.k.boot()
 
     def io_(self, node, cmd, *w, raw=None):
@@ -63,28 +72,55 @@ class Streamer:
         self.io_('tx-isp', self.io['rel'], raw=struct.pack('<32sI20sIIHHI', n, 1, n, 0x30, 0, 0, 0, 0).ljust(c['info'], b'\0'))
 
     def kill(self):
-        for n in list(self.k.fd): self.k.close(n)          # the kernel closes the files, no ioctl runs
+        # a dying process: no ioctl runs, the kernel releases the files.  task_work_run() of 3.10 reverses the list
+        # (first opened, first released), 4.4 does not (last opened, first released)
+        n = list(self.k.fd)
+        for x in n if self.soc == 't23' else n[::-1]: self.k.close(x)
+        self.k.run_work()
+
+    def closed_first(self):
+        n = list(self.k.fd); n.sort(key=lambda x: x != 'tx-isp')
+        for x in n: self.k.close(x)
         self.k.run_work()
 
     def state(self):
         k = self.k; r = {}
         for b, n in WINDOWS:
-            d = k.e.uc.mem_read(b, n); r.update((b + 4 * i, v) for i, v in enumerate(struct.unpack('<%dI' % (n // 4), d)) if v)
+            d = k.e.uc.mem_read(b, n); r.update((b + 4 * i, self.addr(v)) for i, v in enumerate(struct.unpack('<%dI' % (n // 4), d)) if v)
         return r, list(k.swr)
+
+    def addr(self, v):
+        """a DMA address is compared as (size of its buffer, offset): the allocator may hand out equal buffers in another order"""
+        if v < 0x1000000: return v
+        return next((('dma', n, v - (a & 0x1fffffff)) for t in ('dma', 'kmalloc', 'pages') for a, n in self.k.res[t].items() if a & 0x1fffffff <= v < (a & 0x1fffffff) + n), v)
+
+
+def known(soc):
+    r = {}
+    for l in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'restart_known.txt')):
+        f = l.split(None, 3)
+        if f and f[0] == soc: r[f[1], int(f[2], 0)] = f[3].strip()
+    return r
 
 
 def main():
-    soc, d, binf = sys.argv[1:4]; t = time.time(); bad = 0
-    s = Streamer(soc, d, binf); s.start(); first = s.state(); print('%s: first start: %d registers set, %d sensor writes, %.0f s' % (soc, len(first[0]), len(first[1]), time.time() - t))
-    if len(first[0]) < 300 or not first[1]: print('%s: RED the first start did not reach the hardware (registers / sensor)' % soc); bad = 1
-    for name, act in (('stop, start', s.stop), ('killed, start', s.kill)):
-        act(); s.start(); now = s.state()
-        df = [(hex(a), hex(first[0].get(a, 0)), hex(now[0].get(a, 0))) for a in sorted(set(first[0]) | set(now[0])) if first[0].get(a) != now[0].get(a)]
-        print('%s: %s: %d registers differ %s' % (soc, name, len(df), df[:12] if '--diff' in sys.argv or df else ''))
-        if now[1] != first[1]: print('%s: %s: sensor writes differ: %d / %d' % (soc, name, len(first[1]), len(now[1]))); bad = 1
-        bad |= bool(df)
-    if s.k.fault: print('%s: RED %s' % (soc, s.k.fault)); bad = 1
-    print('%s: %.0f s' % (soc, time.time() - t)); return bad
+    soc, d, binf = sys.argv[1:4]; stock = '--stock' in sys.argv; t = time.time(); bad = 0; ok = known(soc); used = set()
+    h = lambda v: hex(v) if isinstance(v, int) else v and 'dma %#x+%#x' % v[1:]
+    for step in ('stop', 'kill', 'closed-first'):
+        s = Streamer(soc, d, binf, STOCK if stock else None); s.start(); first = s.state()
+        if len(first[0]) < 300 or not first[1]: print('%s: RED the first start did not reach the hardware (%d registers, %d sensor writes)' % (soc, len(first[0]), len(first[1]))); return 1
+        try: getattr(s, step.replace('-', '_'))(); s.start()
+        except Stopped as x:
+            k = (step, 0); used.add(k)
+            print('%s: %s, start: %s %s' % (soc, step, 'known (%s):' % ok[k] if k in ok else 'RED', x)); bad |= k not in ok; continue
+        now = s.state(); df = [a for a in sorted(set(first[0]) | set(now[0])) if first[0].get(a, 0) != now[0].get(a, 0)]
+        keys = {a: next((k for k in ((step, a), ('*', a)) if k in ok), None) for a in df}; used |= set(keys.values()); new = [a for a in df if not keys[a]]
+        print('%s: %s, start: %d of %d registers differ, %d allowed%s' % (soc, step, len(df), len(first[0]), len(df) - len(new), ''.join('\n    %s %#x: %s first, %s now' % ('' if stock else 'RED', a, h(first[0].get(a, 0)), h(now[0].get(a, 0))) for a in (df if stock else new)[:16])))
+        if now[1] != first[1]: print('%s: RED %s: sensor writes differ: %d first, %d now' % (soc, step, len(first[1]), len(now[1]))); bad = 1
+        if s.k.fault: print('%s: RED %s: %s' % (soc, step, s.k.fault)); bad = 1
+        bad |= bool(new)
+    for k in sorted(set(ok) - used): print('%s: RED row of restart_known.txt not needed any more: %s %#x' % ((soc,) + k)); bad = 1
+    print('%s: %.0f s' % (soc, time.time() - t)); return 0 if stock else int(bad)
 
 
 if __name__ == '__main__':

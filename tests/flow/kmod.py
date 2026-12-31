@@ -49,6 +49,9 @@ class Kseg0(KoEmu):
     def _stub(self, name):
         if name not in KDATA: return KoEmu._stub(self, name)
         self.kdata = getattr(self, 'kdata', {})
+        if name == 'mips_dma_map_ops':       # struct dma_map_ops *: alloc, free, then everything that only touches caches
+            a = DATA + 0x1000 * list(KDATA).index(name); f = [KoEmu._stub(self, n) for n in ('dma_ops_alloc', 'dma_ops_free', 'dma_ops_nop')]
+            KDATA[name] = struct.pack('<20I', a + 16, 0, 0, 0, f[0], f[1], *[f[2]] * 14)
         return self.kdata.setdefault(name, DATA + 0x1000 * list(KDATA).index(name))
 
 
@@ -71,7 +74,7 @@ CACHES = 0x8e2e0000                           # cookie of the kmalloc cache with
 KDATA = {'_ctype': _ctype(), 'jiffies': struct.pack('<I', 30000), 'jiffies_64': struct.pack('<Q', 30000), 'hex_asc': b'0123456789abcdef',
          'kmalloc_caches': b''.join(struct.pack('<I', CACHES + 16 * i) for i in range(32)), 'system_wq': b'', 'system_freezable_wq': b'', 'system_unbound_wq': b'',
          'iomem_resource': b'', 'ioport_resource': b'', 'init_mm': b'', 'cpu_data': b'', 'init_net': b'', 'platform_bus_type': b'', 'i2c_bus_type': b'', 'mem_map': b'',
-         'contig_page_data': b'', 'cpu_online_mask': b'', 'nr_cpu_ids': struct.pack('<I', 1), 'param_ops_int': b'', 'param_ops_uint': b'', 'high_memory': b'', '__stack_chk_guard': b''}
+         'contig_page_data': b'', 'cpu_online_mask': b'', 'nr_cpu_ids': struct.pack('<I', 1), 'mips_dma_map_ops': b'', 'param_ops_int': b'', 'param_ops_uint': b'', 'high_memory': b'', '__stack_chk_guard': b''}
 
 
 # kernel functions that only have an effect a single CPU without preemption never sees
@@ -257,7 +260,8 @@ class Kernel:
             return a and a | 0x20000000
         T('dma_alloc_coherent', dma); T('dma_alloc_noncoherent', dma); T('mips_dma_alloc_coherent', dma)
         T('dma_free_coherent', lambda d, n, a, *_: self.free('dma', a & ~0x20000000)); T('dma_free_noncoherent', lambda d, n, a, *_: self.free('dma', a & ~0x20000000))
-        T('mips_dma_map', lambda *_: 0)
+        T('mips_dma_map', lambda *_: 0); T('dma_alloc_from_coherent', lambda *_: 0); T('dma_release_from_coherent', lambda *_: 0)
+        T('dma_ops_alloc', dma); T('dma_ops_free', lambda d, n, a, *_: self.free('dma', a & ~0x20000000)); T('dma_ops_nop', lambda *_: 0)
         # strings
         T('strlen', lambda p, *_: len(self.cstr(p))); T('strnlen', lambda p, n, *_: min(n, len(self.cstr(p))))
         cmp = lambda a, b: (a > b) - (a < b)
@@ -294,6 +298,9 @@ class Kernel:
         sg = lambda x: x - (1 << 64) if x >> 63 else x
         self.e.hle['div64_u64'] = lambda e: r64(q(e, 0, 1) // max(1, q(e, 2, 3)))
         self.e.hle['div64_s64'] = self.e.hle['__divdi3'] = lambda e: r64((lambda n, d: abs(n) // max(1, abs(d)) * (1 if (n < 0) == (d < 0) else -1))(sg(q(e, 0, 1)), sg(q(e, 2, 3))) & (1 << 64) - 1)
+
+        self.e.hle['__ashldi3'] = lambda e: r64(q(e, 0, 1) << (e.get_reg(ARGS[2]) & 63)); self.e.hle['__lshrdi3'] = lambda e: r64(q(e, 0, 1) >> (e.get_reg(ARGS[2]) & 63))
+        self.e.hle['__ashrdi3'] = lambda e: r64(sg(q(e, 0, 1)) >> (e.get_reg(ARGS[2]) & 63))
 
         def d32(p, base, *_):
             n = struct.unpack('<Q', self.e.read(p, 8))[0]; self.e.write(p, struct.pack('<Q', n // base)); return n % base
@@ -395,6 +402,15 @@ class Kernel:
         # char / misc / proc nodes
         def misc(p, *_): self.take('misc device', p, self.cstr(self.r32(p + o['miscdevice.name']))); return 0
         T('misc_register', misc); T('misc_deregister', lambda p, *_: self.give('misc device', p))
+
+        # char devices with their own number (the stock module)
+        def chrdev(d, base, n, name): self.nchr = getattr(self, 'nchr', 0) + 1; v = (240 + self.nchr) << 20; self.w32(d, v); return self.take('chrdev region', v)
+        T('alloc_chrdev_region', chrdev); T('register_chrdev_region', lambda v, *_: self.take('chrdev region', v)); T('unregister_chrdev_region', lambda v, *_: self.give('chrdev region', v))
+        T('cdev_init', lambda *_: 0); T('cdev_add', lambda c, *_: self.take('cdev', c)); T('cdev_del', lambda c, *_: self.give('cdev', c))
+
+        def klass(o_, nm, *_): a = self.raw(256); self.take('class', a, self.cstr(nm)); return a
+        T('__class_create', klass); T('class_destroy', lambda a, *_: self.give('class', a))
+        T('device_create', lambda c, p, v, d: self.take('class device', (c, v)) or self.raw(1024)); T('device_destroy', lambda c, v, *_: self.give('class device', (c, v)))
 
         def proc(name, par, fops=0, data=0):
             nm = self.cstr(name); a = self.raw(256); self.take('proc node', a, (nm, par, fops, data)); return a
