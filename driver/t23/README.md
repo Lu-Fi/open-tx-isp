@@ -707,7 +707,7 @@ the sensor-generic contract above; they are retained as recovery history.
   where MDNS begins. The register writers use the readable T31 packing with
   the T23 Gaussian-Y constant, and replace generated bodies that performed
   unaligned or out-of-bounds loads. Startup selects the non-WDR tables,
-  commits the complete `0x8800..0x8b4c` image, and clears top-bypass bit 15.
+  commits the complete `0x8800..0x8b4c` image; top-bypass bit 17 follows the bank.
   Runtime total-gain changes refresh the interpolation subset with OEM
   `0x100` hysteresis. Parked, explicitly active, and no-argument active device
   cycles passed full the application startup and RTSP checks; `source_sdns_internal_enable=0`

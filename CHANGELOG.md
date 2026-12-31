@@ -48,6 +48,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Host oracle `oracle_t41_dnrefresh_1906.py` against the stock module on a real sensor bin, 144 cases per block: DMSC 114
   mismatches before, 0 now; CDNS, YDNS, YSP and SDNS were equal. Not run on a camera.
 
+## 2026-12-31: T23: the tuning bin decides about colour correction and noise reduction blocks (openimp #2687, #2688)
+
+- Register 0xc: the driver always switched BCSH (bit 16, brightness / contrast / saturation / hue) on and took the bit for the temporal
+  noise reduction. Night tables that switch BCSH off (sc1a4t, gc1084) are followed now, as in the stock module. YDNS (15) and SDNS (17)
+  follow the bin as well; `source_sdns_internal_enable=0` parks SDNS now (it parked YDNS) and `source_park_uninitialized_mdns=1` parks the
+  temporal noise reduction only (it parked BCSH).
+- White balance statistics: all zones have the same size, as in the stock module. At 1280x720 the first ten columns were one pixel wider.
+- Emulator proof, no camera test yet. Test: `t23_bank_flags_2687_check` with `oracle_t23_bank_flags.py` (also a binary proof for #2686).
+
 ## 2026-12-31: T23: a stream restart in night mode keeps the night block switches (openimp #2686)
 
 - After a stream stop / start at night, register 0xc came from the day tables while all blocks ran on the night tables; sending the night
