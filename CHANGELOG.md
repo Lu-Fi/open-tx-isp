@@ -4,6 +4,13 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-31: QBUF guard without `rmem=` documented, a write-only variable removed (openimp #2085)
+
+- `docs/BEYOND_VENDOR.md`: the range check of queued frame buffers accepts everything when the kernel command line has no usable
+  `rmem=SIZE@BASE`. The row names the SoCs that have it (T10 and T20 too), the log lines, the retry after a failed allocation and
+  the `qbuf_guard=0` switch, which exists on all of them.
+- `tx_isp_sinfo.c`: the flag that the module notifier is registered was only written. No change in behaviour.
+
 ## 2026-12-31: T40: the luma blend of the colour matrix acts in every session (openimp #2628)
 
 - The registers 0xb018, 0xb01c and 0xb020 were written only by the first ISP start after a module load. A streamer restart left

@@ -1345,7 +1345,6 @@ static int tx_isp_sinfo_module_notify(struct notifier_block *nb,
 static struct notifier_block tx_isp_sinfo_module_nb = {
 	.notifier_call = tx_isp_sinfo_module_notify,
 };
-static bool tx_isp_sinfo_module_nb_registered;
 
 int tx_isp_sinfo_sensor_bind(void *subdev, struct module *owner)
 {
@@ -1573,9 +1572,7 @@ int tx_isp_sinfo_init(void)
 		    &tx_isp_sinfo_count_fops);
 	proc_create("events", 0444, tx_isp_sinfo_root,
 		    &tx_isp_sinfo_events_fops);
-	if (!register_module_notifier(&tx_isp_sinfo_module_nb))
-		tx_isp_sinfo_module_nb_registered = true;
-	else
+	if (register_module_notifier(&tx_isp_sinfo_module_nb))
 		pr_warn("tx-isp-sinfo: module notifier not registered\n");
 	pr_info("tx-isp-sinfo: initialized max_sensors=%u\n",
 		TX_ISP_SINFO_MAX_SENSORS);
@@ -1591,15 +1588,12 @@ void tx_isp_sinfo_exit(void)
 #endif
 
 	/*
-	 * Unregister unconditionally: the flag lives in .bss next to the
-	 * recovered T41 core's anonymous BSS tail and can be overwritten.  A
-	 * skipped unregister leaves a notifier_block inside the freed module,
-	 * and the next load_module() oopses in notifier_call_chain.
-	 * unregister_module_notifier() only returns -ENOENT when the block is
-	 * not on the chain.
+	 * Unregister unconditionally: a skipped unregister leaves a
+	 * notifier_block inside the freed module, and the next load_module()
+	 * oopses in notifier_call_chain.  unregister_module_notifier() only
+	 * returns -ENOENT when the block is not on the chain.
 	 */
 	unregister_module_notifier(&tx_isp_sinfo_module_nb);
-	tx_isp_sinfo_module_nb_registered = false;
 	mutex_lock(&tx_isp_sinfo_lock);
 	if (tx_isp_sinfo_heap_slots) {
 		root = tx_isp_sinfo_root;
