@@ -3527,7 +3527,7 @@ static const unsigned char tparams_prefix_init[0x6640] __initconst = {
     0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0xe1, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
 };
 static unsigned char __attribute__((aligned(4))) tparams[0x15380];
-static uintptr_t first_frame;
+static uintptr_t first_frame = 1;	/* stock .data 0x41d34: the first AWB run after the load takes the measured gains */
 /* OEM .data flag: select the ISP top-level pipeline on the first IRQ. */
 static uint32_t first_into = 1;
 static uintptr_t awb_dn_refresh_flag;

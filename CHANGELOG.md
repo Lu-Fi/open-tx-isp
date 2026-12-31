@@ -19,6 +19,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - An idle main channel (stream off and on inside one session) keeps the mode as before.
 - Emulator and host proof only, camera check owed. Test: `check_t40_night_restart_2690` (8 mutants).
 
+## 2026-12-31: T21: the first picture after boot has the right white balance (openimp #2693)
+
+- In the first stream after the module load the white balance crept from the gains of the bin to the measured ones (gc2053: red 23 % too
+  strong at first, more than 16 pictures). It now takes the measured gains with the first statistics, as stock (`first_frame` = 1).
+- Tests: `check_t21_start_values_2693` compares all writable data of the module with the stock module (T21 and T30). No camera test yet.
+
 ## 2026-12-31: T41: the colours stay right after a live flip (openimp #2670)
 
 - With some sensors (jxf37, cv2003, os02h10 and others) the Bayer order follows the sensor flip. Stock writes the new order at the next interrupt
