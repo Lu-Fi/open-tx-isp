@@ -24,6 +24,7 @@ class Session(Kernel):
         def newdev(a, info, *_):
             c = self.raw(2048); self.take('i2c client', c); self.e.write(c + o['i2c_client.addr'], self.e.read(info + 22, 2))
             self.w32(c + o['i2c_client.adapter'], a); self.w32(c + o['i2c_client.dev'] + o['device.driver'], self.i2cdrv + o['i2c_driver.driver'])
+            if 'i2c_client.driver' in o: self.w32(c + o['i2c_client.driver'], self.i2cdrv)
             self.client = c
             # the bus binds the driver: probe(client, id), then the caller gets the client
             r = s32(self.nested(self.r32(self.i2cdrv + o['i2c_driver.probe']), c, self.r32(self.i2cdrv + o['i2c_driver.id_table'])))

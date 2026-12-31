@@ -87,7 +87,7 @@ class Streamer:
         # a dying process: no ioctl runs, the kernel releases the files.  task_work_run() of 3.10 reverses the list
         # (first opened, first released), 4.4 does not (last opened, first released)
         n = list(self.k.fd)
-        for x in n if self.soc == 't23' else n[::-1]: self.k.close(x)
+        for x in n if self.soc in ('t23', 't32', 't33') else n[::-1]: self.k.close(x)
         self.k.run_work()
 
     def closed_first(self):
@@ -119,9 +119,9 @@ def known(soc):
 def main():
     soc, d, binf = sys.argv[1:4]; stock = '--stock' in sys.argv; t = time.time(); bad = 0; ok = known(soc); used = set()
     h = lambda v: hex(v) if isinstance(v, int) else v and 'dma %#x+%#x' % v[1:]
-    from picture import Cam
+    from picture import cam
     for step in os.environ.get('STEPS', 'stop kill closed-first night night-again').split():
-        s = Cam(soc, d, binf, STOCK if stock else None, ports=False); s.start(); first = s.state()
+        s = cam(soc)(soc, d, binf, STOCK if stock else None, ports=False); s.start(); first = s.state()
         if step[:5] == 'night':
             s.night(1); night = s.state()[0]
             if soc in NIGHT_STAYS or step == 'night-again': first = (night, first[1])

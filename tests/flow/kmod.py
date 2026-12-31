@@ -52,6 +52,7 @@ class Kseg0(KoEmu):
         if name == 'mips_dma_map_ops':       # struct dma_map_ops *: alloc, free, then everything that only touches caches
             a = DATA + 0x1000 * list(KDATA).index(name); f = [KoEmu._stub(self, n) for n in ('dma_ops_alloc', 'dma_ops_free', 'dma_ops_nop')]
             KDATA[name] = struct.pack('<20I', a + 16, 0, 0, 0, f[0], f[1], *[f[2]] * 14)
+        if name in CACHEOP: KDATA[name] = struct.pack('<I', KoEmu._stub(self, 'dma_ops_nop'))
         return self.kdata.setdefault(name, DATA + 0x1000 * list(KDATA).index(name))
 
 
@@ -75,6 +76,10 @@ KDATA = {'_ctype': _ctype(), 'jiffies': struct.pack('<I', 30000), 'jiffies_64': 
          'kmalloc_caches': b''.join(struct.pack('<I', CACHES + 16 * i) for i in range(32)), 'system_wq': b'', 'system_freezable_wq': b'', 'system_unbound_wq': b'',
          'iomem_resource': b'', 'ioport_resource': b'', 'init_mm': b'', 'cpu_data': b'', 'init_net': b'', 'platform_bus_type': b'', 'i2c_bus_type': b'', 'mem_map': b'',
          'contig_page_data': b'', 'cpu_online_mask': b'', 'nr_cpu_ids': struct.pack('<I', 1), 'mips_dma_map_ops': b'', 'param_ops_int': b'', 'param_ops_uint': b'', 'high_memory': b'', '__stack_chk_guard': b''}
+CACHEOP = ('_dma_cache_wback_inv', '_dma_cache_wback', '_dma_cache_inv', 'flush_data_cache_page')      # pointers to cache functions
+KDATA.update((n, b'') for n in CACHEOP)
+RMEM, RMEMSZ = 0x04000000, 0x03f00000         # memory reserved for the hardware (T32 / T33 modules touch it, the others only pass addresses on)
+KDATA.update(rmem_base=struct.pack('<I', RMEM), rmem_size=struct.pack('<I', RMEMSZ), ispmem_base=bytes(4), ispmem_size=bytes(4), param_ops_bool=b'', param_ops_charp=b'', param_array_ops=b'')
 
 
 # kernel functions that only have an effect a single CPU without preemption never sees
@@ -90,7 +95,7 @@ disable_irq_nosync synchronize_irq synchronize_sched synchronize_rcu clk_prepare
 rcu_read_lock rcu_read_unlock __rcu_read_lock __rcu_read_unlock kobject_uevent kobject_uevent_env sysfs_notify poll_wait add_taint
 device_init_wakeup complete_all private_nop __local_bh_enable_ip local_bh_disable local_bh_enable module_layout
 dev_err dev_warn dev_info _dev_info jz_flush_cache_all __flush_cache_all flush_cache_all up_wakeup refrigerator __refrigerator
-mark_page_accessed remap_pfn_range io_remap_pfn_range set_current_state trace_hardirqs_on trace_hardirqs_off'''.split()
+mark_page_accessed autoremove_wake_function kernel_mxu_begin_partial kernel_mxu_end remap_pfn_range io_remap_pfn_range set_current_state trace_hardirqs_on trace_hardirqs_off'''.split()
 
 
 class Kernel:
@@ -99,7 +104,7 @@ class Kernel:
         self.o = offs; self.name = name; self.log = []; self.unknown = collections.Counter()
         self.e = e = Kseg0(path, max_insns=max_insns, count_insns=False)
         uc = e.uc
-        for a, n in ((ARENA & 0x1fffffff, ARENA_SZ), (IOPHYS, IOSZ), (0x0e000000, 0x300000)): uc.mem_map(a, n)
+        for a, n in ((ARENA & 0x1fffffff, ARENA_SZ), (IOPHYS, IOSZ), (0x0e000000, 0x300000), (RMEM, RMEMSZ)): uc.mem_map(a, n)
         self.img = [(b, bytes(uc.mem_read(b, e.elf.get_section(i)['sh_size']))) for i, b in e.secbase.items()
                     if e.elf.get_section(i)['sh_flags'] & 1 and e.elf.get_section(i)['sh_size']]
         self._models()
@@ -117,7 +122,7 @@ class Kernel:
         self.who = {}; self.pending = collections.OrderedDict(); self.threads = []; self.log = []; self.clock = 1_000_000_000; self.seq = 0
         self.e.gp = self.raw(8192, 8192); self.user = self.raw(0x40000, 4096); self.desc = self.raw(1024); self.common = self.raw(1024); self.w32(self.common, self.e.stubs.get('printk', 0)); self.fault = None
         # thread_info.task -> a zeroed task; addr_limit 0x7fffffff at the usual place is not needed: copies are modelled
-        self.task = self.raw(0x2000, 64); self.w32(self.e.gp, self.task)
+        self.task = self.raw(0x2000, 64); self.w32(self.e.gp, self.task); self.w32(self.task + 4, self.e.gp)
 
     def hwinit(self):
         """the few registers that answer: CPM soft reset, a stop request is acknowledged at once (bit 21 -> 20)"""
@@ -256,7 +261,8 @@ class Kernel:
         for n in ('vmalloc', 'vzalloc', '__vmalloc', 'vmalloc_user'): T(n, lambda n, *_: self.alloc(n, 'vmalloc', 4096))
         T('vfree', lambda a, *_: self.free('vmalloc', a))
         T('kvfree', lambda a, *_: self.free('vmalloc' if a in self.res['vmalloc'] else 'kmalloc', a))
-        T('__get_free_pages', lambda g, k, *_: self.alloc(4096 << k, 'pages', 4096)); T('get_zeroed_page', lambda *_: self.alloc(4096, 'pages', 4096))
+        T('kmemdup', lambda p, n, *_: (lambda a: (self.e.write(a, self.e.read(p, n)), a)[1])(self.alloc(n)))
+        T('__get_free_pages', lambda g, k, *_: self.alloc(4096 << k, 'kmalloc' if g & 0x4000 else 'pages', 4096))        # __GFP_COMP: a large kmalloc of 3.10; T('get_zeroed_page', lambda *_: self.alloc(4096, 'pages', 4096))
         T('free_pages', lambda a, *_: self.free('pages', a))
 
         def dma(d, n, h, *_):
@@ -491,6 +497,7 @@ class Kernel:
             self.e.uc.reg_write(UC_MIPS_REG_V1, v >> 32); return v & M
         T('simple_strtoull', strtoull)
         T('memchr_inv', lambda a, c, n, *_: next((a + i for i, x in enumerate(self.e.read(a, n)) if x != c & 255), 0) if n else 0)
+        T('kern_path', lambda p, *_: 0 if any(self.cstr(p).endswith(k) for k in self.files) else -2); T('path_put', lambda *_: 0)
         T('filp_open', lambda p, *_: self.fopen(self.cstr(p))); T('filp_close', lambda f, *_: self.give('open file', f))
         T('vfs_read', self.vread); T('kernel_read', lambda f, _, off, hi: self.fread(f, *self.stk(2), off))      # (file, loff_t in a2:a3, buf, count)
         self.files = {}; self.cache = {}
