@@ -357,7 +357,7 @@ void t41_heapwatch_start(void)
 	       t41_hw_n, mp->grp.attrs, (t41_hw_n + 1) * sizeof(u32), mp,
 	       t41_hw_mp_bytes);
 	t41_hw_armed = true;
-	timer_setup(&t41_hw_timer, t41_hw_tick, 0);
+	setup_timer(&t41_hw_timer, t41_hw_tick, 0);
 	mod_timer(&t41_hw_timer, jiffies + 1);
 }
 
@@ -373,7 +373,7 @@ void t41_heapwatch_stop(void)
 		t41_hw_free_decoys();
 		return;
 	}
-	timer_delete_sync(&t41_hw_timer);
+	del_timer_sync(&t41_hw_timer);
 	t41_hw_check("stop");
 	{
 		struct t41_hw_mp *mp = (struct t41_hw_mp *)THIS_MODULE->mkobj.mp;

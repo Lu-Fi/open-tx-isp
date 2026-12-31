@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-2.0 */
 /*
  * Kernel API differences between the vendor 4.4.94 and mainline 7.x.
- * The 4.4 side is what the driver always called: no change there.
+ * The driver is written with the 4.4 names; on 7.x they are mapped here.
+ * Include it after all kernel headers.
  */
 #ifndef __TX_ISP_T41_KERNEL_COMPAT_H__
 #define __TX_ISP_T41_KERNEL_COMPAT_H__
@@ -101,11 +102,15 @@ static inline gfp_t t41_compat_gfp(gfp_t flags)
 	       ((old & 0x00008000U) ? __GFP_ZERO : 0);
 }
 
-#define t41_compat_kmalloc(size, flags) kmalloc(size, t41_compat_gfp(flags))
-#define t41_compat_clk_get(dev, id) devm_clk_get(dev, id)
-#define t41_compat_ioremap(offset, size) ioremap(offset, size)
-#define t41_compat_iounmap(addr) iounmap(addr)
-#define t41_compat_write(file, buf, count, pos) kernel_write(file, buf, count, pos)
+#undef __kmalloc
+#define __kmalloc(size, flags) kmalloc(size, t41_compat_gfp(flags))
+#define __ioremap(offset, size, flags) ioremap(offset, size)
+#define __iounmap(addr) iounmap(addr)
+#define probe_kernel_read(dst, src, size) copy_from_kernel_nofault(dst, src, size)
+#define vfs_write(file, buf, count, pos) kernel_write(file, buf, count, pos)
+#define i2c_new_device(adap, info) i2c_new_client_device(adap, info)
+#define setup_timer(timer, fn, data) timer_setup(timer, fn, data)
+#define del_timer_sync(timer) timer_delete_sync(timer)
 #define t41_compat_sched_fifo() sched_set_fifo(current)
 
 static inline int t41_compat_read(struct file *file, void *buf, size_t count,
@@ -120,17 +125,7 @@ static inline void t41_compat_init(void) {}
 static inline void t41_compat_exit(void) {}
 #define tx_isp_t41_map_irq(irq) (irq)
 
-#define copy_from_kernel_nofault(dst, src, size) probe_kernel_read(dst, src, size)
 #define T41_TIMER_ARG unsigned long
-#define timer_setup(timer, fn, flags) setup_timer(timer, fn, 0)
-#define timer_delete_sync(timer) del_timer_sync(timer)
-#define i2c_new_client_device(adap, info) i2c_new_device(adap, info)
-
-#define t41_compat_kmalloc(size, flags) __kmalloc(size, flags)
-#define t41_compat_clk_get(dev, id) devm_clk_get(dev, id)
-#define t41_compat_ioremap(offset, size) __ioremap(offset, size, 1024)
-#define t41_compat_iounmap(addr) __iounmap(addr)
-#define t41_compat_write(file, buf, count, pos) vfs_write(file, buf, count, pos)
 
 static inline void t41_compat_sched_fifo(void)
 {

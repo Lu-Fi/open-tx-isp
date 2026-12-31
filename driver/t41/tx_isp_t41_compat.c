@@ -246,13 +246,3 @@ int __copy_user(void *to, const void *from, unsigned long n, ...)
 	memcpy(to, from, n);
 	return 0;
 }
-
-void *__ioremap(phys_addr_t phys_addr, size_t size, ...)
-{
-	return ioremap(phys_addr, size);
-}
-
-void __iounmap(const volatile void __iomem *addr, ...)
-{
-	iounmap((void __iomem *)addr);
-}

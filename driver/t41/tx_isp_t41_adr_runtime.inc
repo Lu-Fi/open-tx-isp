@@ -306,7 +306,7 @@ static int t41_native_adr_gamma(unsigned int channel, const void *source)
         if (!t41_kernel_data_ptr(params)) goto done;
         source = params + 0x139c0;
     }
-    ret = copy_from_kernel_nofault(s->candidate.params + 0x766, source, 258);
+    ret = probe_kernel_read(s->candidate.params + 0x766, source, 258);
     if (!ret) memcpy(s->saved.params + 0x766, s->candidate.params + 0x766, 258);
 done:
     mutex_unlock(&t41_adr_lock);
@@ -341,7 +341,7 @@ static int t41_native_adr_set(unsigned int channel, const void *source)
     s = t41_adr_object();
     if (!s) goto done;
     memcpy(&s->candidate, &s->saved, sizeof(s->candidate));
-    if (source && copy_from_kernel_nofault(s->candidate.params, source, T41_ADR_PARAM_BYTES)) { ret = -EFAULT; goto done; }
+    if (source && probe_kernel_read(s->candidate.params, source, T41_ADR_PARAM_BYTES)) { ret = -EFAULT; goto done; }
     if (t41_adr_hardware_parameters(s->candidate.params, T41_ADR_PARAM_BYTES) ||
         t41_adr_gaussian(s->candidate.params, T41_ADR_PARAM_BYTES, s->candidate.context.gaussian_previous,
             s->candidate.context.gaussian) < 0) { ret = -EINVAL; goto done; }
@@ -398,8 +398,8 @@ static int t41_native_adr_face(unsigned int channel, unsigned int enabled, const
     mutex_lock(&t41_adr_lock);
     s = t41_adr_object();
     if (!s) goto done;
-    if (copy_from_kernel_nofault(s->candidate.context.face_flags, flags, 24) ||
-        copy_from_kernel_nofault(s->candidate.context.face_curve, curve, 672)) { ret = -EFAULT; goto done; }
+    if (probe_kernel_read(s->candidate.context.face_flags, flags, 24) ||
+        probe_kernel_read(s->candidate.context.face_curve, curve, 672)) { ret = -EFAULT; goto done; }
     memcpy(s->saved.context.face_flags, s->candidate.context.face_flags, 24);
     memcpy(s->saved.context.face_curve, s->candidate.context.face_curve, 672);
     s->saved.context.face_enabled = enabled; ret = 0;

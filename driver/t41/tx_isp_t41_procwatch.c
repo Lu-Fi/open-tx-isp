@@ -291,7 +291,7 @@ void t41_procwatch_start(void)
 	}
 	t41_pw_armed = true;
 	spin_unlock_irqrestore(&t41_pw_lock, flags);
-	timer_setup(&t41_pw_timer, t41_pw_tick, 0);
+	setup_timer(&t41_pw_timer, t41_pw_tick, 0);
 	mod_timer(&t41_pw_timer, jiffies + msecs_to_jiffies(T41_PW_INTERVAL_MS));
 }
 
@@ -306,7 +306,7 @@ void t41_procwatch_stop(void)
 	t41_pw_armed = false;
 	spin_unlock_irqrestore(&t41_pw_lock, flags);
 	if (armed)
-		timer_delete_sync(&t41_pw_timer);
+		del_timer_sync(&t41_pw_timer);
 	spin_lock_irqsave(&t41_pw_lock, flags);
 	t41_pw_n = 0;
 	t41_pw_busy = 0;
