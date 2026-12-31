@@ -1,6 +1,7 @@
 /* offs.c: offsets of the kernel structures the flow tests touch, compiled with the target kernel's own config
  * (build_ko.sh reads the "@@name value" lines from the assembler output) */
 #include <linux/module.h>
+#include <linux/version.h>
 #include <linux/platform_device.h>
 #include <linux/miscdevice.h>
 #include <linux/fs.h>
@@ -22,4 +23,7 @@ void flow_offsets(void)
 	F(work_struct, func); F(delayed_work, work); F(delayed_work, timer); F(inode, i_size); F(inode, i_rdev);
 	F(i2c_client, addr); F(i2c_client, adapter); F(i2c_client, dev); F(module, name); O("module", sizeof(struct module));
 	F(timer_list, function);
+#if LINUX_VERSION_CODE < KERNEL_VERSION(3, 16, 0)
+	F(i2c_client, driver);
+#endif
 }

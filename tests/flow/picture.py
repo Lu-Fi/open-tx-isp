@@ -34,7 +34,7 @@ class Cam(Streamer):
         r, w = super().state()
         for p, l in self.port.items():
             if l: self.burst[p] = (len(l) << 32 | zlib.crc32(struct.pack('<%dI' % len(l), *l))); l.clear()
-            r[ISP + p] = self.burst.get(p, 0)
+        r.update((ISP + p, self.burst.get(p, 0)) for p in {**self.port, **self.burst})
         return r, w
 
     def rr(self, r): return struct.unpack('<I', self.k.e.uc.mem_read(ISP + r, 4))[0]
@@ -52,7 +52,7 @@ class Cam(Streamer):
                 n = k.r32(c)
                 if n: k.w32(c, n - 1); return t or 1
                 return sleep()
-            k.trap('kthread_should_stop', stop); k.trap('schedule_timeout', sleep)
+            k.trap('kthread_should_stop', stop); k.trap('schedule_timeout', sleep); k.trap('schedule', sleep)
             for x in ('wait_for_completion_timeout', 'wait_for_completion_interruptible_timeout'): k.trap(x, wait)
             k.call(fn, data)
             if n0[1] > 400: raise Stopped('thread %s never waits' % k.where(fn))
@@ -101,6 +101,11 @@ class Cam(Streamer):
         self.irq(39)
         for a in self.WORDS: self.wr(a, 0)
         k.run_work(); self.threads(); k.run_work()
+
+
+def cam(soc):
+    if soc not in ('t32', 't33'): return Cam
+    from cam32 import Cam32; return Cam32
 
 
 def expo(s):
@@ -223,9 +228,9 @@ def known(soc):
 
 def main():
     soc, sd, d, binf = sys.argv[1:5]; arg = lambda k, dv: type(dv)(sys.argv[sys.argv.index(k) + 1]) if k in sys.argv else dv
-    n = arg('--frames', 16); t = time.time(); c = SOC[soc]; bad = 0
+    n = arg('--frames', 16); t = time.time(); C = cam(soc); c = SOC[soc]; bad = 0
     if n < AFTER + 2 * END: print('%s: RED %d frames per scene are too few' % (soc, n)); return 1
-    V = Cam(soc, sd, binf, STOCK); O = Cam(soc, d, binf); f = swr = dn = 0; hist = [[], []]; mem = [[], []]; exps = []
+    V = C(soc, sd, binf, STOCK); O = C(soc, d, binf); f = swr = dn = 0; hist = [[], []]; mem = [[], []]; exps = []
     for n_, v in VENDOR_MODE.get(soc, {}).items(): O.k.w32(O.k.e.symaddr[n_], v)
     for x in filter(None, os.environ.get('POKE', '').split(',')): O.k.w32(O.k.e.symaddr[x.split('=')[0]], int(x.split('=')[1], 0))
     for s in (V, O): s.start(); s.k.run_work()
