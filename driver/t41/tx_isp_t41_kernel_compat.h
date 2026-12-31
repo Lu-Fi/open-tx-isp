@@ -10,6 +10,7 @@
 #include <linux/version.h>
 #include <linux/clk.h>
 #include <linux/dma-mapping.h>
+#include <linux/err.h>
 #include <linux/fs.h>
 #include <linux/i2c.h>
 #include <linux/io.h>
@@ -87,6 +88,17 @@ static inline void getrawmonotonic64(struct timespec64 *ts)
 
 #define T41_TIMER_ARG struct timer_list *
 
+/* 4.4 returns NULL on failure, 7.x an error pointer */
+static inline struct i2c_client *
+t41_compat_i2c_new_device(struct i2c_adapter *adap,
+			  struct i2c_board_info const *info)
+{
+	struct i2c_client *client = i2c_new_client_device(adap, info);
+
+	return IS_ERR(client) ? NULL : client;
+}
+#define i2c_new_device(adap, info) t41_compat_i2c_new_device(adap, info)
+
 /*
  * The driver passes gfp flags as 4.4 numbers (0x24000c0 = GFP_KERNEL).
  * Bit 25 is __GFP_KSWAPD_RECLAIM there and no flag here; taken as is, the
@@ -108,7 +120,6 @@ static inline gfp_t t41_compat_gfp(gfp_t flags)
 #define __iounmap(addr) iounmap(addr)
 #define probe_kernel_read(dst, src, size) copy_from_kernel_nofault(dst, src, size)
 #define vfs_write(file, buf, count, pos) kernel_write(file, buf, count, pos)
-#define i2c_new_device(adap, info) i2c_new_client_device(adap, info)
 #define setup_timer(timer, fn, data) timer_setup(timer, fn, data)
 #define del_timer_sync(timer) timer_delete_sync(timer)
 #define t41_compat_sched_fifo() sched_set_fifo(current)

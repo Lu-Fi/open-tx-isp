@@ -9317,11 +9317,7 @@ struct tx_isp_subdev *isp_i2c_new_subdev_board(
 	}
 
 	client = private_i2c_new_device(adapter, info);
-	if (IS_ERR_OR_NULL(client)) {
-		client = NULL;
-		goto error;
-	}
-	if (!client->dev.driver)
+	if (!client || !client->dev.driver)
 		goto error;
 
 	owner = client->dev.driver->owner;
