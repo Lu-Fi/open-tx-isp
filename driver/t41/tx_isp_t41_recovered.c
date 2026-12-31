@@ -17318,8 +17318,11 @@ int tx_isp_t41_frame_channel_release(void *channel)
 		tx_isp_t41_frame_channel_streamoff(channel);
 	__vb2_queue_free((char *)channel + 0x2c,
 			 *(u32 **)((char *)channel + 0x218));
+	/* Back to 2 only from 3 / 4: a close of tx-isp may have set 1 already,
+	 * and the next activate accepts only 1 (openimp #2685; stock 0x112cc). */
 	private_mutex_lock(lock);
-	*(u32 *)((char *)channel + 0x2f4) = 2;
+	if (*(u32 *)((char *)channel + 0x2f4) >= 3)
+		*(u32 *)((char *)channel + 0x2f4) = 2;
 	private_mutex_unlock(lock);
 	return 0;
 }
