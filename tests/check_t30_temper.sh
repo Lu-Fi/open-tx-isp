@@ -24,7 +24,7 @@ mut manual-nowiden 's/if (strength > st\[T30_STAB_TEMPER_MAX\])/if (0)/'
 mut target-off 's/#define T30_STAB_TEMPER_TARGET	46/#define T30_STAB_TEMPER_TARGET	45/'
 mut get-bypass 's/if (reg40 \& 0x400)/if (reg40 \& 0x200)/'
 # system_tab offsets vs the SDK header (optional)
-SDK=${T30_SDK_DIR:-$t/../external/ingenic-sdk/common/isp/t30}
+SDK=${T30_SDK_DIR:-$t/../external/ingenic-sdk/3.10.14/isp/t30}
 if [ -r "$SDK/include/apical-isp/apical.h" ]; then
 	sed -n '/typedef struct _sytem_tab{/,/} system_tab;/p' "$SDK/include/apical-isp/apical.h" > "$W/st.h"
 	printf '#include <stdint.h>\n#include <stddef.h>\n#include <stdio.h>\n#include "st.h"\nint main(void){printf("%%d %%d %%d %%d\\n",(int)offsetof(system_tab,global_manual_temper),(int)offsetof(system_tab,global_temper_threshold_target),(int)offsetof(system_tab,global_maximum_temper_strength),(int)offsetof(system_tab,global_minimum_temper_strength));return 0;}\n' > "$W/st.c"

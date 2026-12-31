@@ -202,7 +202,7 @@ All of them print `SKIP` and exit 0 when an input is missing (a failure under `T
   object defaults to `driver/t30/tx_isp_t30_recovered.o`, override with `T30_OPEN_O`), `python3 -m pip install unicorn pyelftools`.
   `N` (default 200) is the number of random inputs per case.
 - `t30_core_slake_oracle`: needs `T30_OEM_KO` and a built open module (`T30_OPEN_KO`, default `driver/t30/tx-isp-t30.ko`).
-- `check_t30_temper.sh`: compares against the SDK system table in `T30_SDK_DIR` (default `external/ingenic-sdk/common/isp/t30`,
+- `check_t30_temper.sh`: compares against the SDK system table in `T30_SDK_DIR` (default `external/ingenic-sdk/3.10.14/isp/t30`,
   needs the submodule), else that part is skipped.
 
 ## T31 defog bank (`t31_defog_bank_host`)

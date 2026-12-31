@@ -114,6 +114,7 @@ uintptr_t isp_printf(uintptr_t a, uintptr_t b, uintptr_t c, uintptr_t d){ return
 static uintptr_t LC0;
 #define pr_info(...) do {} while (0)
 #define pr_err(...) do {} while (0)
+#define pr_debug(...) do {} while (0)
 """
 
 bad = 0
@@ -133,8 +134,10 @@ with tempfile.TemporaryDirectory() as t:
         '\n#define RUN(c) (customer = (TXispPrivCustomerParamer *)(c), apical_custom_initialization())\n' + MAIN
     dfn = func(recovered, 'uint32_t apical_custom_initialization(void)\n{')
     if MUT == 'custom_init':      # 0x46c: clear 6 bits instead of 7 (the open question of claude/t30-sharpen)
-        dfn = dfn.replace('(1132, ((uintptr_t)v0 & (-128))', '(1132, ((uintptr_t)v0 & (-64))', 1)
-    drv_src = COMMON + DRV_IO + 'static uint32_t tx_isp_t30_customer;\n' + dfn + \
+        dfn = dfn.replace('(0x46c, (value & ~0x7f)', '(0x46c, (value & ~0x3f)', 1)
+    # the register field tables and their writer in front of the function
+    tabs = recovered[recovered.index('struct t30_customer_field {'):recovered.index('uint32_t apical_custom_initialization(void)\n{')]
+    drv_src = COMMON + DRV_IO + '#define ARRAY_SIZE(a) (sizeof(a) / sizeof((a)[0]))\nstatic uint32_t tx_isp_t30_customer;\n' + tabs + dfn + \
         '\n#define RUN(c) (tx_isp_t30_customer = (uint32_t)(uintptr_t)(c), apical_custom_initialization())\n' + MAIN
     bad += compare('custom_init', build(t, 'ci_sdk', sdk_src, SDK_INC), build(t, 'ci_drv', drv_src, []))
 
@@ -180,16 +183,20 @@ sdk_s = {l.split()[1]: int(l.split()[2]) for l in out.split('\n') if l.startswit
 sdk_e = {int(l.split()[1]): int(l.split()[2], 16) for l in out.split('\n') if l.startswith('E ')}
 drv_s = {}
 for n in sdk_s:
-    m = re.search(r'messages\[(\d)\]\.value', func(recovered, 'uint32_t sensor_' + n + '(uint32_t a0, uint32_t a1)\n{'))
-    if m: drv_s[n] = int(m.group(1))
-    else:   # lifted form: sw value at 384 + 8 * slot + 4
-        m = re.search(r'\(char \*\)v0 \+ (\d+)\) = a1;', func(recovered, 'uint32_t sensor_' + n + '(uint32_t a0, uint32_t a1)\n{'))
-        drv_s[n] = (int(m.group(1)) - 388) // 8 if m else None
-tb = func(recovered, 'static int32_t ispcore_irq_thread_handle_body(void *arg1)\n{')
+    f = func(recovered, 'uint32_t sensor_' + n + '(uint32_t obj, uint32_t val)\n{')
+    # value and flag, in either order, of one slot
+    v, q = re.findall(r'core->messages\[(\d)\]\.value = val;', f), re.findall(r'core->messages\[(\d)\]\.pending = 1;', f)
+    drv_s[n] = int(v[0]) if len(v) == 1 and v == q else None
+tb = func(recovered, 'static int32_t ispcore_irq_thread_handle_body(struct tx_isp_t30_subdev *subdev)\n{')
 if MUT == 'sensor_msgs':
-    tb = tb.replace('i == 0 ? 0x2000006', 'i == 0 ? 0x2000005', 1).replace(': 0x2000005;', ': 0x2000006;', 1)
-m = re.search(r'i == 0 \? (0x[0-9a-f]+) :\s*i == 1 \? (0x[0-9a-f]+) : (0x[0-9a-f]+);', tb)
-drv_e = {i: int(x, 16) for i, x in enumerate(m.groups())} if m else {}
+    tb = tb.replace('T30_SENSOR_MSG_AGAIN ? T30_EVENT_SENSOR_AGAIN', 'T30_SENSOR_MSG_AGAIN ? T30_EVENT_SENSOR_DGAIN', 1)
+# the driver's enums and the event expression of its thread, compiled
+enums = ''.join(re.findall(r'\nenum[^{;]*\{[^}]*\bT30_(?:SENSOR_MSG|EVENT_SENSOR)_[^}]*\};', recovered))
+expr = re.search(r'uint32_t event = (slot ==[^;]*);', tb).group(1)
+with tempfile.TemporaryDirectory() as t:
+    out = build(t, 'drvmsgs', '#include <stdio.h>\n' + enums + '\nint main(void){ for (int slot = 0; slot != T30_SENSOR_MSG_COUNT; slot++)'
+                ' printf("%d %u\\n", slot, (unsigned)(' + expr + ')); return 0; }\n', [])
+drv_e = {int(l.split()[0]): int(l.split()[1]) for l in out.split('\n') if l}
 ok = sdk_s == drv_s and sdk_e == drv_e and len(sdk_e) == 3
 print('sensor_msgs: setter slots SDK %s driver %s, slot events SDK %s driver %s: %s' % (
     sdk_s, drv_s, {k: hex(v) for k, v in sdk_e.items()}, {k: hex(v) for k, v in drv_e.items()}, 'OK' if ok else 'FAIL'))
