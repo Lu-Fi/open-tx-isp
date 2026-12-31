@@ -21,6 +21,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   depth. A format the core cannot take is refused with a message. 4.4.94 and the T31 bridge are not affected.
 - Tests: `check_t41_v4l2_mbus_2668` (every format against the decoder of the core), with 7 mutants.
 
+## 2026-12-31: T40: the local contrast starts from the right curves (openimp #2678)
+
+- The rate limiter of the ADR block curves started one knee too low (0, 8, 16, ... instead of 8, 16, 32, ...; stock
+  `tisp_adr_main_init` 0x57a78). The plain C version of the ADR chain (a4cf15b94) had lost the offset.
+- Effect at the first start after the module load: shadows up to half as bright on the curve, mid-tones 25 to 33 % lower, fading
+  over about 100 pictures. Bright scenes hide it.
+- Oracle `oracle_t40_adr_start.py`, stock init against ours: red before, equal now; 60 emulated frames with day / night switches
+  give the stock register values. Not run on a camera.
+
 ## 2026-12-31: T41: the white balance gets the plain exposure value (openimp #2669)
 
 - The frame worker handed the AWB the exposure value with the AE precision still in it, 1024 times too large; gamma, CCM, BCSH, ADR
