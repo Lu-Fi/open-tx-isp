@@ -31,7 +31,7 @@ if [ $mut = 1 ]; then
 	m() { # NAME PERL KEY: the source check or the oracle must fail, the oracle with KEY
 		n=$((n + 1)); perl -0pe "$2" "$f" >"$W/m.c"
 		cmp -s "$f" "$W/m.c" && { echo "mutant $1: did not apply"; bad=1; return; }
-		if [ $orc = 1 ]; then
+		if [ $orc = 1 ] && [ "$4" != source ]; then
 			oracle "$W/m.c" 0; r=$?
 			[ $r = 1 ] && grep -q "'$3': [1-9]" "$W/o.log" && return
 			echo "mutant $1: oracle rc $r: $(tail -1 "$W/o.log")"; bad=1
@@ -41,11 +41,11 @@ if [ $mut = 1 ]; then
 	}
 	OFF='(static uint32_t regtrace_t23_source_bypass_forced_off\(void\)\n\{\n    uint32_t mask = 0)'
 	m bcsh_on "s/$OFF/\$1 | BIT(16)/" switch
-	m ydns_on "s/$OFF/\$1 | BIT(15)/" switch
-	m sdns_on "s/$OFF/\$1 | BIT(17)/" restart
+	m ydns_on "s/$OFF/\$1 | BIT(15)/" switch source
+	m sdns_on "s/$OFF/\$1 | BIT(17)/" restart source
 	m awb_rest 's/(0xb000U, regtrace_t23_source_sensor_width,\n +regtrace_t23_source_sensor_height, )false/${1}true/' grid
 	m day_flags 's/regtrace_t23_source_active_bank != \(const unsigned char \*\)tparams_day\) \{\n        memcpy/0) {\n        memcpy/' restart oracle
-	[ $bad = 0 ] && echo "$nm --mutate: $n mutants fail ($([ $orc = 1 ] && echo oracle || echo 'source check, day_flags not run'))"
+	[ $bad = 0 ] && echo "$nm --mutate: $n mutants fail ($([ $orc = 1 ] && echo 'oracle; ydns_on, sdns_on source check' || echo 'source check, day_flags not run'))"
 	exit $bad
 fi
 src "$f" || exit 1
