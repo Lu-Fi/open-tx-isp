@@ -90,9 +90,10 @@ class Streamer:
         return r, list(k.swr)
 
     def addr(self, v):
-        """a DMA address is compared as (size of its buffer, offset): the allocator may hand out equal buffers in another order"""
+        """a DMA address is compared as (size of its buffer, offset): the allocator may hand out equal
+        buffers in another order.  The hardware takes aligned parts only, anything else is a number"""
         if v < 0x1000000: return v
-        return next((('dma', n, v - (a & 0x1fffffff)) for t in ('dma', 'kmalloc', 'pages') for a, n in self.k.res[t].items() if a & 0x1fffffff <= v < (a & 0x1fffffff) + n), v)
+        return next((('dma', n, v - (a & 0x1fffffff)) for t in ('dma', 'kmalloc', 'pages') for a, n in self.k.res[t].items() if a & 0x1fffffff <= v < (a & 0x1fffffff) + n and not (v - a) & 0x3ff), v)
 
 
 def known(soc):
