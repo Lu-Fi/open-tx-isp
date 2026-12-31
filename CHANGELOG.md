@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-31: tests: check-par can leave out vendor oracles and mutant runs whose inputs did not change (openimp #2671, tests only)
+
+- `make -C tests check-par CHECK_SEL=select CHECK_SEL_STORE=<file>` leaves out a vendor oracle or mutant run when a green run of exactly
+  the same inputs is on record. The inputs come from a trace of that run: every file read, every directory listed, every path looked for
+  and not found, the expanded recipe, the environment and the check scripts. Anything unknown means the unit runs.
+- Left-out units are named with their record (`ORACLE-RES <unit> unchanged <record>`), counted on their own line and never as passed or
+  skipped. Without `CHECK_SEL` everything runs as before; all ordinary tests always run.
+- `unit_select_selftest` changes one input at a time (header, `driver/common`, conf, reference, flag, compiler, environment, record) and
+  fails when a unit is left out wrongly. Details: `tests/README.check-select.md`.
+
 ## 2026-12-31: tests: the check of the skip count makes its own skips (openimp #2664, tests only)
 
 - `skip_count_1635_check` failed on machines with the T32 reference data (`T32_ORACLE_REF`): the two oracles it expects to be skipped ran

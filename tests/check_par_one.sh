@@ -8,6 +8,18 @@ t0=$(date +%s)
 trap 'echo $(( $(date +%s) - t0 )) > "$d/$t.dur"' EXIT
 o=$d/$t.out
 : > "$o"
+# check-select (README.check-select.md): sel.unchanged = left out, proven by a record; sel.trace = run under strace for a record
+tr=
+if [ "$kind" = target ] && [ -s "$d/sel.unchanged" ] && r=$(grep "^$t " "$d/sel.unchanged"); then
+	echo "=== $t: UNCHANGED, not run (record ${r#* })" >> "$o"
+	echo "unchanged:$(echo "$r" | cut -d' ' -f2)" > "$d/$t.res"
+	exit 0
+fi
+if [ "$kind" = target ] && [ -s "$d/sel.trace" ] && grep -qx "$t" "$d/sel.trace"; then
+	tr="${CHECK_SEL_STRACE:-strace} -f -y -qq -s 4096 --signal=none --seccomp-bpf -e trace=$(python3 -I ./unit_select.py calls) -o $d/$t.trace"
+	export T32O_OUT="$PWD/t32_oracle/out/$t"	# own reference objects: no input through another unit
+	export CCACHE_NODIRECT=1	# a direct-mode ccache hit does not open every header
+fi
 if [ "$kind" = test ]; then
 	if ! make --no-print-directory -q "$t" 2>/dev/null; then
 		{ echo "=== $t: BUILD FAILED"; make --no-print-directory "$t" 2>&1 | tail -n 20; } >> "$o"
@@ -26,9 +38,10 @@ if [ "$kind" = test ]; then
 else
 	echo "=== $t" >> "$o"
 	so=$d/$t.so
-	if make --no-print-directory "$t" > "$so" 2>&1; then
+	if $tr make --no-print-directory "$t" > "$so" 2>&1; then
 		echo pass > "$d/$t.res"; cat "$so" >> "$o"
 		if sh ./skip_detect.sh "$so"; then echo skip > "$d/$t.skip"; fi
 	else cat "$so" >> "$o"; echo "=== $t: FAILED" >> "$o"; echo "fail:$t" > "$d/$t.res"; fi
+	if [ -n "$tr" ]; then python3 -I ./unit_select.py unit "$d" "$t" >> "$d/sel.err" 2>&1; fi
 	rm -f "$so"
 fi
