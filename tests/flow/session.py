@@ -66,6 +66,7 @@ class Session(Kernel):
 
     def open(self, name):
         fo, p = self.node(name); f = self.raw(512); ino = self.raw(1024); self.w32(f + self.o['file.private_data'], p); self.w32(f + self.o['file.f_inode'], ino)
+        d = self.raw(512); q = self.raw(32); self.put(q, name); self.w32(d + self.o['dentry.d_name.name'], q); self.w32(f + self.o['file.f_path.dentry'], d)
         r = s32(self.call(self.r32(fo + self.o['file_operations.open']), ino, f)) if self.r32(fo + self.o['file_operations.open']) else 0
         if r: raise Stopped('open %s returns %d' % (name, r))
         self.fd[name] = (fo, f, ino)
