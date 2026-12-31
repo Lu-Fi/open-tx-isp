@@ -22,7 +22,18 @@ static uint32_t stock(uint32_t ev, uint32_t l, const uint32_t *b, struct t40_aet
 
 static uint32_t fast(uint32_t ev, uint32_t l, const uint32_t *b, struct t40_aet_tune *st)
 {
-	uint32_t r = t40_ae_fast_step(&f, &bank, evl, tgl, st, ev, l, b, 2);
+	static const uint32_t clear[T40_AEF_SPAN] = { 1000, 1000, 1, 1000 };
+	struct t40_ae_fast g = f;
+	struct t40_aet_tune s2 = *st;
+	uint32_t r, r2;
+
+	/* a step to a longer exposure keeps the interval, however clear the delay looks */
+	memcpy(g.err, clear, sizeof(clear));
+	r = t40_ae_fast_step(&f, &bank, evl, tgl, st, ev, l, b, 2);
+	if (g.run && !g.cut) {
+		r2 = t40_ae_fast_step(&g, &bank, evl, tgl, &s2, ev, l, b, 2);
+		CHECK(r2 == r, "a step to a longer exposure uses the measured delay: %u, %u", r, r2);
+	}
 
 	CHECK(r >= ev / 2 && r <= (uint64_t)ev + ev / 2 + 1, "step %u -> %u outside 0.5..1.5", ev, r);
 	return r;
@@ -81,6 +92,22 @@ int main(void)
 					}
 	CHECK(n > 300 && tf * 2.2 < ts, "%d cases: mean settle %.2f s, stock %.2f s", n, tf / n, ts / n);
 	printf("  %d cases, delay 2..5: settled after %.2f s (stock %.2f s), worst %.1f %% past the end\n", n, tf / n, ts / n, 100 * worst);
+
+	/* the vote: clear winner or none, and nothing before the others have a real error */
+	{
+		static const uint32_t e[4][T40_AEF_SPAN] = { { 100, 90, 95, 99 }, { 100, 10, 99, 98 }, { 50, 1, 55, 58 }, { 100, 40, 99, 98 } };
+
+		CHECK(!t40_aef_measure(e[0], 1, 0) && !t40_aef_measure(e[0], 1, 60), "a vote without a winner");
+		CHECK(t40_aef_measure(e[1], 1, 0) == 2 && t40_aef_measure(e[1], 1, 60) == 2, "a clear winner is not taken");
+		CHECK(!t40_aef_measure(e[2], 1, 60) && t40_aef_measure(e[3], 1, 60) == 2, "the vote inside an attack");
+	}
+	/* a lamp goes on: the attack does not wait for delays it has ruled out */
+	for (lat = 2, a.s5 = 0; lat <= 4; lat++) {
+		struct cond c = { .fps = 20, .lat = lat, .hz = 50, .ev = 4490, .ratio = 26.4, .sigma = 1, .secs = 8 };
+
+		a.s5 += go(1, &c).s5 / 3;
+	}
+	CHECK(a.s5 < 0.82, "lamp on, delay 2..4: settled after %.2f s", a.s5);
 
 	/* gain one run earlier or later than the integration time */
 	for (k = -1; k <= 1; k += 2)
