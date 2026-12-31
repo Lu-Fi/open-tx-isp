@@ -4,6 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-31: T41: the white balance gets the plain exposure value (openimp #2669)
+
+- The frame worker handed the AWB the exposure value with the AE precision still in it, 1024 times too large; gamma, CCM, BCSH, ADR
+  and TMO were corrected on 2026-10-24, the AWB was not. Stock `tisp_awb_ev_update` shifts the event value right by 10 (0x321e8).
+- Effect: the EV-dependent brightness weights of the AWB always used the last ("very dark") knot, and the bright-daylight colour
+  temperature prior could not become active. The sc5336 day bank has equal weights and no prior: no change there.
+- Host oracle `oracle_t41_awb_ev.py`, stock event path against our frame worker: 400 of 400 cases wrong before, 0 now. Not run on a
+  camera.
+
 ## 2026-12-31: T41: the day / night switch reloads the demosaic block at the current gain (openimp #1906)
 
 - `tisp_dmsc_dn_params_refresh` called the register refresh without its gain argument (stock 0x42534 passes the gain of the last
