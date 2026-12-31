@@ -33,8 +33,12 @@ if [ "$1" = --mutate ] || [ "$2" = --mutate ]; then
 	mut $H 's/first = lag ? lag - 1U : 0U;/first = 0U;/' window
 	mut $H 's/^#define T40_AEF_SPAN\t4U/#define T40_AEF_SPAN\t2U/' span
 	mut $H 's/aim = t40_aef_aim(evl, tgl, hi, luma, &tgt);/;/' near-end
-	mut $H 's/return second \/ 3U > err\[b\] \/ 2U ?/return 1 ?/' vote
+	mut $H 's/return second \/ (least/return 1U || second \/ (least/' vote
 	mut $H 's/err\[i\] < err\[b\]/err[i] > err[b]/' measure
+	mut $H 's/if (f->run \&\& f->cut \&\& luma < 230U)/if (f->run \&\& luma < 230U)/' narrow-both
+	mut $H 's/f->cut = aim < ev;/f->cut = 0;/' narrow-never
+	mut $H 's/t40_aef_measure(f->err, 1U, 60U)/t40_aef_measure(f->err, 2U, 60U)/' narrow-index
+	mut $H 's/aim \/ 2U : aim \/ 8U;/aim \/ 2U : 0U;/' highlight-near
 	mut $H 's/^\tlo = hi = f->ev\[first\];/\tif (f->delay > first \&\& f->delay <= last + 1U)\n\t\tfirst = last = f->delay - 1U;\n&/' use-delay
 	mut $R 's/^static unsigned int t40_ae_speed_tone T40AES;/static unsigned int t40_ae_speed_tone T40AES = 3;/' tone-default
 	mut $R 's/if (t40_ae_fast_st.run) {/if (1) {/' tone-always
@@ -42,7 +46,7 @@ if [ "$1" = --mutate ] || [ "$2" = --mutate ]; then
 	mut $H 's/f->pin = ev;.*/;/' pin
 	mut $H 's/f->used -= f->used < .*/;/' refund
 	mut $H 's/if (f->pin != ev)/if (0)/' pin-clear
-	mut $H 's/aim += aim \/ 2U;/;/' highlight
+	mut $H 's/aim += luma > 3U.*/;/' highlight
 	mut $H 's/f->conf < 2U/f->conf < 0U/' always
 	mut $H 's/f->used += T40_AEF_COST;/;/' budget
 	mut $H 's/if (r < ev \/ 2U)/if (0)/' floor
