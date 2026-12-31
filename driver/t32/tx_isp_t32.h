@@ -446,6 +446,7 @@ void t33_tb_calgo_awb_init(u32 ch, u8 *init);
 void t32_awbc_calgo_lum(u32 *th);		/* tx_isp_t32_awbc.c */
 void t32_awbc_calgo_open(bool on);
 void t33_awbc_cur_gain(u32 *r, u32 *b);		/* both AWB drivers */
+void t32_hw_bayer_sync(u32 code, u32 change);	/* mbus.code, mbus_change of a synced sensor video (#2680) */
 /* sensor mirror / flip of 0x73 (tx_isp_core_shvflip; T33 #669, T32 #689) */
 void t33_core_flip_request(u32 ch, u32 mode);	/* tx_isp_t32_hw.c */
 int t32_core_sensor_flip(u32 ch, u32 mode, u32 *frames);	/* tx_isp_t32_core.c: sensor ioctl 0x2000010 */

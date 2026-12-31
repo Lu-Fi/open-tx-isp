@@ -179,6 +179,7 @@ struct t32_sensor_reginfo {
 #define T32_VIDEO_MBUS_WIDTH		0x00
 #define T32_VIDEO_MBUS_HEIGHT		0x04
 #define T32_VIDEO_MBUS_CODE		0x08
+#define T32_VIDEO_MBUS_CHANGE		0x30
 #define T32_VIDEO_ATTR			0x34
 #define T32_VIDEO_INFO			0x38
 #define T32_VIDEO_MAX_WIDTH		0x3c
