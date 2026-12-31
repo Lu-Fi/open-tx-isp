@@ -100,6 +100,7 @@ static uint32_t t40_lce_tgain T40C2;		/* OEM lce_tgain[0] */
 static uint32_t t40_lce_refresh T40C2;	/* OEM lce_data_refresh_flag[0] */
 /* openimp #2621: LCE passes left that take every histogram at once after a session start (t40_ae_keep_tone, like the ADR) */
 static uint32_t t40_lce_tone_left __attribute__((section(".t40aek")));
+static bool t40_lce_tone_jump __attribute__((section(".t40aek")));	/* ae_speed_tone (openimp #1127): these passes also skip the curve filter */
 static uint32_t t40_lce_frames T40C2;		/* OEM lce_frm_num[0] */
 static uint32_t t40_lce_wdr_duan T40C2 = 0x1f;	/* OEM lce_wdr_save_duan[0] */
 static uint32_t t40_lce_wdr_duan1 T40C2 = 0x1f;	/* OEM lce_wdr_save_duan[1] (second-sensor LCE is not in the C chain) */
@@ -866,7 +867,7 @@ static int32_t t40_lce_process(uint32_t ev0, uint32_t ev1, uint32_t ev2, uint32_
 	/* #2621: the curve centres move one bin per changed histogram.  Stock gets there while its AE ramps up; on a kept exposure the
 	 * histogram hardly changes and they stopped anywhere, a different local contrast in every session */
 	if (t40_ae_keep_tone(&t40_lce_tone_left, !t40_aek.hold && t40_ae_tune_st.stable == 1U) && !(t40_lce_refresh & 0xff))
-		t40_lce_refresh = 2;
+		t40_lce_refresh = READ_ONCE(t40_lce_tone_jump) ? 4 : 2;
 	t40_lce_soft(c, t40_lce_refresh & 0xff);
 	t40_lce_refresh = 0;
 	t40_lce_write_lut(c);

@@ -91,18 +91,20 @@ int main(void)
 			CHECK(b.beyond < 0.08 && b.s5 < 2.5 && b.tail < 0.05, "%s: beyond %.3f s5 %.2f tail %.3f", nm(&c), b.beyond, b.s5, b.tail);
 		}
 
-	/* the second change of the light runs on the measured delay */
+	/* the measured delay is information: the next change of the light, up or down, runs exactly as without it */
 	for (lat = 2; lat <= 4; lat++) {
 		struct cond c = { .fps = 20, .lat = lat, .hz = 50, .ev = 4490, .ratio = 0.038, .sigma = 1, .noise = 0.005, .secs = 8 };
 
 		b = go(1, &c);
 		CHECK(f.delay == (uint32_t)lat, "delay %d measured as %u", lat, f.delay);
-		c.ratio = 26.4;
-		a = go(1, &c);
-		memset(&f, 0, sizeof(f));
-		f.delay = (uint32_t)lat;
-		b = loop(fast, &c, 0);
-		CHECK(b.s5 <= a.s5 + (lat == 4 ? 0.051 : -0.09) && b.beyond < 0.06, "%s: measured delay %.2f s, unknown %.2f s, %.3f past the end", nm(&c), b.s5, a.s5, b.beyond);
+		for (k = 0; k < 2; k++) {
+			c.ratio = k ? 26.4 : 0.038;
+			a = go(1, &c);
+			memset(&f, 0, sizeof(f));
+			f.delay = 7U - (uint32_t)lat;	/* and a wrong one */
+			b = loop(fast, &c, 0);
+			CHECK(b.s5 == a.s5 && b.beyond == a.beyond, "%s: the measured delay changes the step", nm(&c));
+		}
 	}
 
 	/* noise and a mains beat during the change: the delay is measured right or not at all */

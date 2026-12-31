@@ -200,7 +200,10 @@ module_param_named(ae_speed_attacks, t40_ae_speed_attacks, uint, 0444);
 MODULE_PARM_DESC(ae_speed_attacks, "ae_speed=4: large light changes the fast law answered (read-only)");
 static unsigned int t40_ae_speed_delay T40AES;
 module_param_named(ae_speed_delay, t40_ae_speed_delay, uint, 0444);
-MODULE_PARM_DESC(ae_speed_delay, "ae_speed=4: loop delay the last light changes measured, AE runs, 0 = not known (read-only)");
+MODULE_PARM_DESC(ae_speed_delay, "ae_speed=4: loop delay the last light changes measured, AE runs, 0 = not known; not used by the law (read-only)");
+static unsigned int t40_ae_speed_tone T40AES;
+module_param_named(ae_speed_tone, t40_ae_speed_tone, uint, 0644);
+MODULE_PARM_DESC(ae_speed_tone, "ae_speed=4: tone curves follow a large light change at once, 1 = ADR, 2 = LCE, 3 = both, 0 = stock rate (default)");
 
 /* openimp #1161 oimp_flicker_plus: state and code at the end of the file, sections of their own like ae_speed */
 #define T40FLK __attribute__((section(".t40flk")))
@@ -25016,6 +25019,7 @@ static bool t40_ae_session_prepare(void)
          !t40_ae_ex.freeze && !t40_ae_ex.it_manual && !t40_ae_ex.again_manual && !t40_ae_ex.ispdgain_manual;
     keep = t40_ae_keep_start(&t40_aek, pi[0], pi[1], regtrace_t40_lines_per_s(), READ_ONCE(t40_ae_hw_hist_irqs), on);
     WRITE_ONCE(t40_adr_tone_left, on ? T40_AEK_TONE : 0U);
+    WRITE_ONCE(t40_lce_tone_jump, false);
     WRITE_ONCE(t40_lce_tone_left, on ? T40_AEK_TONE : 0U);
     if (on) {
         t40_ae_tune_on = false;   /* the next step is an OEM refresh: metered luma, no old history */
@@ -66559,6 +66563,16 @@ static noinline __attribute__((noclone)) uint32_t t40_ae_speed_step(const struct
 	ev = t40_ae_fast_step(&t40_ae_fast_st, b, evl, tgl, st, ev, luma, band, b->mp48[10]);
 	t40_ae_speed_attacks = t40_ae_fast_st.attacks;
 	t40_ae_speed_delay = t40_ae_fast_st.delay;
+	if (t40_ae_fast_st.run) {	/* the tone passes end when the AE is stable (t40_ae_keep_tone) */
+		uint32_t tone = READ_ONCE(t40_ae_speed_tone);
+
+		if (tone & 1U)
+			WRITE_ONCE(t40_adr_tone_left, T40_AEK_TONE);
+		if (tone & 2U) {
+			WRITE_ONCE(t40_lce_tone_jump, true);
+			WRITE_ONCE(t40_lce_tone_left, T40_AEK_TONE);
+		}
+	}
 	return ev;
 }
 
