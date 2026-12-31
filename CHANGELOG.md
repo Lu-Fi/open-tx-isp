@@ -9,6 +9,8 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `simple_3a` is 0 now: the vendor AE graph runs, as on T10 / T20 since #609. `simple_3a=1` at load time keeps the compact AE; the value can be read in sysfs.
 - What changes: the AE strategy (integration time first) works, the sensor digital gain is used where the sensor has one, `ae_speed` has an
   effect. A stream starts dark and is settled after 20 to 30 frames, as with the stock module (the compact AE started bright).
+- In the dark at 25 fps with 50 Hz anti-flicker the longest exposure is 1020 to 1032 lines, as with the stock module (compact AE 1348): the
+  picture is a little darker than before. 30 and 15 fps: as before.
 - Fixed on the way: with the vendor AE the exposure history moved two steps per frame, once in the CMOS state machine and once in the ring step
   that belongs to the compact AE. A sensor with different delays for time and gain got them in the wrong frames. Now one step per frame.
 - `simple_awb=1` needs `simple_3a=1`; this was so before, the parameter text says it now.
