@@ -106,6 +106,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 - Every unload with `fast_start=1` lost 108 bytes (the frame source). `tx_isp_subdev_deinit` frees both arrays now, as the stock module
   (0x1296c..0x12998), also for sensor modules. Guard `t23_pad_free_2681_check`.
+## 2026-12-31: QBUF guard without `rmem=` documented, a write-only variable removed (openimp #2085)
+
+- `docs/BEYOND_VENDOR.md`: the range check of queued frame buffers accepts everything when the kernel command line has no usable
+  `rmem=SIZE@BASE`. The row names the SoCs that have it (T10 and T20 too), the log lines, the retry after a failed allocation and
+  the `qbuf_guard=0` switch, which exists on all of them.
+- `tx_isp_sinfo.c`: the flag that the module notifier is registered was only written. No change in behaviour.
+
 ## 2026-12-31: T40: the luma blend of the colour matrix acts in every session (openimp #2628)
 
 - The registers 0xb018, 0xb01c and 0xb020 were written only by the first ISP start after a module load. A streamer restart left

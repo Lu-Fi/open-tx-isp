@@ -3,6 +3,7 @@
  *
  *  - tx_isp_qbuf_phys_check(): rmem range check for frame buffers that user
  *    space queues on /dev/framechanN by physical address.
+ *    Fails open: without rmem= on the command line every address passes.
  *  - struct tx_isp_sensor_pins: module references on the sensor drivers the
  *    ISP has registered, held until the last close of /dev/tx-isp.
  *  - tx_isp_i2c_add_sensor_driver(): private_i2c_add_driver() body that
