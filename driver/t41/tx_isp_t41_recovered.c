@@ -1443,9 +1443,9 @@ MODULE_PARM_DESC(t41_tone_trigger,
  * total gain, in the AE fixed-point precision, AE params +0x6c0 = 10 in the
  * shipped bins) and the gamma/CCM/BCSH/ADR/TMO *_ev_update callbacks shift
  * it right by 10, i.e. they compare plain integration x linear gain against
- * their knots.  Only the AWB block here keeps the shifted value.  The AE
- * path records its precision in t41_ae_ev_shift; tone_ev reports the last
- * plain EV the tone worker distributed.
+ * their knots; so does the AWB (openimp #2669).  The AE path records its
+ * precision in t41_ae_ev_shift; tone_ev reports the last plain EV the tone
+ * worker distributed.
  */
 static unsigned int t41_ae_ev_shift __attribute__((section(".data"))) = 10;
 static unsigned int t41_tone_ev __attribute__((section(".data")));
@@ -36573,7 +36573,7 @@ done:
 static void t41_tmo_workfn(struct work_struct *work)
 {
     t41_heapwatch_mark("t41_tmo_workfn");
-    uint32_t integration, gain, sequence, linear, ev, ev_plain, shift;
+    uint32_t integration, gain, sequence, linear, ev_plain, shift;
     unsigned long flags;
     uint64_t exposure, ev_plain64;
     int ret;
@@ -36593,25 +36593,20 @@ static void t41_tmo_workfn(struct work_struct *work)
         t41_tmo_error = -EAGAIN;
         goto done;
     }
-    /* Two EV units.  The AWB block keeps its own, in the AE fixed-point
-     * precision (integration x gain << t41_ae_ev_shift).  Every other
-     * consumer (gamma, CCM, BCSH, ADR, TMO) compares against calibration
-     * knots in plain integration x linear-gain units (bin: gamma 50..200000,
-     * CCM/BCSH 32..102400, ADR 160..4800, TMO 20..300000), and stock gets
-     * them as (AE event << 10) >> 10 = the AE EV without the precision
-     * shift.  Handing them the shifted value put gamma/CCM/BCSH/ADR/TMO in
-     * their lowest-light bracket at any brightness (gamma strength 128
-     * instead of 252: day image 24 % darker, saturation 28 % lower than the
-     * vendor stack on .32, A/B 2026-10-24). */
+    /* Every consumer compares against calibration knots in plain integration x
+     * linear-gain units (bin: gamma 50..200000, CCM/BCSH 32..102400, ADR
+     * 160..4800, TMO 20..300000, AWB 3000..600000) and stock gives them all
+     * (AE event EV) >> 10, the AE EV without its precision shift
+     * (AWB: 0x321e8, openimp #2669).  With the shifted value every table sits
+     * in its lowest-light bracket at any brightness. */
     shift = READ_ONCE(t41_ae_ev_shift);
     linear = tisp_math_exp2(gain, 16, shift);
     exposure = (uint64_t)integration * linear;
-    ev = min_t(uint64_t, exposure, UINT_MAX);
     ev_plain64 = shift < 32 ? exposure >> shift : 0;
     ev_plain = min_t(uint64_t, ev_plain64, UINT_MAX);
     t41_tone_ev = ev_plain;
     if (t41_native_awb)
-        T41_LS_TIME(T41_WT_AWB_EXPOSURE, t41_native_awb_exposure(gain, ev));
+        T41_LS_TIME(T41_WT_AWB_EXPOSURE, t41_native_awb_exposure(gain, ev_plain));
     T41_LS_TIME(T41_WT_CCM, t41_ccm_update(READ_ONCE(t41_ccm_ct), ev_plain, 0));
     T41_LS_TIME(T41_WT_BCSH, t41_bcsh_update(READ_ONCE(t41_ccm_ct), ev_plain, 0));
     if (t41_clm)
