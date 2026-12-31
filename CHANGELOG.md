@@ -77,10 +77,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `tx_isp_t41_kernel_compat.h` holds the API differences, `tx_isp_t41_compat.c` (7.x only) the vendor clock names, IRQ numbers, `/proc/jz`,
   the MXU3 bracket and cache syncs of rmem buffers. Kernel structs are used by member instead of by 4.4 offset.
 - The driver passes gfp flags as 4.4 numbers. They are translated on 7.x: they were allocations without reclaim ("Unexpected gfp").
+- The AE reaches the sensor on 7.x. The work that hands exposure, gain and frame rate to the sensor (`main_fs_work`) was a copy of the
+  vendor's 4.4 bytes. Kernels since 6.10 read that value as "disabled", so it never ran: exposure and gain stayed at the values of the
+  init table. QEMU: SC5336 exposure and gain registers now equal the AE values from 1.4x to 23x.
 - An unload removes `/proc/jz` and the clock lookups again.
 - The V4L2 nodes and the sensor bridge are 7.x only now (Kbuild).
-- 4.4.94: same imports, and all 751 functions disassemble the same except for data offsets, the resource names (now in the table) and a
-  NULL path in `isp_i2c_new_subdev_board`. 7.4.0: first boot on a T41NQ camera ran 30 minutes, no picture check yet.
+- 4.4.94: same imports, and all 751 functions disassemble the same except for shifted data offsets, the resource names (now in the table),
+  the place of the work trampoline and a NULL path in `isp_i2c_new_subdev_board`. 7.4.0: first boot on a T41NQ camera ran 30 minutes, no picture check yet.
 
 ## 2026-12-31: T41, kernel 7: the AE follows a frame rate change (openimp #1099)
 
