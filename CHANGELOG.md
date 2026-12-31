@@ -9,8 +9,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - OIMP Plus, default off (`ae_speed=0` = stock). The stock law needs more than 3 s until the picture is steady after a lamp goes on,
   because it steps on a luma that is three frames old. With 4 the driver works out the exposure that picture needed and goes there, up
   and down; small errors, noise and flicker stay on the stock law. `ae_speed_attacks` counts the fast changes. Before, 4 ran as 1.
-- Host tested in a closed loop with the driver code (about 0.5 s instead of 3 s, dark dip at most 3.4 %, 12 mutants), not run on a camera
-  yet. `ae_speed=1` in the light box: 0.54 s, but a 10 % dark dip.
+- It does not trust the loop delay the tuning file names: a delay taken one frame too short gave a 40 % dark dip in the model. Until the
+  delay is measured, the step stops at the near end of what delays of 2 to 5 frames allow; every fast change measures the delay
+  (`ae_speed_delay`, read-only) and the next one is quicker. At the exposure limit (dark night) nothing is started.
+- Host tested in a closed loop with the driver code (1440 cases: delay 2..5 frames, 12.5 / 15 / 25 fps, 50 Hz steps, mixed and clipped
+  light): steady after 0.9 s instead of 3.4 s, at most 6.5 % past the end up to 4 frames of delay and 16 % at 5. Ten minutes of noise and
+  slow flicker are bit for bit stock. 20 mutants. Not run on a camera yet. `ae_speed=1` in the light box: 0.54 s, but a 10 % dark dip.
 
 ## 2026-12-31: tests: the check of the skip count makes its own skips (openimp #2664, tests only)
 

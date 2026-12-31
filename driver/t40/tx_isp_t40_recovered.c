@@ -198,6 +198,9 @@ MODULE_PARM_DESC(ae_speed_hist, "ae_speed=3: luma history length (mp48[2], bin 1
 static unsigned int t40_ae_speed_attacks T40AES;
 module_param_named(ae_speed_attacks, t40_ae_speed_attacks, uint, 0444);
 MODULE_PARM_DESC(ae_speed_attacks, "ae_speed=4: large light changes the fast law answered (read-only)");
+static unsigned int t40_ae_speed_delay T40AES;
+module_param_named(ae_speed_delay, t40_ae_speed_delay, uint, 0444);
+MODULE_PARM_DESC(ae_speed_delay, "ae_speed=4: loop delay the last light changes measured, AE runs, 0 = not known (read-only)");
 
 static int isp_ch0_pre_dequeue_time;
 module_param(isp_ch0_pre_dequeue_time, int, 0444);
@@ -66482,6 +66485,7 @@ static noinline __attribute__((noclone)) uint32_t t40_ae_speed_step(const struct
 {
 	ev = t40_ae_fast_step(&t40_ae_fast_st, b, evl, tgl, st, ev, luma, band, b->mp48[10]);
 	t40_ae_speed_attacks = t40_ae_fast_st.attacks;
+	t40_ae_speed_delay = t40_ae_fast_st.delay;
 	return ev;
 }
 
