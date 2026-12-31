@@ -9,7 +9,7 @@ N=check_t41_dnrefresh_1906; mut=0; [ "$1" = "--mutate" ] && mut=1
 H=$(cd "$(dirname "$0")" && pwd); f=${T41_DIR:-$H/../driver/t41}/tx_isp_t41_recovered.c
 src() {
 	b=$(awk 'index($0, "int32_t tisp_dmsc_dn_params_refresh(uint32_t channel)") == 1 && !/;[ \t]*$/ { p = 1 } p { print } p && /^}/ { exit }' "$1" | tr '\n\t' '  ' | tr -s ' ')
-	case "$b" in *'t41_dmsc_info_checked(channel);'*'return t41_dmsc_refresh_checked(channel, info[2] <= (16U << 16) ? info[2] : 0, 1);'*) return 0 ;; esac
+	case "$b" in *'t41_dmsc_info_checked(channel);'*'return tisp_dmsc_all_reg_refresh(channel, info && info[2] <= (16U << 16) ? info[2] : 0);'*) return 0 ;; esac
 	echo "$N: FAIL: the DMSC reload does not pass the last gain (stock 0x42534)"; return 1
 }
 src "$f" || exit 1
@@ -23,7 +23,7 @@ if [ $mut = 1 ]; then
 	done <<'M'
 s/info\[2\] : 0/info[1] : 0/
 s/info\[2\] : 0/0 : 0/
-s/, 1);/, 0);/
+s/tisp_dmsc_all_reg_refresh(/tisp_dmsc_par_refresh(/
 M
 	echo "$N: $k/$k source mutants killed"
 fi
