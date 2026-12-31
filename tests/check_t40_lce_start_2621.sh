@@ -11,7 +11,7 @@ T=$(mktemp -d) || exit 2
 trap 'rm -rf "$T"' EXIT
 run() { # directory with lce.h, recovered.c
 	{
-		echo 'static void prep(bool on) {'; grep 'WRITE_ONCE(t40_lce_tone_left, ' "$1/r.c"; echo '}'
+		echo 'static void prep(bool on) {'; grep '^    WRITE_ONCE(t40_lce_tone_left, ' "$1/r.c"; echo '}'
 		grep -q t40_lce_tone_left "$1/tx_isp_t40_lce.h" && echo '#define LEFT t40_lce_tone_left' || echo '#define LEFT 0'
 	} > "$1/prep.inc"
 	${HOSTCC:-cc} -std=gnu11 -O1 -w -fno-strict-aliasing -I"$1" -I"$d" -o "$1/host" "$h/t40_lce_start_2621_host.c" 2> "$1/err" || { grep -m5 error "$1/err"; return 3; }
@@ -31,7 +31,8 @@ done <<'EOF'
 r.c@/WRITE_ONCE(t40_lce_tone_left, /d
 r.c@s/WRITE_ONCE(t40_lce_tone_left, on ? T40_AEK_TONE : 0U);/WRITE_ONCE(t40_lce_tone_left, T40_AEK_TONE);/
 r.c@s/WRITE_ONCE(t40_lce_tone_left, on ? T40_AEK_TONE : 0U);/WRITE_ONCE(t40_lce_tone_left, on ? 2U : 0U);/
-tx_isp_t40_lce.h@s/^\t\tt40_lce_refresh = 2;/\t\tt40_lce_refresh = 1;/
+tx_isp_t40_lce.h@s/? 4 : 2;/? 4 : 1;/
+tx_isp_t40_lce.h@s/? 4 : 2;/? 2 : 2;/
 tx_isp_t40_lce.h@s/ \&\& !(t40_lce_refresh \& 0xff))$/)/
 tx_isp_t40_lce.h@s/!t40_aek.hold \&\& t40_ae_tune_st.stable == 1U) \&\& /true) \&\& /
 EOF

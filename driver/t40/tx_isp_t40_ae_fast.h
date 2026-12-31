@@ -11,9 +11,10 @@
  * goes on, stable.
  *
  * Which exposure the picture has is a matter of the loop delay, and one run too few is up to 33 % too dark.  So
- * the delay is not trusted: until it is measured, the target is an interval over the exposures of T40_AEF_SPAN runs
+ * the delay is not trusted: the target is an interval over the exposures of T40_AEF_SPAN runs
  * (one run less to two more than the bank says), the step goes to its near end and stands still inside it.  Every
- * attack measures the delay: luma over exposure changes least with the right one.
+ * attack measures the delay (luma over exposure changes least with the right one), for information only: the luma is taken
+ * behind the tone curves, and the light box saw a step down swing by 16 % with the delay of the step up.
  *
  * Everything else (small errors, noise, a mains beat) is the stock law with the stock words:
  *   start: error > 1/4 in two runs in a row, budget of three attacks, one more every T40_AEF_COST runs (television light);
@@ -109,8 +110,6 @@ static inline uint32_t t40_ae_fast_step(struct t40_ae_fast *f, const struct t40_
 			f->err[i] += d;
 		}
 	last = first + T40_AEF_SPAN - 1U;
-	if (f->delay > first && f->delay <= last + 1U)
-		first = last = f->delay - 1U;
 	lo = hi = f->ev[first];
 	for (i = first + 1U; i <= last; i++) {
 		lo = f->ev[i] < lo ? f->ev[i] : lo;
