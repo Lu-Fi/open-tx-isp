@@ -189,7 +189,7 @@ class Mxu2:
             self.e.uc.reg_write(UC_MIPS_REG_0 + r, v & 0xffffffff)
 
     def _classify(self, addr):
-        w, w2 = struct.unpack("<II", self.e.uc.mem_read(addr, 8))
+        w, w2 = struct.unpack("<II", self.e.read(addr, 8))
         d = decode(w)
         if d:
             return ("mx", d)
