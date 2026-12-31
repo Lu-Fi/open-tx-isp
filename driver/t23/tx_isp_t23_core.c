@@ -16880,6 +16880,18 @@ static int regtrace_t23_source_core_bypass_value(uint32_t *value)
     if (!regtrace_t23_source_core_tuning_path)
         return -ENOENT;
 
+    /* The night / custom bank stays over a stream restart: its flags, as tisp_day_or_night_s_ctrl writes them.
+     * The file read below gives the day flags only. */
+    if (regtrace_t23_source_active_bank &&
+        regtrace_t23_source_active_bank != (const unsigned char *)tparams_day) {
+        memcpy(params, regtrace_t23_source_active_bank, sizeof(params));
+        for (i = 0; i < ARRAY_SIZE(params); i++)
+            if (params[i])
+                mask |= 1U << i;
+        *value = (mask & 0xb577fffdU) | 0x34000009U;
+        return 0;
+    }
+
     file = private_filp_open(regtrace_t23_source_core_tuning_path, O_RDONLY, 0);
     if (IS_ERR(file)) {
         printk(KERN_ERR

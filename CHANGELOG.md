@@ -48,6 +48,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Host oracle `oracle_t41_dnrefresh_1906.py` against the stock module on a real sensor bin, 144 cases per block: DMSC 114
   mismatches before, 0 now; CDNS, YDNS, YSP and SDNS were equal. Not run on a camera.
 
+## 2026-12-31: T23: a stream restart in night mode keeps the night block switches (openimp #2686)
+
+- After a stream stop / start at night, register 0xc came from the day tables while all blocks ran on the night tables; sending the night
+  mode again did not repair it. Now 0xc comes from the running bank. Only bins with different switches are affected (sc1a4t yes, sc2336p no).
+- Emulator proof, no camera test yet. Test: `t23_restart_night_flags_2686_check`.
+
 ## 2026-12-31: T31: the defog divides each block by its own size (openimp #2683)
 
 - The reciprocals of the narrow column and the low row were swapped: a block mean was one step (of 255) off now and then. Not visible.
