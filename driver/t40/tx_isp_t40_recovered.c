@@ -66540,8 +66540,10 @@ static noinline __attribute__((noclone)) void t40_ae_speed_update(struct t40_aet
 	const uint8_t sz[TX_ISP_AE_SPEED_N] = { 2, 2, 2, 2, 2, 2 };
 	int mode = READ_ONCE(t40_ae_speed_mode);
 
-	if (mode != t40_ae_speed_run)
+	if (mode != t40_ae_speed_run) {
 		t40_ae_fast_st.n = 0;	/* no exposure history from before the switch */
+		t40_ae_fast_st.delay = 0;	/* and the loop delay is measured anew */
+	}
 	t40_ae_speed_run = mode;
 	if (mode == TX_ISP_AE_SPEED_LATCOMP)
 		mode = 0;	/* the stock words, the law is t40_ae_speed_step */
