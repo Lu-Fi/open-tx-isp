@@ -27957,11 +27957,7 @@ int32_t color_matrix_initialize(int32_t *ctx)
 		fsm->color_temperature_threshold[i] =
 			color_temperature_threshold[i];
 
-	/*
-	 * The recovered interrupt path does not yet fan frame-end out to the
-	 * complete color FSM.  Apply the OEM neutral initial matrix here without
-	 * prematurely running gain-based saturation modulation.
-	 */
+	/* beyond vendor: the first picture has a valid matrix, stock writes it at the first frame end (docs/BEYOND_VENDOR.md) */
 	tx_isp_t30_color_matrix_recalculate(ctx, false);
 	color_matrix_write(ctx);
 	mesh_shading_modulate_strength(ctx);
