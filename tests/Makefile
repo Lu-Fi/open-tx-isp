@@ -6692,6 +6692,12 @@ CHECK_TARGETS += t40_lsc_refused_2612_check
 t40_lsc_refused_2612_check:
 	sh ./check_t40_lsc_refused_2612.sh --mutate ../driver/t40
 
+# openimp #2661: T21 / T30 / T31 change the CPM reset register with the interrupts off
+.PHONY: cpm_change_2661_check
+CHECK_TARGETS += cpm_change_2661_check
+cpm_change_2661_check:
+	sh ./check_cpm_change_2661.sh ../driver
+
 # openimp #2644: T40 gains in the AWB info of a custom library
 .PHONY: t40_awb_info_2644_check
 CHECK_TARGETS += t40_awb_info_2644_check

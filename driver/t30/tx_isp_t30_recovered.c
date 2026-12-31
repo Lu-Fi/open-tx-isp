@@ -14,6 +14,7 @@
 #include <linux/fs.h>
 #define TX_LS_STORAGE
 #include "../include/tx_isp/tx_isp_lift_hint.h"
+#include "../common/tx_isp_cpm_change.h"
 #include "tx_isp_t30_load_stats.h"
 #include <linux/cdev.h>
 #include <linux/mm.h>
@@ -20636,7 +20637,6 @@ static long tx_isp_unlocked_ioctl(struct file *file, unsigned int cmd,
 int32_t private_reset_tx_isp_module(uint32_t ctx)
 {
 	volatile u32 *reset_reg;
-	u32 value;
 	u32 trigger;
 	u32 ready;
 	u32 complete;
@@ -20667,15 +20667,12 @@ int32_t private_reset_tx_isp_module(uint32_t ctx)
 	trigger = 1U << (bit - 1);
 	ready = 1U << (bit - 2);
 	complete = 1U << bit;
-	value = *reset_reg;
-	*reset_reg = value | trigger;
+	tx_isp_cpm_change(reset_reg, 0, trigger);
 
 	while (timeout-- > 0) {
 		if (*reset_reg & ready) {
-			value = *reset_reg;
-			*reset_reg = (value & ~trigger) | complete;
-			value = *reset_reg;
-			*reset_reg = value & ~complete;
+			tx_isp_cpm_change(reset_reg, trigger, complete);
+			tx_isp_cpm_change(reset_reg, complete, 0);
 			return 0;
 		}
 		private_msleep(2);
