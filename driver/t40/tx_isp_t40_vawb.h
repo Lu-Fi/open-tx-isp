@@ -679,22 +679,21 @@ static void t40_vawb_tgain_follow(void)
 
 static void t40_vawb_ct_follow(void)
 {
-	u32 ct = vawb_ok(pstMainAwbOri[7], 3) ? *(u32 *)(uintptr_t)pstMainAwbOri[7] : 0;
+	bool ok = vawb_ok(pstMainAwbOri[7], 3);
 	u64 ls = tx_ls_work_begin();
 
 	t40_vawb_tgain_follow();
 	t40_vawb_ev_follow();
 	tx_ls_work_end(T40_LS_WORK_VAWB_EV, ls);
 	ls = tx_ls_work_begin();
-	t40_vawb_ct_follow_ct(ct);
+	if (ok)
+		t40_vawb_ct_follow_ct(*(u32 *)(uintptr_t)pstMainAwbOri[7]);
 	tx_ls_work_end(T40_LS_WORK_VAWB_CT, ls);
 }
 
 static void t40_vawb_ct_follow_ct(u32 ct)
 {
-
-	if (ct < 1500U || ct > 15000U || READ_ONCE(regtrace_running_mode))
-		return;
+	/* by day and by night, any value, like stock tisp_ct_update 0x1c398: only the TOP bits decide (openimp #2673) */
 	t40_vawb_ct = ct;
 	t40_ct_update(ct, 0, t40_ct_fnum);
 	/* OEM tisp_hardware_reg_refresh, CLM step: write the armed LUT unless CLM is bypassed */

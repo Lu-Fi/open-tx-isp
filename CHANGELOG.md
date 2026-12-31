@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-31: T40: the colour temperature is followed at night like stock (openimp #2673)
+
+- By night the driver passed no colour temperature to the colour matrix, the saturation block and the lens shading; stock
+  `tisp_ct_update` 0x1c398 tests only the TOP bypass bits, not the running mode, and has no range test. The colour matrix kept the
+  last day value and the lens shading 5000 K.
+- The mesh of a day/night switch is built at the stored colour temperature and gain (stock `tisp_lsc_dn_params_refresh` 0x38350).
+- Correction: the entry of 2026-12-27 for openimp #2564 described both points, but its commit was held back and the entry came in
+  with another commit. The hardware table keeps following the colour temperature on purpose (openimp #2571).
+- Guard `t40_lsc_dn_2564_check` (32 frozen stock switches, 7 mutants, red on the old code). Not run on a camera.
+
 ## 2026-12-31: T41: the white balance gets the plain exposure value (openimp #2669)
 
 - The frame worker handed the AWB the exposure value with the AE precision still in it, 1024 times too large; gamma, CCM, BCSH, ADR
