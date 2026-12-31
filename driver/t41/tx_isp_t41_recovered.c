@@ -141,8 +141,10 @@ bool t41_dfg_ready(void);
 #endif
 #endif
 #include <asm/uaccess.h>
-#include "tx_isp_t41_kernel_compat.h"
+#include <linux/timer.h>
+#include <asm/addrspace.h>
 #include "../include/tx_isp/tx_isp_plain_inline.h"
+#include "tx_isp_t41_kernel_compat.h"
 #ifndef __regtrace_stringify
 #define __regtrace_stringify_1(x) #x
 #define __regtrace_stringify(x) __regtrace_stringify_1(x)
@@ -2001,10 +2003,9 @@ static struct {
      * zeroed wait list (NULL head); the OEM leaves it to the first arm. */
     .comp = COMPLETION_INITIALIZER(globe_wait_attr.comp),
 };
-static unsigned char __attribute__((aligned(4))) main_fs_work[28] = {
-    0xe0, 0xff, 0xff, 0xff, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 
-};
+/* Not as the vendor's bytes: data = 0xffffffe0 is an idle work on 4.4 and one that is disabled for good on 7.x */
+static void t41_main_fs_work_timed(struct work_struct *work);
+static DECLARE_WORK(main_fs_work, t41_main_fs_work_timed);
 static uint32_t vic_start_flag;
 static void private_i2c_unregister_device_platform_release(struct device *dev) { (void)dev; }
 static u64 private_i2c_unregister_device_dma_mask = ~(u64)0;
@@ -5620,9 +5621,6 @@ static void regtrace_patch_relocated_data(void)
     *(const void **)((char *)vic_core_ops + 0x4) = (const void *)&vic_core_ops_init;
     *(const void **)((char *)vic_core_ops + 0x20) = (const void *)&vic_core_ops_ioctl;
     *(const void **)((char *)vic_core_ops + 0x24) = (const void *)&isp_vic_interrupt_service_routine;
-    *(const void **)((char *)main_fs_work + 0x4) = (const void *)((char *)((char *)&main_fs_work + 0x4));
-    *(const void **)((char *)main_fs_work + 0x8) = (const void *)((char *)((char *)&main_fs_work + 0x4));
-    *(const void **)((char *)main_fs_work + 0xc) = (const void *)&t41_main_fs_work_timed;
     *(const void **)((char *)vin_subdev_ops + 0x0) = (const void *)&vin_subdev_core_ops;
     *(const void **)((char *)vin_subdev_ops + 0x4) = (const void *)&vin_subdev_video_ops;
     *(const void **)((char *)vin_subdev_ops + 0xc) = (const void *)&vin_subdev_sensor_ops;
@@ -8540,7 +8538,7 @@ int64_t isp_vic_interrupt_service_routine(uintptr_t a0, uint32_t a1, uint32_t a2
         /* Review2 L11: stock queue_work_on(2) is WORK_CPU_UNBOUND only
          * with NR_CPUS=2; queue_work() is that on any kernel. */
         int queued = queue_work(system_wq,
-                                (struct work_struct *)(void *)main_fs_work);
+                                &main_fs_work);
 
         if (fs_trace_count < 8)
             t41_trace_printk(KERN_WARNING
@@ -43820,7 +43818,7 @@ void cleanup_module(void)
 	 * work items any more.  Wait for one still pending on system_wq: it
 	 * would otherwise run from the freed module text after the unload.
 	 */
-	cancel_work_sync((struct work_struct *)(void *)main_fs_work);
+	cancel_work_sync(&main_fs_work);
 	cancel_work_sync(&main_fd_work);
 	cancel_work_sync(&t41_safe_awb_work);
 	cancel_work_sync(&t41_tmo_work);
@@ -44055,7 +44053,7 @@ int tx_isp_core_remove(struct platform_device *pdev)
 	if (READ_ONCE(ispcore_sd) == (uint32_t)(uintptr_t)module)
 		WRITE_ONCE(ispcore_sd, 0);
 	smp_mb();
-	cancel_work_sync((struct work_struct *)(void *)main_fs_work);
+	cancel_work_sync(&main_fs_work);
 	cancel_work_sync(&main_fd_work);
 	cancel_work_sync(&t41_native_awb_work);
 	tx_isp_subdev_deinit(module);

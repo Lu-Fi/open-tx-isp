@@ -11,6 +11,7 @@ if [ "$2" = --mutate ]; then
 		   'tx_isp_t41_kernel_compat.h:s/0x00008000U/0x00000100U/' \
 		   'tx_isp_t41_kernel_compat.h:s/ kmalloc(size, t41_compat_gfp(flags))/ kmalloc(size, flags)/' \
 		   'Kbuild:s/^ifneq ($(filter-out 2 3 4 5 6,$(VERSION)),)/ifneq ($(VERSION),)/' \
+		   'tx_isp_t41_recovered.c:s/^static DECLARE_WORK(main_fs_work, t41_main_fs_work_timed);/static unsigned char main_fs_work[28] = {\n    0xe0, 0xff, 0xff, 0xff, 0x00, 0x00, 0x00, 0x00, 0x00,\n};/' \
 		   'tx_isp_t41_recovered.c:s/= __kmalloc(size, flags)/= kmalloc(size, flags)/'; do
 		m=$(mktemp -d); cp "$d/Kbuild" "$d/tx_isp_t41_kernel_compat.h" "$d/tx_isp_t41_recovered.c" "$m/"; c=$((c + 1))
 		sed -i "${mut#*:}" "$m/${mut%%:*}"
@@ -32,6 +33,14 @@ grep -Eq 'compat|v4l2' "$t/o4" && fail "7.x objects in the 4.4 module"
 grep -q 'tx_isp_t41_compat.o' "$t/o7" && grep -q 'tx_isp_t41_v4l2_sensor.o' "$t/o7" || fail "7.x objects missing"
 grep -q 'void \*p = __kmalloc(size, flags);' "$d/tx_isp_t41_recovered.c" || fail "private_kmalloc passes 4.4 gfp numbers on"
 grep -q 'define __kmalloc(size, flags) kmalloc(size, t41_compat_gfp(flags))' "$d/tx_isp_t41_kernel_compat.h" || fail "kmalloc without the gfp translation"
+# a work_struct as the vendor's bytes (data = 0xffffffe0, then an empty list) is disabled for good on 7.x: the AE never
+# reached the sensor (exposure and gain stayed at the values of the init table)
+python3 -I - "$d/tx_isp_t41_recovered.c" <<'P' || fail "work_struct as raw 4.4 bytes, or main_fs_work not a DECLARE_WORK"
+import re, sys
+s = open(sys.argv[1], encoding='latin-1').read()
+raw = re.findall(r'(\w+)\[\d+\] = \{\s*0xe0, 0xff, 0xff, 0xff, 0x00, 0x00, 0x00, 0x00,', s)
+sys.exit(bool(raw) or '\nstatic DECLARE_WORK(main_fs_work, t41_main_fs_work_timed);\n' not in s)
+P
 {
 	printf '#include <stdint.h>\ntypedef uint32_t u32; typedef uint32_t gfp_t;\n#define __force\n'
 	printf '#define GFP_KERNEL 0xcc0u\n#define GFP_ATOMIC 0x820u\n#define __GFP_ZERO 0x100u\n'

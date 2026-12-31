@@ -113,7 +113,7 @@ static inline gfp_t t41_compat_gfp(gfp_t flags)
 #define del_timer_sync(timer) timer_delete_sync(timer)
 #define t41_compat_sched_fifo() sched_set_fifo(current)
 
-static inline int t41_compat_read(struct file *file, void *buf, size_t count,
+static __always_inline int t41_compat_read(struct file *file, void *buf, size_t count,
 				  loff_t *pos)
 {
 	return kernel_read(file, buf, count, pos);
@@ -127,14 +127,14 @@ static inline void t41_compat_exit(void) {}
 
 #define T41_TIMER_ARG unsigned long
 
-static inline void t41_compat_sched_fifo(void)
+static __always_inline void t41_compat_sched_fifo(void)
 {
 	struct sched_param param = { .sched_priority = 99 };
 
 	sched_setscheduler(current, SCHED_FIFO, &param);
 }
 
-static inline int t41_compat_read(struct file *file, void *buf, size_t count,
+static __always_inline int t41_compat_read(struct file *file, void *buf, size_t count,
 				  loff_t *pos)
 {
 	int got = kernel_read(file, *pos, buf, count);

@@ -24,6 +24,10 @@
 #include <linux/proc_fs.h>
 #include <linux/sched.h>
 #include <linux/vmalloc.h>
+#include <linux/completion.h>
+#include <linux/mutex.h>
+#include <linux/spinlock.h>
+#include <linux/wait.h>
 #include "rmem_cache.h"
 #include "tx_isp_t41_kernel_compat.h"
 
@@ -138,6 +142,12 @@ struct proc_dir_entry *jz_proc_mkdir(const char *name, ...)
 
 void t41_compat_init(void)
 {
+	/* the recovered structs keep kernel objects in fields of their 4.4 size */
+	BUILD_BUG_ON(sizeof(spinlock_t) != 4);
+	BUILD_BUG_ON(sizeof(struct mutex) > 24);
+	BUILD_BUG_ON(sizeof(struct completion) > 16);
+	BUILD_BUG_ON(sizeof(wait_queue_head_t) > 12);
+
 	tx_isp_t41_clk_lookups_init();
 }
 
