@@ -12,7 +12,7 @@ f=$d/tx_isp_t30_recovered.c
 fail=0
 bad() { echo "check_t30_ae_default_2052: $1"; fail=1; }
 grep -qx 'static bool simple_3a;' "$f" || bad "the vendor AE is not the default"
-grep -qx 'module_param(simple_3a, bool, 0);' "$f" || bad "simple_3a is not load-time only"
+grep -qx 'module_param(simple_3a, bool, 0444);' "$f" || bad "simple_3a is not load-time only"
 fn() { awk -v s="$1" '!on && index($0, s) == 1 && $0 !~ /;$/ {on=1} on {print} on && /^}/ {exit}' "$f"; }
 D=$(fn 'static void tx_isp_t30_dispatch_firmware_irqs(')
 echo "$D" | grep -A1 'if (!simple_3a)' | grep -q 'recovered_sources |= BIT(7);' || bad "source 7 not dispatched with the vendor AE"
