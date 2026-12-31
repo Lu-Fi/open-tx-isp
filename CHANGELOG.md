@@ -21,6 +21,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Host oracle `oracle_t41_dnrefresh_1906.py` against the stock module on a real sensor bin, 144 cases per block: DMSC 114
   mismatches before, 0 now; CDNS, YDNS, YSP and SDNS were equal. Not run on a camera.
 
+## 2026-12-31: tests: the shipped module is loaded and unloaded in the emulator, T23, T40, T41 (openimp #2682, tests only)
+
+- `tests/flow/check_module_load.sh <soc>` builds the module with the kernel's own Kbuild, checks its undefined symbols, runs init, probe,
+  remove and exit twice with the default and the firmware parameters, and compares the parameter defaults with `params_<soc>.txt`. What the
+  module took and did not give back is red. A missing input is red too. Not part of `make check` yet.
+- `tests/flow/restart.py` (work in progress, no gate): streamer calls with a real sensor module, later starts against the first one.
+- Found: T23 loses 108 bytes per unload with `fast_start=1` (openimp #2681, open).
+
 ## 2026-12-31: tests: the check of the skip count makes its own skips (openimp #2664, tests only)
 
 - `skip_count_1635_check` failed on machines with the T32 reference data (`T32_ORACLE_REF`): the two oracles it expects to be skipped ran
