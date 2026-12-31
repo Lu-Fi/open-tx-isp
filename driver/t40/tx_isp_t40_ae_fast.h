@@ -5,9 +5,10 @@
  * The stock step (tisp_ae_long_tune2 0x35b58) scales the newest exposure by a luma that belongs to the exposure decided
  * three AE runs ago, so it has to stay small: after a lamp goes on, the last stop takes 2 s at the minimum step.
  * Here a large light change starts an attack: every run computes the exposure at which the picture the statistics show
- * would sit on the target (its own exposure x target / luma) and goes there, at most 0.5..1.5 x per run.  A clipped
- * luma is too low, so that exposure is never below the right one: no dark dip.  When the picture is on the target the
- * stock law goes on, stable.
+ * would sit on the target (its own exposure x target / luma) and goes there, at most 0.5..1.5 x per run.  While the
+ * picture is more than twice too bright it stops half above that: the bin's highlight term (tisp_ae_long_alogrithm)
+ * overstates such a luma, and the exact exposure would be a dark dip.  When the picture is on the target the stock law
+ * goes on, stable.
  * Everything else (small errors, noise, a mains beat) is the stock law with the stock words:
  *   start: error > 1/4 in two runs in a row, budget of three attacks, one more every T40_AEF_COST runs (television light);
  *   end:   on the target with the statistics caught up, or after T40_AEF_MAX runs.
@@ -74,6 +75,8 @@ static inline uint32_t t40_ae_fast_step(struct t40_ae_fast *f, const struct t40_
 	}
 	eff = f->ev[lag];
 	aim = t40_aef_aim(evl, tgl, eff, luma, &tgt);
+	if (aim < ev && luma > 2U * tgt)	/* the highlight term overstates a bright luma by up to 1.4: no dark dip */
+		aim += aim / 2U;
 	d = aim > ev ? aim - ev : ev - aim;
 	if (!f->run) {
 		f->conf = d > (aim > ev ? aim : ev) / 4U ? f->conf + 1U : 0;
