@@ -101,8 +101,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   init table. QEMU: SC5336 exposure and gain registers now equal the AE values from 1.4x to 23x.
 - An unload removes `/proc/jz` and the clock lookups again.
 - The V4L2 nodes and the sensor bridge are 7.x only now (Kbuild).
-- 4.4.94: same imports, and all 751 functions disassemble the same except for shifted data offsets, the resource names (now in the table),
-  the place of the work trampoline and a NULL path in `isp_i2c_new_subdev_board`. 7.4.0: first boot on a T41NQ camera ran 30 minutes, no picture check yet.
+- 4.4.94: same imports and the same behaviour. Of 751 functions 748 disassemble the same (64 of them with moved data offsets). The rest is
+  the module init, where the resource names and `main_fs_work` are now in the data instead of 12 stores (same final bytes), and the place
+  of a 4-instruction trampoline that the tool counts to its neighbour. The error pointer of 7.x `i2c_new_client_device()` becomes NULL in
+  the compat header, not in the driver. 7.4.0: first boot on a T41NQ camera ran 30 minutes, no picture check yet.
 
 ## 2026-12-31: T41, kernel 7: the AE follows a frame rate change (openimp #1099)
 
