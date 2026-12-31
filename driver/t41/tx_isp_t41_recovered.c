@@ -141,6 +141,7 @@ bool t41_dfg_ready(void);
 #endif
 #endif
 #include <asm/uaccess.h>
+#include "tx_isp_t41_kernel_compat.h"
 #include "../include/tx_isp/tx_isp_plain_inline.h"
 #ifndef __regtrace_stringify
 #define __regtrace_stringify_1(x) #x
@@ -2156,7 +2157,7 @@ struct tx_isp_subdev;
 struct t41_csi_subdev;
 struct v4l2_format;
 static uint16_t FrameSize[5];
-static uint32_t WDRMODE, __bss_start, _awb_base, _awb_bss_base, _bss_anchor, _cb_base;
+static uint32_t WDRMODE, t41_bss_start, _awb_base, _awb_bss_base, _bss_anchor, _cb_base;
 static uint32_t _tisp_tmo_detailen_base, adr_ctc1_y_change, adr_ev, adr_ev_changed, adr_ev_top;
 static uint32_t adr_info[2], adr_tg_f_top, adr_tgain_changed, adr_tgain_top, ae_info[2];
 static unsigned char adr_mlock_storage[32] __attribute__((aligned(4)));
@@ -4051,17 +4052,13 @@ static unsigned char __attribute__((aligned(4))) tx_isp_subdev_ivdc[20] = {
 static unsigned char __attribute__((aligned(4))) isp_ivdc_clk_info[16] = {
     0x00, 0x00, 0x00, 0x00, 0xff, 0xff, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xff, 0xff, 0x00, 0x00, 
 };
-static unsigned char __attribute__((aligned(4))) tx_isp_ivdc_resource[56] = {
-    0x00, 0x00, 0x20, 0x13, 0xff, 0xff, 0x20, 0x13, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x15, 0x00, 0x00, 0x00, 
-    0x15, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 
+static struct resource tx_isp_ivdc_resource[] = {
+    { .start = 0x13200000, .end = 0x1320ffff, .flags = IORESOURCE_MEM, .name = "isp-device" },
+    { .start = 0x15, .end = 0x15, .flags = IORESOURCE_IRQ, .name = "isp-irq-id" },
 };
-static unsigned char __attribute__((aligned(4))) tx_isp_ldc_resource[56] = {
-    0x00, 0x00, 0x04, 0x13, 0xff, 0xff, 0x04, 0x13, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x2b, 0x00, 0x00, 0x00, 
-    0x2b, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 
+static struct resource tx_isp_ldc_resource[] = {
+    { .start = 0x13040000, .end = 0x1304ffff, .flags = IORESOURCE_MEM, .name = "isp-device" },
+    { .start = 0x2b, .end = 0x2b, .flags = IORESOURCE_IRQ, .name = "isp-irq-id" },
 };
 static unsigned char __attribute__((aligned(4))) tx_isp_subdev_ldc[20] = {
     0x01, 0x03, 0x00, 0x12, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x06, 0x00, 0x00, 0x00, 
@@ -4078,17 +4075,13 @@ static unsigned char __attribute__((aligned(4))) isp_core_clk_info[32] = {
     0x00, 0x00, 0x00, 0x00, 0xff, 0xff, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x40, 0xc1, 0xfc, 0x10, 
     0x00, 0x00, 0x00, 0x00, 0x80, 0x55, 0xc8, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46, 0xc3, 0x23, 
 };
-static unsigned char __attribute__((aligned(4))) tx_isp_core_resource[60] = {
-    0x00, 0x00, 0x30, 0x13, 0xff, 0xff, 0x30, 0x13, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x27, 0x00, 0x00, 0x00, 
-    0x27, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 
+static struct resource tx_isp_core_resource[] = {
+    { .start = 0x13300000, .end = 0x1330ffff, .flags = IORESOURCE_MEM, .name = "isp-device" },
+    { .start = 0x27, .end = 0x27, .flags = IORESOURCE_IRQ, .name = "isp-irq-id" },
 };
-static unsigned char __attribute__((aligned(4))) tx_isp_vic_resource[60] = {
-    0x00, 0x00, 0x38, 0x13, 0xff, 0xff, 0x38, 0x13, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x26, 0x00, 0x00, 0x00, 
-    0x26, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 
+static struct resource tx_isp_vic_resource[] = {
+    { .start = 0x13380000, .end = 0x1338ffff, .flags = IORESOURCE_MEM, .name = "isp-device" },
+    { .start = 0x26, .end = 0x26, .flags = IORESOURCE_IRQ, .name = "isp-irq-id" },
 };
 static unsigned char __attribute__((aligned(4))) tx_isp_widget_vic[12] = {
     0x02, 0x04, 0x10, 0x21, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 
@@ -4102,9 +4095,8 @@ static unsigned char __attribute__((aligned(4))) tx_isp_widget_vin[12] = {
 static unsigned char __attribute__((aligned(4))) isp_csi_clk_info[8] = {
     0x00, 0x00, 0x00, 0x00, 0xff, 0xff, 0x00, 0x00, 
 };
-static unsigned char __attribute__((aligned(4))) tx_isp_csi_resource[28] = {
-    0x00, 0x30, 0x02, 0x10, 0xff, 0x3f, 0x02, 0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 
+static struct resource tx_isp_csi_resource[] = {
+    { .start = 0x10023000, .end = 0x10023fff, .flags = IORESOURCE_MEM, .name = "isp-device" },
 };
 static unsigned char __attribute__((aligned(4))) vic_subdev_internal_ops[16] = {
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 
@@ -5602,10 +5594,6 @@ static void regtrace_patch_relocated_data(void)
     *(const void **)((char *)tx_isp_subdev_ivdc + 0x10) = (const void *)&tx_isp_ivdc_pads;
     *(const void **)((char *)isp_ivdc_clk_info + 0x0) = (const void *)"gate_ivdc";
     *(const void **)((char *)isp_ivdc_clk_info + 0x8) = (const void *)"div_ispa";
-    *(const void **)((char *)tx_isp_ivdc_resource + 0x8) = (const void *)"isp-device";
-    *(const void **)((char *)tx_isp_ivdc_resource + 0x24) = (const void *)"isp-irq-id";
-    *(const void **)((char *)tx_isp_ldc_resource + 0x8) = (const void *)"isp-device";
-    *(const void **)((char *)tx_isp_ldc_resource + 0x24) = (const void *)"isp-irq-id";
     *(const void **)((char *)tx_isp_subdev_ldc + 0x8) = (const void *)&isp_ldc_clk_info;
     *(const void **)((char *)tx_isp_subdev_ldc + 0x10) = (const void *)&tx_isp_ldc_pads;
     *(const void **)((char *)isp_ldc_clk_info + 0x0) = (const void *)"div_ldc";
@@ -5616,13 +5604,8 @@ static void regtrace_patch_relocated_data(void)
     *(const void **)((char *)isp_core_clk_info + 0x8) = (const void *)"div_ispm";
     *(const void **)((char *)isp_core_clk_info + 0x10) = (const void *)"div_isps";
     *(const void **)((char *)isp_core_clk_info + 0x18) = (const void *)"div_ispa";
-    *(const void **)((char *)tx_isp_core_resource + 0x8) = (const void *)"isp-device";
-    *(const void **)((char *)tx_isp_core_resource + 0x24) = (const void *)"isp-irq-id";
-    *(const void **)((char *)tx_isp_vic_resource + 0x8) = (const void *)"isp-device";
-    *(const void **)((char *)tx_isp_vic_resource + 0x24) = (const void *)"isp-irq-id";
     *(const void **)((char *)tx_isp_widget_csi + 0x8) = (const void *)&isp_csi_clk_info;
     *(const void **)((char *)isp_csi_clk_info + 0x0) = (const void *)"gate_csi";
-    *(const void **)((char *)tx_isp_csi_resource + 0x8) = (const void *)"isp-device";
     *(const void **)((char *)vic_subdev_ops + 0x0) = (const void *)&vic_core_ops;
     *(const void **)((char *)vic_subdev_ops + 0x4) = (const void *)&vic_video_ops;
     *(const void **)((char *)vic_subdev_ops + 0xc) = (const void *)&vic_sensor_ops;
@@ -6014,7 +5997,7 @@ struct clk *private_clk_get(struct device *dev, const char *id)
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000001c8 origin=fragment_seed original=private_devm_clk_get */
 struct clk *private_devm_clk_get(struct device *dev, const char *id)
 {
-    return devm_clk_get(dev, id);
+    return t41_compat_clk_get(dev, id);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000001d8 origin=fragment_seed original=private_clk_disable_unprepare */
@@ -6259,7 +6242,7 @@ uint32_t private_log2_fixed_to_fixed(uint32_t val, int in_fix_point,
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000770 origin=model_output original=private_platform_driver_register */
 int private_platform_driver_register(void *drv)
 {
-	return __platform_driver_register(drv, &__this_module);
+	return platform_driver_register(drv);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000784 origin=fragment_seed original=private_platform_driver_unregister */
@@ -6341,13 +6324,13 @@ int32_t private_release_mem_region(resource_size_t start, resource_size_t len)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000848 origin=model_output original=private_ioremap */
 void __iomem *private_ioremap(phys_addr_t offset, unsigned long size)
 {
-    return __ioremap(offset, size, 1024);
+    return t41_compat_ioremap(offset, size);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000858 origin=model_output original=private_iounmap */
 void private_iounmap(void __iomem *addr)
 {
-    __iounmap(addr);
+    t41_compat_iounmap(addr);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000868 origin=model_output original=private_request_threaded_irq */
@@ -6448,7 +6431,7 @@ void private_i2c_put_adapter(struct i2c_adapter *adap)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000094c origin=fragment_seed original=private_i2c_new_device */
 struct i2c_client *private_i2c_new_device(struct i2c_adapter *adap, struct i2c_board_info const *info)
 {
-    return i2c_new_device(adap, info);
+    return i2c_new_client_device(adap, info);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000095c origin=fragment_seed original=private_i2c_unregister_device */
@@ -6577,7 +6560,7 @@ void private_vfree(const void *addr)
 /* OEM private_kmalloc (ko 0xc24): __kmalloc, KERN_ERR line on failure like stock (openimp #1676) */
 void *private_kmalloc(size_t size, gfp_t flags)
 {
-    void *p = __kmalloc(size, flags);
+    void *p = t41_compat_kmalloc(size, flags);
 
     if (!p)
         printk(KERN_ERR "%s: kmalloc(%zu) failed\n", __func__, size);
@@ -6619,7 +6602,7 @@ int private_filp_close(struct file *filp, fl_owner_t id)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000d24 origin=model_output original=private_vfs_write */
 int32_t private_vfs_write(struct file *file, const char *buf, size_t count, loff_t *pos)
 {
-    return vfs_write(file, buf, count, pos);
+    return t41_compat_write(file, buf, count, pos);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000d5c origin=fragment_seed original=private_dma_cache_sync */
@@ -6767,9 +6750,20 @@ int32_t private_get_isp_priv_mem(uint32_t *base_out, uint32_t *size_out)
     return 0;
 }
 
+#if TX_ISP_T41_K7
+struct device *tx_isp_t41_dma_dev(void)
+{
+	return &tx_isp_ivdc_platform_device.dev;
+}
+#endif
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000001048 origin=fragment_seed original=private_dma_sync_single_for_device */
 void private_dma_sync_single_for_device(struct device *dev, dma_addr_t addr, size_t size, enum dma_data_direction dir)
 {
+#if TX_ISP_T41_K7
+    (void)dev;	/* the vendor passes NULL */
+    tx_isp_t41_sync_phys(addr, size, dir);
+#else
     struct dma_map_ops *ops;
 
     if ((unsigned int)dir >= 3)
@@ -6779,6 +6773,7 @@ void private_dma_sync_single_for_device(struct device *dev, dma_addr_t addr, siz
         ops = mips_dma_map_ops;
     if (ops && ops->sync_single_for_device)
         ops->sync_single_for_device(dev, addr, size, dir);
+#endif
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000108c origin=model_output original=private_dma_free_coherent */
@@ -7685,7 +7680,7 @@ int tx_isp_vic_probe(struct platform_device *pdev)
     ret = tx_isp_subdev_init(pdev, vic_dev, &vic_subdev_ops);
 
     if (ret != 0) {
-        ({ __asm__ volatile("" : : "r"((uintptr_t)("[%s %d] Failed to init isp module(%d.%d)\n")), "r"((uintptr_t)("tx_isp_vic_probe"))); isp_printf(2, t41_pf_7, t41_pf_5, 2473, *(uint8_t *)((char *)(uintptr_t)*(uint32_t *)((char *)pdev + 92) + 2), *(uint8_t *)((char *)(uintptr_t)*(uint32_t *)((char *)pdev + 92) + 3)); });
+        ({ __asm__ volatile("" : : "r"((uintptr_t)("[%s %d] Failed to init isp module(%d.%d)\n")), "r"((uintptr_t)("tx_isp_vic_probe"))); isp_printf(2, t41_pf_7, t41_pf_5, 2473, *(uint8_t *)((char *)(uintptr_t)((struct platform_device *)pdev)->dev.platform_data + 2), *(uint8_t *)((char *)(uintptr_t)((struct platform_device *)pdev)->dev.platform_data + 3)); });
         private_kfree(vic_dev);
         return -12;
     }
@@ -9065,7 +9060,7 @@ int32_t tx_isp_vin_suspend_module(uintptr_t vin_addr)
  * A failed allocation or subdev init: message, -ENOMEM.  Oracle-proven: tools/ko_emu/oracle_t41_vin_probe.py. */
 int tx_isp_vin_probe(struct platform_device *pdev)
 {
-    const uint8_t *board = *(const uint8_t **)((char *)pdev + 92);	/* dev.platform_data: module descriptor */
+    const uint8_t *board = pdev->dev.platform_data;	/* dev.platform_data: module descriptor */
     struct t41_vin_runtime *vin = private_kmalloc(sizeof(*vin), GFP_KERNEL);
 
     if (!vin) {
@@ -9324,7 +9319,11 @@ struct tx_isp_subdev *isp_i2c_new_subdev_board(
 	}
 
 	client = private_i2c_new_device(adapter, info);
-	if (!client || !client->dev.driver)
+	if (IS_ERR_OR_NULL(client)) {
+		client = NULL;
+		goto error;
+	}
+	if (!client->dev.driver)
 		goto error;
 
 	owner = client->dev.driver->owner;
@@ -10015,7 +10014,7 @@ int tx_isp_csi_probe(struct platform_device *pdev)
     }
 
     memset(csi_dev, 0, 424);
-    res_words = *(const uint8_t **)((char *)pdev_ref + 92);
+    res_words = ((struct platform_device *)pdev_ref)->dev.platform_data;
     ret_code = tx_isp_subdev_init(pdev_ref, csi_dev, &csi_subdev_ops);
 
     if (ret_code == 0) {
@@ -12047,14 +12046,13 @@ static int t41_bin_read(const char *path, unsigned char **out, size_t *out_size)
     }
     while (pos < size) {
         unsigned long chunk = min_t(loff_t, size - pos, PAGE_SIZE);
-        int got = kernel_read(filp, pos, (char *)buf + pos, chunk);
+        int got = t41_compat_read(filp, (char *)buf + pos, chunk, &pos);
 
         if (got <= 0) {
             private_vfree(buf);
             private_filp_close(filp, NULL);
             return got < 0 ? got : -EIO;
         }
-        pos += got;
         cond_resched();
     }
     private_filp_close(filp, NULL);
@@ -14738,6 +14736,7 @@ int32_t tx_isp_request_irq(uintptr_t pdev_addr, uintptr_t irq_info_addr)
 
         if (irq < 0)
             break;
+        irq = tx_isp_t41_map_irq(irq);
 
         /*
          * openimp #1812: request the line disabled (depth 1, what the
@@ -15002,7 +15001,7 @@ long ivdc_misc_unlocked_ioctl(struct file *filp, unsigned int cmd,
                                     sizeof(ivdc_mem_line)) ? -EFAULT : 0;
     case 0x2000543dU:
     case 0x2000543eU: {
-        char *ivdc = *(char **)((char *)a0 + 0x88);
+        char *ivdc = (char *)((struct file *)a0)->private_data;
         char *regs = t41_kernel_data_ptr(ivdc) ?
             *(char **)(ivdc + 0x110) : NULL;
 
@@ -17119,7 +17118,7 @@ int tx_isp_fs_probe(struct platform_device *pdev)
 	}
 
 	memset(fs, 0, 288);
-	pdev_info = *(uint8_t **)((char *)pdev + 92);	/* unknown pointer at pdev +0x5c */
+	pdev_info = pdev->dev.platform_data;
 	ret = tx_isp_subdev_init(pdev, fs, &fs_subdev_ops);
 	if (ret) {
 		/* references the OEM format string so it is emitted */
@@ -19045,7 +19044,7 @@ int32_t tx_isp_open(int32_t arg1, void *arg2)
 
 	(void)arg1;
 	/* misc_open leaves the embedded miscdevice in file->private_data. */
-	miscdev = *(char **)((char *)arg2 + 0x88);
+	miscdev = (char *)((struct file *)arg2)->private_data;
 	if (!miscdev)
 		return -ENODEV;
 	/* Waits for a last-close teardown that is still running. */
@@ -21480,7 +21479,7 @@ static int t41_ioctl_start_night(uintptr_t file, uint32_t user_arg)
     uint32_t vinum = 0;
     int word;
 
-    if (!file || !user_arg || !t41_load_ptr(file, 136))
+    if (!file || !user_arg || !(uintptr_t)((struct file *)file)->private_data)
         return -EINVAL;
     if (private_copy_from_user(&vinum, (const void __user *)(uintptr_t)user_arg,
                                sizeof(vinum)))
@@ -21503,7 +21502,7 @@ static int t41_ioctl_wdr_open(uintptr_t file, uint32_t user_arg)
     u8 mode;
     int ret;
 
-    if (!file || !user_arg || !t41_load_ptr(file, 136))
+    if (!file || !user_arg || !(uintptr_t)((struct file *)file)->private_data)
         return -EINVAL;
     if (private_copy_from_user(req, (const void __user *)(uintptr_t)user_arg,
                                sizeof(req)))
@@ -21515,7 +21514,7 @@ static int t41_ioctl_wdr_open(uintptr_t file, uint32_t user_arg)
     }
     /* stock 0x1c34: the WDR mode byte lives at core + 868 (= 0x364), read
      * by the WDR enable/disable events (openimp #1152) and WDR_GET_BUF */
-    sd = t41_load_ptr(t41_load_ptr(file, 136), 48);
+    sd = t41_load_ptr((uintptr_t)((struct file *)file)->private_data, 48);
     if (!t41_kernel_data_ptr((void *)sd))
         return -ENODEV;
     core = t41_load_ptr(sd, 268);
@@ -21539,7 +21538,7 @@ static int t41_ioctl_gpio(uintptr_t file, bool init, uint32_t user_arg)
     uint16_t gpio[21];
     uintptr_t priv, sd;
 
-    priv = file ? t41_load_ptr(file, 136) : 0;
+    priv = file ? (uintptr_t)((struct file *)file)->private_data : 0;
     if (!priv)
         return -EINVAL;
     if (private_copy_from_user(gpio, (const void __user *)(uintptr_t)user_arg, 42)) {
@@ -21581,7 +21580,7 @@ static int t41_ioctl_video_link_setup(uintptr_t file, uint32_t user_arg)
         return 0;
     }
 
-    miscdev = t41_load_ptr(file, 136);
+    miscdev = (uintptr_t)((struct file *)file)->private_data;
     if (!miscdev)
         return -ENODEV;
     graph = miscdev - 12;
@@ -21603,7 +21602,7 @@ static int t41_ioctl_video_link_destroy(uintptr_t file, uint32_t user_arg)
     link = direct_mode ? 3U : (unsigned int)input[1];
     if (link >= 5)
         return -EINVAL;
-    miscdev = t41_load_ptr(file, 136);
+    miscdev = (uintptr_t)((struct file *)file)->private_data;
     if (!miscdev)
         return -ENODEV;
     return tx_isp_video_link_destroy_isra_3(miscdev - 12, link);
@@ -21738,7 +21737,7 @@ static int t41_ioctl_frame_drop(uintptr_t file, unsigned int command,
     unsigned int i;
     int ret = 0;
 
-    if (!file || !user_arg || !t41_load_ptr(file, 136))
+    if (!file || !user_arg || !(uintptr_t)((struct file *)file)->private_data)
         return -EINVAL;
     if (private_copy_from_user(req, (const void __user *)(uintptr_t)user_arg,
                                sizeof(req)))
@@ -21787,7 +21786,7 @@ static int t41_ioctl_wdr_set_buf(uintptr_t file, uint32_t user_arg)
     uint32_t need, v, arg[2];
     uint8_t mode;
 
-    priv = file ? t41_load_ptr(file, 136) : 0;
+    priv = file ? (uintptr_t)((struct file *)file)->private_data : 0;
     if (!priv)
         return -EINVAL;
     if (private_copy_from_user(&info, (const void __user *)(uintptr_t)user_arg,
@@ -21871,7 +21870,7 @@ static int t41_ioctl_wdr_switch(uintptr_t file, bool enable, uint32_t user_arg)
     uint32_t arg[2];
     uint32_t ch = 0;
 
-    priv = file ? t41_load_ptr(file, 136) : 0;
+    priv = file ? (uintptr_t)((struct file *)file)->private_data : 0;
     if (!priv)
         return -EINVAL;
     if (private_copy_from_user(&ch, (const void __user *)(uintptr_t)user_arg,
@@ -21937,7 +21936,7 @@ static int t41_ioctl_sensor_register(uintptr_t file, bool write,
     uintptr_t vin;
     int ret;
 
-    if (!file || !user_arg || !t41_load_ptr(file, 136))
+    if (!file || !user_arg || !(uintptr_t)((struct file *)file)->private_data)
         return -EINVAL;
     if (private_copy_from_user(req, (const void __user *)(uintptr_t)user_arg,
                                sizeof(req)))
@@ -21977,7 +21976,7 @@ static int t41_ioctl_set_default_bin_path(uintptr_t file, uint32_t user_arg)
     unsigned char *core = (unsigned char *)(uintptr_t)ispcore_sd;
     uint32_t vinum;
 
-    if (!file || !user_arg || !t41_load_ptr(file, 136))
+    if (!file || !user_arg || !(uintptr_t)((struct file *)file)->private_data)
         return -EINVAL;
     if (!t41_kernel_data_ptr(core))
         return -ENODEV;
@@ -22011,7 +22010,7 @@ static int t41_ioctl_get_default_bin_path(uintptr_t file, uint32_t user_arg)
     unsigned char *core = (unsigned char *)(uintptr_t)ispcore_sd;
     uint32_t vinum;
 
-    if (!file || !user_arg || !t41_load_ptr(file, 136))
+    if (!file || !user_arg || !(uintptr_t)((struct file *)file)->private_data)
         return -EINVAL;
     if (!t41_kernel_data_ptr(core))
         return -ENODEV;
@@ -22111,7 +22110,7 @@ static int t41_ioctl_isp_bypass(uintptr_t file, uint32_t user_arg)
     unsigned int i;
     int ret;
 
-    if (!file || !user_arg || !t41_load_ptr(file, 136))
+    if (!file || !user_arg || !(uintptr_t)((struct file *)file)->private_data)
         return -EINVAL;
     if (private_copy_from_user(req, (const void __user *)(uintptr_t)user_arg,
                                sizeof(req)))
@@ -22187,7 +22186,7 @@ static int t41_ioctl_internal_chn(uintptr_t file, bool set, uint32_t user_arg)
     unsigned char *channels;
     unsigned int i, k;
 
-    if (!file || !user_arg || !t41_load_ptr(file, 136))
+    if (!file || !user_arg || !(uintptr_t)((struct file *)file)->private_data)
         return -EINVAL;
     if (!t41_kernel_data_ptr(core))
         return -ENODEV;
@@ -22283,7 +22282,7 @@ int64_t tx_isp_unlocked_ioctl(uintptr_t a0, uint32_t a1, uint32_t a2)
         return regtrace_ret;
     }
     if (a1 == 0x80645405U) {
-        uintptr_t isp = t41_load_ptr(a0, 136);
+        uintptr_t isp = (uintptr_t)((struct file *)a0)->private_data;
 
         regtrace_ret = isp ? tx_isp_sensor_register_sensor(isp - 12, a2) :
                      -ENODEV;
@@ -22294,7 +22293,7 @@ int64_t tx_isp_unlocked_ioctl(uintptr_t a0, uint32_t a1, uint32_t a2)
         return regtrace_ret;
     }
     if (a1 == 0x80645406U) {
-        uintptr_t isp = t41_load_ptr(a0, 136);
+        uintptr_t isp = (uintptr_t)((struct file *)a0)->private_data;
 
         regtrace_ret = isp ? tx_isp_sensor_release_sensor(isp - 12, a2) :
                      -ENODEV;
@@ -22321,7 +22320,7 @@ int64_t tx_isp_unlocked_ioctl(uintptr_t a0, uint32_t a1, uint32_t a2)
         return regtrace_ret;
     }
     if (a1 == 0x80085407U || a1 == 0x80085408U) {
-        uintptr_t isp = t41_load_ptr(a0, 136);
+        uintptr_t isp = (uintptr_t)((struct file *)a0)->private_data;
 
         regtrace_ret = isp ? tx_isp_video_s_stream(isp - 12, a2) :
                      -ENODEV;
@@ -22348,7 +22347,7 @@ int64_t tx_isp_unlocked_ioctl(uintptr_t a0, uint32_t a1, uint32_t a2)
         return regtrace_ret;
     }
     if (a1 == 0xc008540bU || a1 == 0xc008540cU) {
-        uintptr_t isp = t41_load_ptr(a0, 136);
+        uintptr_t isp = (uintptr_t)((struct file *)a0)->private_data;
 
         regtrace_ret = isp ? tx_isp_video_link_stream(isp - 12, a2) :
                      -ENODEV;
@@ -23629,7 +23628,7 @@ int32_t tisp_stream_on(uintptr_t config_addr)
 
     if (!config_addr)
         return -EINVAL;
-    ret = probe_kernel_read(config, (const void *)(uintptr_t)config_addr,
+    ret = copy_from_kernel_nofault(config, (const void *)(uintptr_t)config_addr,
                             sizeof(config));
     if (ret)
         return ret;
@@ -24383,8 +24382,9 @@ int tiziano_load_parameters(uint32_t channel, uintptr_t load_request)
          * IRQ and watchdog work a scheduling point between transactions. */
         unsigned long chunk = min_t(loff_t, file_size - bytes_read,
                                     PAGE_SIZE);
-        int chunk_read = kernel_read(filp, read_offset,
-                                     payload + bytes_read, chunk);
+        loff_t pos = read_offset;
+        int chunk_read = t41_compat_read(filp, payload + bytes_read,
+                                         chunk, &pos);
 
         if (!bytes_read || bytes_read + chunk_read >= file_size)
             t41_note(
@@ -25169,7 +25169,7 @@ int64_t tisp_event_push(uint32_t chn, uintptr_t event_src)
 
     if (chn >= T41_TISP_EVENT_CHANNELS || !event_src)
         return -EINVAL;
-    ret = probe_kernel_read(source, (const void *)(uintptr_t)event_src,
+    ret = copy_from_kernel_nofault(source, (const void *)(uintptr_t)event_src,
                             sizeof(source));
     if (ret)
         return ret;
@@ -39787,9 +39787,8 @@ int dump_isp_info_open(struct inode *inode, struct file *file)
  * worker (vic_start_flag) or records that the AE process has stopped. */
 int64_t ae_process_kthread(void)
 {
-    struct sched_param param = { .sched_priority = 99 };
 
-    sched_setscheduler(current, SCHED_FIFO, &param);
+    t41_compat_sched_fifo();
 
     for (;;) {
         if (private_kthread_should_stop())
@@ -42044,9 +42043,8 @@ void ispcore_irq_main_fs_work(void *work)
  * completion and drains it, waking every 200 ticks. */
 int32_t fs_work_kthread(void)
 {
-    struct sched_param param = { .sched_priority = 99 };
 
-    sched_setscheduler(current, SCHED_FIFO, &param);
+    t41_compat_sched_fifo();
 
     for (;;) {
         if (private_kthread_should_stop())
@@ -43767,6 +43765,7 @@ int32_t init_module(void)
 
     t41_heapwatch_decoys_arm();
     regtrace_patch_relocated_data();
+    t41_compat_init();
 	t41_isp_wq_init();
 	ret = tx_isp_init();
 	if (ret) {
@@ -43778,6 +43777,7 @@ int32_t init_module(void)
 	ret = tx_isp_sinfo_init();
 	if (ret) {
 		((void (*)(void))(uintptr_t)&tx_isp_exit)();
+		t41_compat_exit();
 		tx_isp_t41_sensor_clients_exit();
 		t41_isp_wq_exit();
 		t41_heapwatch_stop();
@@ -43787,6 +43787,7 @@ int32_t init_module(void)
 	if (ret) {
 		tx_isp_sinfo_exit();
 		((void (*)(void))(uintptr_t)&tx_isp_exit)();
+		t41_compat_exit();
 		tx_isp_t41_sensor_clients_exit();
 		t41_isp_wq_exit();
 		t41_heapwatch_stop();
@@ -43812,6 +43813,7 @@ void cleanup_module(void)
     ((void (*)(void))(uintptr_t)exit_fn)();
 	t41_heapwatch_step("exit:tx_isp_exit");
 	tx_isp_t41_sensor_clients_exit();
+	t41_compat_exit();
 
 	/*
 	 * The ISP/VIC IRQs are freed by now, so nothing queues these static
@@ -44847,7 +44849,7 @@ noinline ssize_t t41_isp_save_cmd_set(struct file *file, const char __user *ubuf
 				return count;
 			}
 		}
-		va = (uintptr_t)__ioremap(0xc0000000, 940000000, 0x400);
+		va = (uintptr_t)t41_compat_ioremap(0xc0000000, 940000000);
 		if (!va)
 			return count;
 		isp_printf(0, t41w_svaddr, t41w_save_fn, 3458, (uint32_t)va);
@@ -44856,7 +44858,7 @@ noinline ssize_t t41_isp_save_cmd_set(struct file *file, const char __user *ubuf
 			t41w_save_file(name, (void *)(va + i * size), size);
 			isp_printf(0, t41w_scur, t41w_save_fn, 3477, i);
 		}
-		__iounmap((void *)va);
+		t41_compat_iounmap((void *)va);
 	} else if (t41w_cmd(buf, t41w_c_get_vb, 6)) {				/* 0x6fdec */
 		isp_core_debug_type = 1;
 		frame_vb_measure = 1;

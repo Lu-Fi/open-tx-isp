@@ -24,6 +24,7 @@
 #include "../include/tx_isp/tx_isp_frame_layout.h"
 #include "../include/tx_isp/tx_isp_video_queue.h"
 #include "tx_isp_t41_v4l2.h"
+#include "tx_isp_t41_kernel_compat.h"
 
 #ifndef CONFIG_DMA_SHARED_BUFFER
 #error "CONFIG_TX_ISP_T41_V4L2 requires CONFIG_DMA_SHARED_BUFFER"
@@ -152,7 +153,6 @@ struct tx_isp_t41_v4l2 {
 	struct vb2_buffer *buffers[TX_ISP_T41_V4L2_MAX_BUFFERS];
 	struct v4l2_pix_format format;
 	struct task_struct *completion_task;
-	void *alloc_ctx;
 	struct device *parent;
 	void *channel;
 	void *owned_channel;
@@ -536,11 +536,11 @@ static void tx_isp_t41_v4l2_release_channel(struct tx_isp_t41_v4l2 *video)
 }
 
 static int tx_isp_t41_v4l2_queue_setup(
-	struct vb2_queue *queue, const void *argument, unsigned int *num_buffers,
-	unsigned int *num_planes, unsigned int sizes[], void *alloc_ctxs[])
+	struct vb2_queue *queue, unsigned int *num_buffers,
+	unsigned int *num_planes, unsigned int sizes[],
+	struct device *alloc_devs[])
 {
 	struct tx_isp_t41_v4l2 *video = vb2_get_drv_priv(queue);
-	const struct v4l2_format *requested = argument;
 	unsigned int count;
 	int ret;
 
@@ -549,8 +549,6 @@ static int tx_isp_t41_v4l2_queue_setup(
 			return -EINVAL;
 		return 0;
 	}
-	if (requested && requested->fmt.pix.sizeimage < video->format.sizeimage)
-		return -EINVAL;
 	count = *num_buffers;
 	if (count < TX_ISP_T41_V4L2_MIN_BUFFERS)
 		count = TX_ISP_T41_V4L2_MIN_BUFFERS;
@@ -570,7 +568,7 @@ static int tx_isp_t41_v4l2_queue_setup(
 	*num_buffers = count;
 	*num_planes = 1;
 	sizes[0] = video->format.sizeimage;
-	alloc_ctxs[0] = video->alloc_ctx;
+	alloc_devs[0] = video->parent;
 	return 0;
 }
 
@@ -714,8 +712,9 @@ static int tx_isp_t41_v4l2_completion_thread(void *argument)
 		v4l2_buffer = to_vb2_v4l2_buffer(buffer);
 		v4l2_buffer->field = V4L2_FIELD_NONE;
 		v4l2_buffer->sequence = complete.sequence;
-		v4l2_buffer->timestamp.tv_sec = complete.timestamp_sec;
-		v4l2_buffer->timestamp.tv_usec = complete.timestamp_usec;
+		v4l2_buffer->vb2_buf.timestamp =
+			(u64)complete.timestamp_sec * NSEC_PER_SEC +
+			(u64)complete.timestamp_usec * NSEC_PER_USEC;
 		vb2_set_plane_payload(buffer, 0, complete.bytesused);
 		vb2_buffer_done(buffer,
 			complete.flags & TX_ISP_FRAME_FLAG_ERROR ?
@@ -801,8 +800,6 @@ static const struct vb2_ops tx_isp_t41_v4l2_vb2_ops = {
 	.buf_queue = tx_isp_t41_v4l2_buffer_queue,
 	.start_streaming = tx_isp_t41_v4l2_start_streaming,
 	.stop_streaming = tx_isp_t41_v4l2_stop_streaming,
-	.wait_prepare = vb2_ops_wait_prepare,
-	.wait_finish = vb2_ops_wait_finish,
 };
 
 static int tx_isp_t41_v4l2_querycap(struct file *file, void *priv,
@@ -1043,9 +1040,7 @@ static int tx_isp_t41_v4l2_register(struct device *parent, unsigned int channel)
 	video->format.sizeimage = layout.sizeimage;
 	video->format.colorspace = V4L2_COLORSPACE_SRGB;
 
-	video->alloc_ctx = vb2_dma_contig_init_ctx(parent);
-	if (IS_ERR(video->alloc_ctx))
-		return PTR_ERR(video->alloc_ctx);
+	video->vb2_queue.dev = parent;
 	video->vb2_queue.type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
 	video->vb2_queue.io_modes = VB2_MMAP;
 	video->vb2_queue.drv_priv = video;
@@ -1055,15 +1050,23 @@ static int tx_isp_t41_v4l2_register(struct device *parent, unsigned int channel)
 	video->vb2_queue.timestamp_flags = V4L2_BUF_FLAG_TIMESTAMP_MONOTONIC;
 	video->vb2_queue.lock = &video->ioctl_lock;
 	ret = vb2_queue_init(&video->vb2_queue);
-	if (ret)
-		goto fail_allocator;
+	if (ret) {
+		pr_err("tx-isp: channel %u vb2_queue_init failed: %d\n",
+		       channel, ret);
+		return ret;
+	}
 
 	ret = v4l2_device_register(parent, &video->v4l2_dev);
-	if (ret)
+	if (ret) {
+		pr_err("tx-isp: channel %u v4l2_device_register failed: %d\n",
+		       channel, ret);
 		goto fail_queue;
+	}
 	snprintf(video->video_dev.name, sizeof(video->video_dev.name),
 		"tx-isp-t41-capture%u", channel);
 	video->video_dev.v4l2_dev = &video->v4l2_dev;
+	video->video_dev.device_caps =
+		V4L2_CAP_VIDEO_CAPTURE | V4L2_CAP_STREAMING;
 	video->video_dev.fops = &tx_isp_t41_v4l2_fops;
 	video->video_dev.ioctl_ops = &tx_isp_t41_v4l2_ioctl_ops;
 	video->video_dev.release = video_device_release_empty;
@@ -1071,9 +1074,12 @@ static int tx_isp_t41_v4l2_register(struct device *parent, unsigned int channel)
 	video->video_dev.queue = &video->vb2_queue;
 	video->video_dev.vfl_dir = VFL_DIR_RX;
 	video_set_drvdata(&video->video_dev, video);
-	ret = video_register_device(&video->video_dev, VFL_TYPE_GRABBER, -1);
-	if (ret)
+	ret = video_register_device(&video->video_dev, VFL_TYPE_VIDEO, -1);
+	if (ret) {
+		pr_err("tx-isp: channel %u video_register_device failed: %d\n",
+		       channel, ret);
 		goto fail_v4l2;
+	}
 	video->registered = true;
 	pr_info("V4L2 MMAP node registered as /dev/video%d (channel %u)\n",
 		video->video_dev.num, channel);
@@ -1083,8 +1089,6 @@ fail_v4l2:
 	v4l2_device_unregister(&video->v4l2_dev);
 fail_queue:
 	vb2_queue_release(&video->vb2_queue);
-fail_allocator:
-	vb2_dma_contig_cleanup_ctx(video->alloc_ctx);
 	return ret;
 }
 
@@ -1097,7 +1101,6 @@ static void tx_isp_t41_v4l2_unregister(struct tx_isp_t41_v4l2 *video)
 	tx_isp_t41_v4l2_release_channel(video);
 	video->registered = false;
 	v4l2_device_unregister(&video->v4l2_dev);
-	vb2_dma_contig_cleanup_ctx(video->alloc_ctx);
 }
 
 int tx_isp_t41_v4l2_init(struct device *parent)
@@ -1105,17 +1108,28 @@ int tx_isp_t41_v4l2_init(struct device *parent)
 	unsigned int i;
 	int ret;
 
-	if (!parent || v4l2_channel > 2U)
+	if (!parent || v4l2_channel > 2U) {
+		pr_err("tx-isp: v4l2 init invalid parent=%px channel=%d\n",
+		       parent, v4l2_channel);
 		return -EINVAL;
+	}
+	if (!parent->driver) {
+		pr_err("tx-isp: parent device has no driver bound; ISP probe failed\n");
+		return -ENODEV;
+	}
 	v4l2_state = kzalloc(sizeof(*v4l2_state), GFP_KERNEL);
-	if (!v4l2_state)
+	if (!v4l2_state) {
+		pr_err("tx-isp: v4l2 state allocation failed\n");
 		return -ENOMEM;
+	}
 	memset(&tx_isp_t41_video, 0, sizeof(tx_isp_t41_video));
 	tx_isp_t41_video.parent = parent;
 	mutex_init(&v4l2_state->pipeline_lock);
 	for (i = 0; i < 3; ++i) {
 		ret = tx_isp_t41_v4l2_register(parent, (v4l2_channel + i) % 3);
 		if (ret) {
+			pr_err("tx-isp: v4l2 register channel %u failed: %d\n",
+			       (v4l2_channel + i) % 3, ret);
 			tx_isp_t41_v4l2_exit();
 			return ret;
 		}

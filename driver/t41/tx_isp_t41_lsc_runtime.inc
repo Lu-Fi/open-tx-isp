@@ -265,7 +265,7 @@ static int t41_native_lsc_set(unsigned int channel, unsigned int part, const voi
     if (!s) goto done;
     memcpy(&s->candidate, &s->saved, sizeof(s->candidate));
     if (!s->staging) memcpy(s->pending_params, s->saved.params, T41_LSC_PARAM_BYTES);
-    ret = probe_kernel_read(s->pending_params + offsets[part], source, sizes[part]);
+    ret = copy_from_kernel_nofault(s->pending_params + offsets[part], source, sizes[part]);
     if (ret) { s->staging = 0; goto done; }
     if (part && part < 4) { s->staging = 1; goto done; }
     if (part == 4) memcpy(s->candidate.params, s->pending_params, T41_LSC_PARAM_BYTES);
