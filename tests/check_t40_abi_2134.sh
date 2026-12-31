@@ -49,7 +49,7 @@ done <<'EOF'
 /^static void t40_pset_replay(const char \*where)$/,/^}/s/^        WRITE_ONCE(t40_pset_live, true);/        ;/
 s/^        path = (const char \*)path_arg + 4;/        path = (const char *)path_arg;/
 s/^    if (path_arg && ((const char \*)path_arg)\[4\])$/    if (path_arg)/
-s/^    if (!path_arg)$/    if (1)/
+s/^    if (!path_arg) {$/    if (1) {/
 s/^    mutex_lock(&regtrace_t40_running_mode_lock);$/;/
 s/^            unwind = (char \*)link_arg + slot_offset;/            unwind = (char *)link_arg + (slot_offset << 2);/
 EOF
