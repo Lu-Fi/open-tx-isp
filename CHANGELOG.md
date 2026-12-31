@@ -6,7 +6,7 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 ## 2026-12-30: T30: the vendor AE is the default (openimp #2052)
 
-- `simple_3a` is 0 now: the vendor AE graph runs, as on T10 / T20 since #609. `simple_3a=1` at load time keeps the compact AE.
+- `simple_3a` is 0 now: the vendor AE graph runs, as on T10 / T20 since #609. `simple_3a=1` at load time keeps the compact AE; the value can be read in sysfs.
 - What changes: the AE strategy (integration time first) works, the sensor digital gain is used where the sensor has one, `ae_speed` has an
   effect. A stream starts dark and is settled after 20 to 30 frames, as with the stock module (the compact AE started bright).
 - Fixed on the way: with the vendor AE the exposure history moved two steps per frame, once in the CMOS state machine and once in the ring step

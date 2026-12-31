@@ -709,9 +709,9 @@ static void csi_reset_wait(int busy)
 	}
 }
 
-/* #2052: the vendor AE graph is the default; load-time only (like the vendor parameters, perm 0) */
+/* #2052: the vendor AE graph is the default; load-time only */
 static bool simple_3a;
-module_param(simple_3a, bool, 0);
+module_param(simple_3a, bool, 0444);
 MODULE_PARM_DESC(simple_3a,
 		 "1 = compact recovery AE instead of the vendor AE graph (default 0)");
 
