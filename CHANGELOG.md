@@ -4,6 +4,11 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-31: T21: the exposure follows the mains frequency after a frame rate change (openimp #2694)
+
+- A frame rate change before the first anti-flicker setting kept the table of the bin (30 fps): 338 instead of 281 lines at 15 fps, so dark
+  bands were possible under 50 Hz light. The driver starts with 50 Hz like stock, T23 and T31. No camera test yet.
+
 ## 2026-12-31: T21: the first picture after boot has the right white balance (openimp #2693)
 
 - In the first stream after the module load the white balance crept from the gains of the bin to the measured ones (gc2053: red 23 % too
