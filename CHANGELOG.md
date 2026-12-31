@@ -9,7 +9,7 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - OIMP Plus, default off (`ae_speed=0` = stock). The stock law needs more than 3 s until the picture is steady after a lamp goes on,
   because it steps on a luma that is three frames old. With 4 the driver works out the exposure that picture needed and goes there, up
   and down; small errors, noise and flicker stay on the stock law. `ae_speed_attacks` counts the fast changes. Before, 4 ran as 1.
-- It does not trust the loop delay the tuning file names: a delay taken one frame too short gave a 40 % dark dip in the model. Until the
+- It does not trust the loop delay the tuning file names: one frame more than that gave up to 33 % too dark (lamp on) or 54 % too bright (lamp off) in the model. Until the
   delay is measured, the step stops at the near end of what delays of 2 to 5 frames allow; every fast change measures the delay
   (`ae_speed_delay`, read-only) and the next one is quicker. At the exposure limit (dark night) nothing is started.
 - Host tested in a closed loop with the driver code (1440 cases: delay 2..5 frames, 12.5 / 15 / 25 fps, 50 Hz steps, mixed and clipped
