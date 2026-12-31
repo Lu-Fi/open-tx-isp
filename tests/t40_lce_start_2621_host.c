@@ -139,6 +139,18 @@ static unsigned int dist(void)
 	}
 	return d;
 }
+/* how far the LUT of now is from the one this scene ends with */
+static unsigned int way(unsigned int mid)
+{
+	unsigned int n;
+
+	memcpy(a[0], t40_lce->work.lut, sizeof(a[0]));
+	for (n = 0; n < 300; n++) {
+		scene(t40_lce, mid, n); t40_lce_process(0, 0, 0, 0, 0);
+	}
+	memcpy(a[1], t40_lce->work.lut, sizeof(a[1]));
+	return dist();
+}
 int main(void)
 {
 	uint8_t *b = mmap((void *)0x20000000, 0x20000, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
@@ -168,5 +180,37 @@ int main(void)
 	memset(t40_lce->work.gcur, 0, sizeof(t40_lce->work.gcur));
 	t40_lce_process(0, 0, 0, 0, 0);
 	CHECK(!memcmp(t40_lce->work.gcur, t40_lce->work.gtgt, sizeof(t40_lce->work.gcur)), "the jump of a WDR change is lost in the start window");
+	/* ae_speed_tone (openimp #1127): a light step in a running session.  Stock rate: the curves are on the way for many passes;
+	 * with the switch they are there in the same pass, three passes after the AE is stable the stock rate is back */
+	{
+		static const unsigned int mid[2] = { 24, 4 };
+		unsigned int i, n;
+
+		for (i = 0; i < 2; i++) {
+			session(0, true, 0, 6);
+			scene(t40_lce, mid[i], 0); t40_lce_process(0, 0, 0, 0, 0);
+			CHECK(way(mid[i]) > 8, "stock rate: no lag to remove");
+			session(0, true, 0, 6);
+			t40_ae_tune_st.stable = 0; t40_lce_tone_jump = true; t40_lce_tone_left = T40_AEK_TONE;
+			for (n = 0; n < 5; n++) {
+				scene(t40_lce, mid[i] - n, 0); t40_lce_process(0, 0, 0, 0, 0);
+				CHECK(!memcmp(t40_lce->work.gcur, t40_lce->work.gtgt, sizeof(t40_lce->work.gcur)) &&
+				      !memcmp(t40_lce->work.lcur, t40_lce->work.ltgt, sizeof(t40_lce->work.lcur)), "ae_speed_tone: the curves lag");
+			}
+			t40_ae_tune_st.stable = 1;
+			for (n = 0; n < T40_AEK_TONE_TAIL; n++)
+				t40_lce_process(0, 0, 0, 0, 0);
+			CHECK(!t40_lce_tone_left, "ae_speed_tone: the passes do not end");
+			memcpy(a[0], t40_lce->work.lut, sizeof(a[0]));
+			for (n = 0; n < 100; n++) {	/* steady light with noise */
+				scene(t40_lce, mid[i] - 4, n); t40_lce_process(0, 0, 0, 0, 0);
+				memcpy(a[1], t40_lce->work.lut, sizeof(a[1]));
+				CHECK(dist() <= 1, "ae_speed_tone: the curves move on in steady light");
+			}
+			scene(t40_lce, 14, 0); t40_lce_process(0, 0, 0, 0, 0);
+			CHECK(way(14) > 8, "ae_speed_tone: the stock rate does not come back");
+		}
+		t40_lce_tone_jump = false;
+	}
 	return bad;
 }
