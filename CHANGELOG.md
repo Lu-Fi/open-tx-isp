@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-31: T23: a stream restart in night mode keeps the night block switches (openimp #2686)
+
+- After a stream stop / start at night, register 0xc came from the day tables while all blocks ran on the night tables; sending the night
+  mode again did not repair it. Now 0xc comes from the running bank. Only bins with different switches are affected (sc1a4t yes, sc2336p no).
+- Emulator proof, no camera test yet. Test: `t23_restart_night_flags_2686_check`.
+
 ## 2026-12-31: T31: the defog divides each block by its own size (openimp #2683)
 
 - The reciprocals of the narrow column and the low row were swapped: a block mean was one step (of 255) off now and then. Not visible.
