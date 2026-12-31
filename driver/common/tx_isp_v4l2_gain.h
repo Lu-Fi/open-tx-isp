@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0 */
 /*
- * T41 V4L2 sensor bridge: analogue gain steps (openimp #2654).
+ * V4L2 sensor bridges (T31, T41): analogue gain steps (openimp #2654, #2656).
  *
  * The AE works in log2(gain) Q16 and hands the sensor a 16 bit code. The code
  * is the index into the steps the sensor driver really has. What the value of
@@ -9,34 +9,34 @@
  *    try_ctrl rounds down to the next one.
  *  - minimum 0: index into the vendor's gain table; V4L2 does not tell the
  *    gains, so the table has to be known here by sensor name.
- * No kernel calls in here: tests/check_t41_v4l2_gain_2654.sh runs it on the host.
+ * No kernel calls in here: tests/check_v4l2_gain_2654.sh runs it on the host.
  */
-#ifndef __TX_ISP_T41_V4L2_GAIN_H__
-#define __TX_ISP_T41_V4L2_GAIN_H__
+#ifndef __TX_ISP_V4L2_GAIN_H__
+#define __TX_ISP_V4L2_GAIN_H__
 
-#define T41_GAIN_UNITY_Q10	1024U
-#define T41_GAIN_STEPS_MAX	400U	/* 1/64 per step up to 512x */
+#define TX_V4L2_GAIN_UNITY_Q10	1024U
+#define TX_V4L2_GAIN_STEPS_MAX	400U	/* 1/64 per step up to 512x */
 
-struct t41_gain_steps {
+struct tx_v4l2_gain_steps {
 	u32 num;
 	u32 max_log2;			/* attr->max_again */
-	u32 log2_q16[T41_GAIN_STEPS_MAX];
-	u32 val[T41_GAIN_STEPS_MAX];	/* control value of the step */
+	u32 log2_q16[TX_V4L2_GAIN_STEPS_MAX];
+	u32 val[TX_V4L2_GAIN_STEPS_MAX];	/* control value of the step */
 };
 
 /* value the sensor driver makes of a requested one (its try_ctrl) */
-typedef u32 (*t41_gain_try_fn)(void *ctx, u32 val);
+typedef u32 (*tx_v4l2_gain_try_fn)(void *ctx, u32 val);
 
 /* gc8613.c sensor_again_lut; the vendor's max_again is 6.0, 26th step unused */
-static const u32 t41_gain_gc8613[] = {
+static const u32 tx_v4l2_gain_gc8613[] = {
 	0, 13726, 32233, 46808, 64046, 75349, 88967, 107731,
 	124574, 140885, 158178, 174907, 192261, 200230, 216516, 234943,
 	254951, 264333, 281526, 298237, 313457, 330767, 347287, 365304,
 	382780, 399272,
 };
 
-/* sc5336.c sensor_again_lut, max_again 327680 (32x) */
-static const u32 t41_gain_sc5336[] = {
+/* sc5336.c and sc2336.c sensor_again_lut, max_again 327680 (32x) */
+static const u32 tx_v4l2_gain_sc[] = {
 	0, 2886, 5776, 8494, 11136, 13706, 16287, 18723, 21097,
 	23414, 25746, 27953, 30109, 32217, 34345, 36361, 38336, 40270,
 	42226, 44082, 45904, 47690, 49500, 51220, 52910, 54571, 56254,
@@ -62,18 +62,19 @@ static const struct {
 	const u32 *log2_q16;
 	u32 num;
 	u32 max_log2;
-} t41_gain_index_tables[] = {
-	{ "gc8613", t41_gain_gc8613, ARRAY_SIZE(t41_gain_gc8613), 6U << 16 },
-	{ "sc5336", t41_gain_sc5336, ARRAY_SIZE(t41_gain_sc5336), 327680 },
+} tx_v4l2_gain_index_tables[] = {
+	{ "gc8613", tx_v4l2_gain_gc8613, ARRAY_SIZE(tx_v4l2_gain_gc8613), 6U << 16 },
+	{ "sc5336", tx_v4l2_gain_sc, ARRAY_SIZE(tx_v4l2_gain_sc), 327680 },
+	{ "sc2336", tx_v4l2_gain_sc, ARRAY_SIZE(tx_v4l2_gain_sc), 327680 },
 };
 
 /* log2(val / 1024) in Q16, val >= 1024 */
-static u32 t41_gain_log2_q10(u32 val)
+static u32 tx_v4l2_gain_log2_q10(u32 val)
 {
 	u64 m = val;
 	u32 r = 0, bit;
 
-	while (m >= 2 * T41_GAIN_UNITY_Q10) {
+	while (m >= 2 * TX_V4L2_GAIN_UNITY_Q10) {
 		m >>= 1;
 		r += 1U << 16;
 	}
@@ -90,19 +91,19 @@ static u32 t41_gain_log2_q10(u32 val)
 }
 
 /* Walk up the driver's steps; without rounding in the driver: 1/64 per step. */
-static int t41_gain_steps_linear(struct t41_gain_steps *g, u32 max,
-				 t41_gain_try_fn try_val, void *ctx)
+static int tx_v4l2_gain_steps_linear(struct tx_v4l2_gain_steps *g, u32 max,
+				 tx_v4l2_gain_try_fn try_val, void *ctx)
 {
-	u32 cur = try_val(ctx, T41_GAIN_UNITY_Q10);
+	u32 cur = try_val(ctx, TX_V4L2_GAIN_UNITY_Q10);
 
-	if (cur < T41_GAIN_UNITY_Q10)
+	if (cur < TX_V4L2_GAIN_UNITY_Q10)
 		return -EINVAL;
 	for (;;) {
 		u32 lo, hi, next;
 
 		g->val[g->num] = cur;
-		g->log2_q16[g->num++] = t41_gain_log2_q10(cur);
-		if (cur >= max || g->num == T41_GAIN_STEPS_MAX)
+		g->log2_q16[g->num++] = tx_v4l2_gain_log2_q10(cur);
+		if (cur >= max || g->num == TX_V4L2_GAIN_STEPS_MAX)
 			break;
 		/* smallest request above cur that gives a higher step */
 		lo = min_t(u32, cur + (cur >> 6), max);
@@ -131,29 +132,29 @@ static int t41_gain_steps_linear(struct t41_gain_steps *g, u32 max,
  * -ENOENT: unit not known; the sensor then stays at its lowest gain and the
  * AE is told so.
  */
-static int t41_gain_steps_init(struct t41_gain_steps *g, const char *name,
-			       u32 min, u32 max, t41_gain_try_fn try_val,
+static int tx_v4l2_gain_steps_init(struct tx_v4l2_gain_steps *g, const char *name,
+			       u32 min, u32 max, tx_v4l2_gain_try_fn try_val,
 			       void *ctx)
 {
 	u32 i, n;
 
 	g->num = 0;
-	if (min == T41_GAIN_UNITY_Q10 &&
-	    !t41_gain_steps_linear(g, max, try_val, ctx))
+	if (min == TX_V4L2_GAIN_UNITY_Q10 &&
+	    !tx_v4l2_gain_steps_linear(g, max, try_val, ctx))
 		return 0;
 
-	for (i = 0; !min && i < ARRAY_SIZE(t41_gain_index_tables); i++) {
-		if (strcmp(name, t41_gain_index_tables[i].name))
+	for (i = 0; !min && i < ARRAY_SIZE(tx_v4l2_gain_index_tables); i++) {
+		if (strcmp(name, tx_v4l2_gain_index_tables[i].name))
 			continue;
-		for (n = 0; n < t41_gain_index_tables[i].num && n <= max; n++) {
-			if (t41_gain_index_tables[i].log2_q16[n] >
-			    t41_gain_index_tables[i].max_log2)
+		for (n = 0; n < tx_v4l2_gain_index_tables[i].num && n <= max; n++) {
+			if (tx_v4l2_gain_index_tables[i].log2_q16[n] >
+			    tx_v4l2_gain_index_tables[i].max_log2)
 				break;
-			g->log2_q16[n] = t41_gain_index_tables[i].log2_q16[n];
+			g->log2_q16[n] = tx_v4l2_gain_index_tables[i].log2_q16[n];
 			g->val[n] = n;
 		}
 		g->num = n;
-		g->max_log2 = t41_gain_index_tables[i].max_log2;
+		g->max_log2 = tx_v4l2_gain_index_tables[i].max_log2;
 		return 0;
 	}
 
@@ -165,7 +166,7 @@ static int t41_gain_steps_init(struct t41_gain_steps *g, const char *name,
 }
 
 /* Vendor alloc_again rule: the highest step not above the request. */
-static u32 t41_gain_steps_alloc(const struct t41_gain_steps *g, u32 isp_gain,
+static u32 tx_v4l2_gain_steps_alloc(const struct tx_v4l2_gain_steps *g, u32 isp_gain,
 				u32 *code)
 {
 	u32 lo = 0, hi = g->num - 1;

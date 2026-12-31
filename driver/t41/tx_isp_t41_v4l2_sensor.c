@@ -34,7 +34,7 @@
 
 #include "../include/tx_isp/tx_isp_sinfo.h"
 #include "tx_isp_t41_v4l2_sensor.h"
-#include "tx_isp_t41_v4l2_gain.h"
+#include "../common/tx_isp_v4l2_gain.h"
 
 #define T41_V4L2_NAME_LEN		32
 #define T41_V4L2_CHIP_ID		0x8613
@@ -280,7 +280,7 @@ struct t41_v4l2_sensor {
 	u32 lanes;
 	u64 link_freq_hz;
 	u32 pixel_rate_hz;
-	struct t41_gain_steps gain_steps;
+	struct tx_v4l2_gain_steps gain_steps;
 };
 
 int tx_isp_subdev_init(struct platform_device *pdev, void *sd, void *ops);
@@ -308,7 +308,7 @@ static unsigned int t41_v4l2_alloc_again(unsigned int isp_gain,
 		*sensor_again = 0;
 		return 0;
 	}
-	return t41_gain_steps_alloc(&s->gain_steps, isp_gain, sensor_again);
+	return tx_v4l2_gain_steps_alloc(&s->gain_steps, isp_gain, sensor_again);
 }
 
 /* What the sensor driver makes of a gain, without setting it. */
@@ -331,8 +331,8 @@ static u32 t41_v4l2_gain_try(void *ctx, u32 val)
 
 static void t41_v4l2_gain_init(struct t41_v4l2_sensor *s)
 {
-	struct t41_gain_steps *g = &s->gain_steps;
-	int ret = t41_gain_steps_init(g, s->name, s->gain->minimum,
+	struct tx_v4l2_gain_steps *g = &s->gain_steps;
+	int ret = tx_v4l2_gain_steps_init(g, s->name, s->gain->minimum,
 				      s->gain->maximum, t41_v4l2_gain_try,
 				      s->gain);
 
