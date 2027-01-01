@@ -29,6 +29,15 @@ Not tested on a camera yet. Guard: `session_faults_0101_check`.
 - T32 T33: an empty auto zoom window, or one outside the picture, is refused (#2716).
 - T30 T31 T40 T41: two threads in WaitFrameDone no longer take the frame from each other (#2717).
 
+## 2027-01-01: T41: the DMSC day/night reload goes through the stock call (openimp #2666)
+
+- The reload with the last gain now calls `tisp_dmsc_all_reg_refresh(channel, info +8)` as stock does (0x42534), so that the stock-comparison
+  oracle sees the call again. Same registers as before; a missing info block still ends with `-ENODEV`. Host-tested, no behaviour change.
+
+## 2027-01-01: tests: `t41_core_remove_2146` follows the typed `main_fs_work` (openimp #2657)
+
+- Test only, no driver change.
+
 ## 2027-01-01: tests: the fast tests also run on GitHub
 
 - `.github/workflows/tests.yml` runs `make -C tests check-par` on every push to `next` and `claude/**` and on pull requests of others, without

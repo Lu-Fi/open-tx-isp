@@ -28,7 +28,7 @@ with cleaner unload/reload, checked inputs and less memory.
 
 It works with Ingenic's unmodified `libimp.so` and with the open replacement
 [OpenIMP](https://github.com/opensensor/openimp). Open stack = open-tx-isp + OpenIMP + a camera application. The `aperto` branch carries the released open stack on top of the original `main` line; see
-[Branches and releases](#branches-and-releases). Current development happens daily on [Lu-Fi `next`](https://github.com/Lu-Fi/open-tx-isp/tree/next); since RC3 it gained light-box gate runs per SoC, the T32/T33 drivers on real modules, the OIMP Plus image features and the Release 1 soak gate (as of 2026-12-28, 2 of 10 SoCs have a green light-box run plus a 3-day soak of the box camera, Release 1 is not tagged yet; current state in the [release gates](https://github.com/Lu-Fi/openimp/blob/next/docs/FEATURE_MATRIX.md#release-gates); see [CHANGELOG.md](CHANGELOG.md)).
+[Branches and releases](#branches-and-releases). Current development happens daily on [Lu-Fi `next`](https://github.com/Lu-Fi/open-tx-isp/tree/next); since RC3 it gained light-box gate runs per SoC, the T32/T33 drivers on real modules, the OIMP Plus image features and the Release 1 soak gate (as of 2027-01-01, 2 of 10 SoCs have a green light-box run plus a 3-day soak of the box camera, Release 1 is not tagged yet; current state in the [release gates](https://github.com/Lu-Fi/openimp/blob/next/docs/FEATURE_MATRIX.md#release-gates); see [CHANGELOG.md](CHANGELOG.md)).
 
 This is a reverse-engineering and compatibility effort, not a greenfield pipeline: OEM binary
 analysis, `libimp` ABI work and recovery of tuning data.
