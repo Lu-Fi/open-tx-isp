@@ -36,7 +36,7 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Tests only. The oracle t32_awbctmx_oracle hit the 60 minute limit in every complete run. The time went into the changed copies: a copy that differs from the original kept comparing all 20000 random cases (and the repeat alone with 5x the limit of #2677 after a time-limit hit), although one difference is enough.
 - A changed copy now stops at its first difference and runs at most 2000 random cases; all 23 changed copies are noticed, the latest at case 118 of the random cases (most at case 2 or 3). The original still runs all 20000 cases and every IQ bin.
 - The run takes about 2 minutes on a busy host (original run 96 s, 23 changed copies a few seconds each).
-||||||| parent of 007c93621 (tests: the flow tests of T23 to T41 notice more real faults (openimp #2682, #2744))
+
 ## 2027-01-01: T23, T31, T32, T33, T40, T41: the flow tests notice more real faults (openimp #2682, #2744)
 
 - The checks that T10 and T20 got today now run for these chips as well: sleeping calls with interrupts off or a lock held, use of freed memory,
