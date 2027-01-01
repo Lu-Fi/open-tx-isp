@@ -162,6 +162,7 @@ t33 restart|freed memory is written in an interrupt (openimp #406)|tx_isp_t32_hw
 t33 restart|an interrupt nobody took back counts as handled (openimp #1123, #2747)|tx_isp_t32_hw.c|	isp_wr(T32_CHDONE_CLR, done);|	;|interrupt storm
 t33 settings|lens shading strength does not follow the gain|tx_isp_t32_hw.c|if (fanout && !(byp & 8))|if (0)|RED 05050
 t33 settings|white balance by hand takes the measured colour temperature (openimp #2751)|tx_isp_t32_api_attr.h|if (t32_aa_rd32(buf + 12) == 1)|if (1)|RED 06040
+t33 shipped|tone mapping does not follow the exposure (openimp #2754)|tx_isp_t32_hw.c|if (!(byp & 0x20) && !t33_tmo_ev(lo, hi, bv))|if (!(byp & 0x20))|RED 07038
 t33 shipped|lens shading strength does not follow the gain|tx_isp_t32_hw.c|if (fanout && !(byp & 8))|if (0)|RED 05050
 t40 restart|memory is asked for in an interrupt (openimp #1449)|tx_isp_t40_recovered.c|    pending0 = status0 & ~mask0;|    pending0 = status0 & ~mask0; kfree(kmalloc(64, GFP_KERNEL));|may sleep
 t40 restart|freed memory is written in an interrupt (openimp #406)|tx_isp_t40_recovered.c|    pending0 = status0 & ~mask0;|    pending0 = status0 & ~mask0; { unsigned int *flow_p = kmalloc(64, GFP_ATOMIC); kfree(flow_p); *(volatile unsigned int *)&flow_p[3] = 1; }|write of freed memory

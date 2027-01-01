@@ -2419,12 +2419,29 @@ static void t33_tmo_sp(u32 ch)
 	t33_tmo_soft_process(t33_g16_tmo_info, t33_bst_cfg_mode, &t33_tmo_fd_refresh, &t33_tmoq_sp_ops, ch);
 }
 
+static const struct t33_tmoq_ops t33_tmoq_ev_ops = { .reg_write = tisp_reg_write_t33, .sys_write = t33_g16_tmo_sysw,
+						     .lumcurve = t33_g16_tmo_lum, .satcurve = t33_g16_tmo_sat,
+						     .ramy = t33_g16_tmo_ramy, .ic_para = t33_g16_tmo_ic };
+
 static const struct t33_tmop_ops t33_tmop_irq_ops = { .reg_read = t33_tmop_rd, .reg_write = t33_tmop_wr,
 						      .soft_process = t33_tmo_sp };
 
 static bool t33_tmo_live(void)
 {
 	return t33_g16_runs[0] && (t33_mod_built & (1ULL << T33_MOD_TMO)) && t33_mod_buf(T33_MOD_TMO);
+}
+
+/* tisp_tmo_ev_update (AE event 6, block tmoQ): strength, curves and the Y port by the exposure, irq 42 starts list 8 (openimp #2754) */
+static bool t33_tmo_ev(u32 lo, u32 hi, u32 bv)
+{
+	unsigned long flags;
+
+	if (!t33_tmo_live())
+		return false;
+	local_irq_save(flags);	/* irqs 9 / 42 work on the same block and list */
+	t33_tmo_ev_update(t33_g16_tmo_info, t33_bst_cfg_mode, &t33_tmo_fd_refresh, 0, (u64)hi << 32 | lo, bv, &t33_tmoq_ev_ops);
+	local_irq_restore(flags);
+	return true;
 }
 
 static void t33_tmo_isr9(void)
@@ -4074,9 +4091,8 @@ int t33_tisp_g_gamma(u32 ch, void *buf)
  * openimp #500), gamma (tisp_gamma_ev_update, bit 8: list 11 on a new
  * strength; openimp #507).  RDNS runs the proven tisp_rdns_ev_update port
  * (tx_isp_t33_swglue.h: slots + refresh 1, or refresh 2 with the list busy).
- * The vendor's defog / TMO EV updates leave their words unchanged on PRJ008
- * (flat EV tables, QEMU trace) and set their refresh flag every time
- * (tisp_defog_ev_update, tisp_tmo_ev_update): lists 12 and 8 rerun.
+ * tisp_defog_ev_update and tisp_tmo_ev_update set their refresh flag every
+ * time: lists 12 and 8 rerun (the EV tables of a bin need not be flat, #2754).
  * bv / bvh: the AE event's brightness words (the vendor's x / y arguments).
  */
 void t33_ev_refresh(u32 lo, u32 hi, u32 bv, u32 bvh)
@@ -4119,7 +4135,7 @@ void t33_ev_refresh(u32 lo, u32 hi, u32 bv, u32 bvh)
 	 */
 	if (!(byp & 0x200) && !t33_dpf_ev(lo, hi, bv, bvh))
 		t33_gr_rerun(T33_MOD_DEFOG);
-	if (!(byp & 0x20))
+	if (!(byp & 0x20) && !t33_tmo_ev(lo, hi, bv))
 		t33_gr_rerun(T33_MOD_TMO);
 	mutex_unlock(&t33_gr_lock);
 }
