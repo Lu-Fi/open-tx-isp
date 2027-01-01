@@ -5,7 +5,7 @@
 set -e
 d=$(cd "$(dirname "$0")" && pwd)
 DEV=$d/../driver/t20/sdk/source/tx-isp-device.c
-FW=$d/../driver/t20/tx_isp_t20_firmware.c
+FW=$("$d/t20_fw/onefile.sh")
 w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
 check() { # device.c firmware.c
 	awk '/^static void tx_isp_exit\(void\)/{f=1} f{print} f&&/^}/{exit}' "$1" > "$w/exit.c"

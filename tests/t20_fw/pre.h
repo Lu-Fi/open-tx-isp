@@ -1,5 +1,5 @@
 /*
- * Force-included before driver/t20/tx_isp_t20_firmware.c for the host build:
+ * Force-included before the units of driver/t20 (fw_all.c) for the host build:
  * the few kernel types, constants and functions the unit uses.  Defining
  * TX_ISP_T20_KERNEL_H keeps the real kernel headers out.
  */

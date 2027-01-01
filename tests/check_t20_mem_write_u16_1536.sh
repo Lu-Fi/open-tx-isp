@@ -4,7 +4,7 @@
 # even address = one halfword store, odd address = two byte stores (sb 0(a0), sb 1(a0));
 # nothing else in the buffer changes; the return value is addr & 1.
 mut=0; [ "$1" = "--mutate" ] && { mut=1; shift; }
-D=${1:-../driver/t20}; F=$D/tx_isp_t20_firmware.c
+D=${1:-../driver/t20}; F=$(t20_fw/onefile.sh "$D")
 T=$(mktemp -d); trap 'rm -rf $T' EXIT
 run() { f=$1
   awk '/^void \*mem_write_u16\(uint8_t \*addr, int16_t value\)$/{p=1} p{print} p&&/^}/{exit}' "$f" > $T/fn.c

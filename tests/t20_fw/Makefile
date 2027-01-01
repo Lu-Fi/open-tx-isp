@@ -53,7 +53,8 @@ all: $(foreach v,$(VARIANTS),$(OUT)/t20fw-$(v) $(OUT)/t20fw-$(v).sym)
 $(OUT):
 	mkdir -p $@
 
-$(OUT)/fw-%.o: fw_unit.c pre.h $(ROOT)/driver/t20/tx_isp_t20_firmware.c | $(OUT)
+FW_SRCS := fw_all.c $(wildcard $(ROOT)/driver/t20/tx_isp_t20_*.[ch])
+$(OUT)/fw-%.o: fw_unit.c pre.h $(FW_SRCS) | $(OUT)
 	$(CC) $(FWFLAGS) $(FLAGS_$*) $(FWEXTRA) -c -o $@ fw_unit.c
 
 $(OUT)/rt.o: rt.c rt.h | $(OUT)
@@ -94,14 +95,15 @@ FW_OLD_REV ?= origin/next
 FLAGS_oldO0 := $(FLAGS_O0)
 FLAGS_oldOs := $(FLAGS_Os)
 $(OUT)/fw_old.c: FORCE | $(OUT)
-	git -C $(ROOT) show $(FW_OLD_REV):driver/t20/tx_isp_t20_firmware.c > $@.tmp
+	rm -rf $(OUT)/old; mkdir -p $(OUT)/old; git -C $(ROOT) archive $(FW_OLD_REV) driver/t20 | tar -x -C $(OUT)/old
+	./onefile.sh $(OUT)/old/driver/t20 $@.tmp
 	cmp -s $@.tmp $@ || mv $@.tmp $@; rm -f $@.tmp
 	@# the old unit is built with its own headers (found next to fw_old.c),
 	@# so a layout header may change together with the functions using it
 	for h in $$(git -C $(ROOT) ls-tree --name-only $(FW_OLD_REV) driver/t20/ | grep '\.h$$'); do \
 		git -C $(ROOT) show $(FW_OLD_REV):$$h > $(OUT)/$$(basename $$h); done
 $(OUT)/fw_unit_old.c: fw_unit.c $(OUT)/fw_old.c
-	sed 's|"../../driver/t20/tx_isp_t20_firmware.c"|"fw_old.c"|' $< > $@
+	sed 's|"fw_all.c"|"fw_old.c"|' $< > $@
 $(OUT)/pre_old.h: FORCE | $(OUT)
 	git -C $(ROOT) show $(FW_OLD_REV):tests/t20_fw/pre.h | sed 's|"../../driver/t20/\(tx_isp_t20_[a-z_]*\.h\)"|"\1"|' > $@
 $(OUT)/fw-old%.o: $(OUT)/fw_unit_old.c $(OUT)/pre_old.h
@@ -144,7 +146,7 @@ UNICORN_OK := $(shell $(PYTHON) -c 'import unicorn' 2>/dev/null && echo y)
 MIPS_INC = -nostdinc -Iinclude -isystem $(shell $(MIPS_CC) -print-file-name=include) \
 	-I$(SDK) -I$(SDK)/apical-isp -I$(SDK)/include -I$(ROOT)/external/ingenic-sdk/include
 
-$(OUT)/mips-fw-%.o: fw_unit.c pre.h $(ROOT)/driver/t20/tx_isp_t20_firmware.c | $(OUT)
+$(OUT)/mips-fw-%.o: fw_unit.c pre.h $(FW_SRCS) | $(OUT)
 	$(MIPS_CC) $(MIPS_FLAGS) $(MIPS_INC) -fpermissive -include pre.h $(FLAGS_$*) -c -o $@ fw_unit.c
 $(OUT)/mips-math.o: $(ROOT)/driver/t20/tx_isp_t20_math.c | $(OUT)
 	$(MIPS_CC) $(MIPS_FLAGS) $(MIPS_INC) -Os -include include/kshim.h -c -o $@ $<

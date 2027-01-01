@@ -4,7 +4,7 @@
 # real function text; --mutate removes each of the four clamps and must fail.
 set -e
 d=$(cd "$(dirname "$0")" && pwd)
-SRC=$d/../driver/t20/tx_isp_t20_firmware.c
+SRC=$("$d/t20_fw/onefile.sh")
 CC=${HOSTCC:-cc}
 w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
 awk '/^static void t20_awb_ct_update\(/{f=1} f{print} f&&/^}/{exit}' "$SRC" > "$w/fn.c"

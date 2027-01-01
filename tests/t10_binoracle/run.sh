@@ -3,7 +3,7 @@
 # Builds our shared T10/T20 firmware object (tests/t20_fw make build/mips-ours-O0.o, the object vdiff uses), runs it and the
 # vendor tx-isp-t10.ko functions of <block>.conf (FUNCS) in Unicorn (tools/ko_emu/t33_binoracle.py) and compares return
 # values, pointer buffers, recorded calls and listed globals on N random cases; then every one-token mutation of MUTATIONS
-# (applied to a copy of driver/t20/tx_isp_t20_firmware.c in a temporary tree; '@func:TEXT|NEW' = the first TEXT after the
+# (applied to the unit of driver/t20 that has the text, in a copy in a temporary tree; '@func:TEXT|NEW' = the first TEXT after the
 # definition of func) must be detected.
 # Needs T10_OEM_KO (vendor tx-isp-t10.ko, local only), T10_CC (mipsel-linux-gcc; T20FW_MIPS_CC is used too), the SDK
 # submodule (external/ingenic-sdk) and python3 unicorn + pyelftools; SKIP (exit 0) without them, error with T40_ORACLE_STRICT=1.
@@ -46,18 +46,20 @@ for d in "$R"/driver/*; do [ "$(basename "$d")" = t20 ] || ln -s "$d" "$W/t/driv
 ln -s "$R/external" "$W/t/external"
 while IFS= read -r m; do
 	i=$((i + 1)); rm -rf "$W/t/driver/t20"; cp -r "$R/driver/t20" "$W/t/driver/t20"
-	python3 - "$m" "$W/t/driver/t20/tx_isp_t20_firmware.c" <<'PY' || { echo "t10_binoracle $B: mutation $i text not found: $m"; exit 1; }
+	python3 - "$m" $(sed -n "s|^#include \"../../driver/t20/|$W/t/driver/t20/|; s|\"\$||p" "$R/tests/t20_fw/fw_all.c") <<'PY' || { echo "t10_binoracle $B: mutation $i text not found: $m"; exit 1; }
 import re, sys
-a, b = sys.argv[1].split('|', 1); p = sys.argv[2]; t = open(p).read()
-start = 0
+a, b = sys.argv[1].split('|', 1)
 m = re.match(r'@(\w+):(.*)', a, re.S)          # @func:TEXT = first TEXT after the definition of func
-if m:
-    d = re.search(r'^[A-Za-z].*\b%s\([^;]*$' % m.group(1), t, re.M)
-    if not d: sys.exit(1)
-    start, a = d.start(), m.group(2)
-i = t.find(a, start)
-if i < 0: sys.exit(1)
-open(p, 'w').write(t[:i] + b + t[i + len(a):])
+for p in sys.argv[2:]:
+    t = open(p).read(); start = 0; x = a
+    if m:
+        d = re.search(r'^[A-Za-z].*\b%s\([^;]*$' % m.group(1), t, re.M)
+        if not d: continue
+        start, x = d.start(), m.group(2)
+    i = t.find(x, start)
+    if i < 0: continue
+    open(p, 'w').write(t[:i] + b + t[i + len(x):]); sys.exit(0)
+sys.exit(1)
 PY
 	mk "$W/t" "$W/m.o" || { echo "t10_binoracle $B: mutation $i does not build: $m"; exit 1; }
 	if $PY "$KO" "$W/m.o" "$W/spec" --n "${MUT_N:-400}" > /dev/null; then echo "t10_binoracle $B: mutation $i NOT detected: $m"; NF=$((NF + 1)); else NM=$((NM + 1)); fi

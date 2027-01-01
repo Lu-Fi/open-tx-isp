@@ -1,7 +1,7 @@
 """MIPS32 LE emulation environment for the T20 firmware differential test.
 
 Loads the vendor module (tx-isp-t20.ko) and our MIPS build of
-driver/t20/tx_isp_t20_firmware.c (relocatable objects) into one unicorn
+the units of driver/t20, fw_all.c (relocatable objects) into one unicorn
 address space.  Our object's undefined symbols bind to the vendor module's
 environment functions (calibration access, system_* glue, ...) or to Python
 stubs, so both firmware copies run against byte-identical surroundings.

@@ -3,6 +3,7 @@
 # Source-level guards for the T10/T20 audit fixes of 2026-12-01 whose behaviour is proven in
 # QEMU (-M ingenic-t10 / ingenic-t20, audit t10-audit1201): each check fails on the code before.
 d=${1:-$(dirname "$0")/../driver/t20}
+FW=$("$(dirname "$0")/t20_fw/onefile.sh" "$d")
 s=$d/sdk/source
 [ -f "$s/tx-isp-interrupt.c" ] || { echo "usage: $0 [driver/t20]" >&2; exit 2; }
 fail=0
@@ -43,15 +44,15 @@ body "$s/tx-isp-frame-channel.c" frame_channel_vb2_lock | grep -q 'mutex_lock(&v
   ! body "$s/tx-isp-frame-channel.c" frame_channel_vb2_lock | grep -q 'mutex_unlock(' ||
   { echo "check_t2x_audit_1201: #1123 F6 frame_channel_vb2_lock does not (only) lock"; fail=1; }
 # #1092 AWB statistics read in the IRQ, calculation in the firmware thread
-chk "$d/tx_isp_t20_firmware.c" 'void tx_isp_t20_simple_awb_thread(void)' '#1092 thread-side AWB'
+chk "$FW" 'void tx_isp_t20_simple_awb_thread(void)' '#1092 thread-side AWB'
 chk "$s/apical-isp/tx-isp-core.c" '		tx_isp_t20_simple_awb_thread();' '#1092 firmware thread calls it'
 # #1097 SPI sensor / missing hostdata
 chk "$s/tx-isp-video-in.c" 'SPI sensor %s is not supported' '#1097 SPI branch returns'
 chk "$s/tx-isp-video-in.c" 'has no sensor data' '#1097 NULL hostdata check'
 # #1098 hardening batch
-chk "$d/tx_isp_t20_firmware.c" '> 0xf8u - 4u)' '#1098 APICAL_READ_32 ext bound'
-chk "$d/tx_isp_t20_firmware.c" 'if (offset > 0xf8u - 2u)' '#1098 APICAL_READ_16 ext bound'
-chk "$d/tx_isp_t20_firmware.c" 'if (sample_size > 4)' '#1098 i2c sample bound'
+chk "$FW" '> 0xf8u - 4u)' '#1098 APICAL_READ_32 ext bound'
+chk "$FW" 'if (offset > 0xf8u - 2u)' '#1098 APICAL_READ_16 ext bound'
+chk "$FW" 'if (sample_size > 4)' '#1098 i2c sample bound'
 chk "$s/tx-isp-vic.c" 'goto clk_failed;' '#1098 VIC clock failure fails the probe'
 chk "$s/tx-isp-videobuf.c" 'static unsigned int t20_mmap_live;' '#1098 MMAP pool not LIFO-only'
 chk "$s/apical-isp/tx-isp-core.c" 'buf = kzalloc((count+2), GFP_KERNEL);' '#1098 sen_reg parse room'

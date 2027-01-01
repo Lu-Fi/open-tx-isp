@@ -2,7 +2,7 @@
 """start_exposure_2533.py [--mutate] [repo]   (openimp #2533, #2606, beyond vendor)
 
 A stream / session start goes on from the last exposure on T32, T33 and T20 / T10.  Host runs of the driver's code:
-tx_isp_t32_aekeep.h as it is, the T20 session start with ae_calculate_exposure taken out of tx_isp_t20_firmware.c; the
+tx_isp_t32_aekeep.h as it is, the T20 session start with ae_calculate_exposure taken out of the T20 firmware (onefile.sh); the
 places that call them are checked for their order.
 """
 import os
@@ -13,7 +13,7 @@ import sys
 import tempfile
 
 T32H, T32A, T32T = 'driver/t32/tx_isp_t32_aekeep.h', 'driver/t32/tx_isp_t32_ae.c', 'driver/t32/tx_isp_t32_tisp.c'
-T33A, T20F = 'driver/t33/tx_isp_t33_aec.c', 'driver/t20/tx_isp_t20_firmware.c'
+T33A, T20F = 'driver/t33/tx_isp_t33_aec.c', 'tests/t20_fw/onefile.sh'
 FILES = (T32H, T32A, T32T, T33A, T20F)
 
 C32 = r'''
@@ -422,7 +422,7 @@ MUT = [
 def main():
     a = [x for x in sys.argv[1:] if x != '--mutate']
     repo = a[0] if a else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
-    src = {f: open(os.path.join(repo, f)).read() for f in FILES}
+    src = {f: open(subprocess.check_output([os.path.join(repo, f)], text=True).strip() if f == T20F else os.path.join(repo, f)).read() for f in FILES}
     with tempfile.TemporaryDirectory() as tmp:
         e = run(src, repo, tmp)
         if e:

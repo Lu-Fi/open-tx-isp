@@ -3,11 +3,12 @@
 # while it is 0), the parameter block in the unit that owns the zone data, T31 sysfs names kept.
 cd "$(dirname "$0")/../driver" || exit 2
 f=0; die() { echo "check_dn_vis_7soc: FAIL: $*"; f=1; }
+T20=$(../tests/t20_fw/onefile.sh)
 G='if (unlikely(ACCESS_ONCE(dn_vis)))'
-# T10 / T20 (one firmware file): compact AWB + vendor awb_read_statistics, block with T10/T20 label
-grep -q "$G.*#1307.*" t20/tx_isp_t20_firmware.c || die "T20 hook"
-[ "$(grep -c "$G" t20/tx_isp_t20_firmware.c)" -ge 2 ] || die "T20 needs 2 hooks (compact AWB and awb_read_statistics)"
-grep -q '^TX_ISP_DN_VIS_MODULE("T10/T20")$' t20/tx_isp_t20_firmware.c || die "T20 parameter block"
+# T10 / T20 (the same firmware units): compact AWB + vendor awb_read_statistics, block with T10/T20 label
+grep -q "$G.*#1307.*" "$T20" || die "T20 hook"
+[ "$(grep -c "$G" "$T20")" -ge 2 ] || die "T20 needs 2 hooks (compact AWB and awb_read_statistics)"
+grep -q '^TX_ISP_DN_VIS_MODULE("T10/T20")$' "$T20" || die "T20 parameter block"
 grep -q 'include "../t20/tx_isp_t20_firmware.c"' t10/tx_isp_t10_firmware.c || die "T10 no longer wraps the T20 file"
 # T30
 grep -q "$G" t30/tx_isp_t30_recovered.c || die "T30 hook"
@@ -28,7 +29,7 @@ grep -q '^TX_ISP_DN_VIS_MODULE("T40")$' t40/tx_isp_t40_dn_vis.c || die "T40 para
 grep -q 'tx_isp_t40_dn_vis.o' t40/Kbuild || die "T40 Kbuild"
 # one parameter block per ko
 [ "$(grep -l '^TX_ISP_DN_VIS_MODULE(' t10/*.c 2>/dev/null | wc -l)" = 0 ] || die "t10 has its own block (it wraps the T20 file)"
-for s in t20/tx_isp_t20_firmware.c t30/tx_isp_t30_awb_x.c t32/tx_isp_t32_dn_vis.c t40/tx_isp_t40_dn_vis.c; do
+for s in "$T20" t30/tx_isp_t30_awb_x.c t32/tx_isp_t32_dn_vis.c t40/tx_isp_t40_dn_vis.c; do
 	[ "$(grep -c '^TX_ISP_DN_VIS_MODULE(' $s)" -ge 1 ] || die "$s: no parameter block"
 done
 # the T31 names stay the reference

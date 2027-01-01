@@ -35,7 +35,7 @@ C
 	} > "$w/t.c"
 	${HOSTCC:-cc} -O1 -w -o "$w/t" "$w/t.c" && "$w/t"
 }
-F=$d/../driver/t20/tx_isp_t20_firmware.c
+F=$("$d/t20_fw/onefile.sh")
 run "$F"
 if [ "$1" = --mutate ]; then
 	sed '/^	if ((zones >> 3) < near0) {/,/^	}$/s/avg_a < avg_b/avg_b <= avg_a/' "$F" > "$w/m.c"

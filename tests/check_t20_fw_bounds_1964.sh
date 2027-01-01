@@ -4,7 +4,7 @@
 # Host test on the real function text; valid input is unchanged; --mutate must fail.  Beyond vendor.
 set -e
 d=$(cd "$(dirname "$0")" && pwd)
-SRC=$d/../driver/t20/tx_isp_t20_firmware.c
+SRC=$("$d/t20_fw/onefile.sh")
 CC=${HOSTCC:-cc}
 w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
 for f in t20_wait_isp_state_clear resolution_active_image apical_wdr_fs_isp_setup cmos_long_exposure_update ae_calculate_exposure_ratio; do

@@ -8,7 +8,7 @@ chk() { grep -q -- "$2" "$R/$1" || { echo "FAIL $1: missing: $2"; fail=1; }; }
 H=driver/common/tx_isp_gamma_plus_apical.h
 chk $H 'return tx_isp_gamma_plus_lut(st, lut, 0, wdr_mode == 0, buf);'
 chk $H 'if (!lut || len != TX_ISP_GAMMA_PLUS_APICAL_LEN)'
-T20=driver/t20/tx_isp_t20_firmware.c; T30=driver/t30/tx_isp_t30_recovered.c; U30=driver/t30/tx_isp_t30_gamma_plus.c
+T20=tests/t20_fw/build/onefile.c; "$R/tests/t20_fw/onefile.sh" > /dev/null; T30=driver/t30/tx_isp_t30_recovered.c; U30=driver/t30/tx_isp_t30_gamma_plus.c
 chk $T20 'static unsigned int t20_gamma_ev_str\[TX_ISP_GAMMA_PLUS_KNOTS\] = TX_ISP_GAMMA_PLUS_STR_INIT;'
 chk $T20 'tx_isp_gamma_plus_apical_lut(&t20_gamma_plus_st, lut_ptr, lut_len, mode, gamma_plus);'
 chk $T20 't20_gamma_plus_hook(exposure_log2, isp->general.wdr_mode);'

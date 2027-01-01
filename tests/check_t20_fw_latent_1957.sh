@@ -6,7 +6,7 @@
 # Host test on the real function text; --mutate restores each old form and must fail.
 set -e
 d=$(cd "$(dirname "$0")" && pwd)
-SRC=$d/../driver/t20/tx_isp_t20_firmware.c
+SRC=$("$d/t20_fw/onefile.sh")
 CC=${HOSTCC:-cc}
 w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
 for f in isp_io_write_sample sensor_load_binary_sequence selftest_calibration_revision sensor_fsm_process_state sensor_fsm_process_event; do

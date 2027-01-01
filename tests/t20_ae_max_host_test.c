@@ -82,7 +82,7 @@ static int settle_frames(double target, double start_ratio, int linear,
 	return inside >= 30 ? first : -1;
 }
 
-/* OEM 3.12.0 cmos_alloc_sensor_analog_gain() (tx_isp_t20_firmware.c):
+/* OEM 3.12.0 cmos_alloc_sensor_analog_gain() (tx_isp_t20_ae.c):
  * max = stab[29] << 11; if (max >= request) max = request; -> unconditional
  * min(stab[29] << 11, request), stab[29] == 0 gives 1x (#238). */
 static int32_t oem_alloc_request(uint32_t stab29, int32_t request)

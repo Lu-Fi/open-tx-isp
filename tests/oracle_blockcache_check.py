@@ -7,6 +7,7 @@ import os, shutil, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__)); TOOL = os.environ.get('BLOCKCACHE_TOOL') or os.path.join(HERE, '..', 'tools', 'ko_emu', 'oracle_blockcache.py')
 FW = '''#include <linux/kernel.h>
+#include "tx_isp_t20_int.h"
 static int leaf(int x)
 {
 	return x + 1;
@@ -32,7 +33,7 @@ def main():
     R = tempfile.mkdtemp(prefix='bc1450.'); wt = R + '/wt'
     try:
         os.makedirs(wt + '/tools'); os.symlink(os.path.realpath(os.path.join(HERE, '..', 'tools', 'ko_emu')), wt + '/tools/ko_emu')
-        fwp = wt + '/driver/t20/tx_isp_t20_firmware.c'; w(fwp, FW)
+        fwp = wt + '/driver/t20/tx_isp_t20_util.c'; w(fwp, FW)
         td = wt + '/tests/t10_binoracle'; w(td + '/run.sh', '#!/bin/sh\n')
         w(td + '/blkA.conf', "FUNCS='\nmid mid v0 r:0:9\n'\nMUTATIONS='\nleaf(x) * 2|leaf(x) * 3\n'\n")
         w(td + '/blkB.conf', "FUNCS='\nother other v0 r:0:9\n'\nMUTATIONS='\nreturn x -|return 1 -\n'\n")

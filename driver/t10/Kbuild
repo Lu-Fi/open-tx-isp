@@ -1,4 +1,6 @@
 obj-m += tx-isp-t10.o
+# the Apical firmware, one unit per theme (docs/DRIVER_LAYOUT.md)
+TX_ISP_T20_FW := af color debug firmware lsc osdep raw sharp util
 tx-isp-t10-objs := \
 	sdk/tx-isp-vic.o \
 	sdk/tx-isp-videobuf.o \
@@ -28,7 +30,7 @@ tx-isp-t10-objs := \
 	sdk/sensor-drv.o \
 	tx_isp_t10_sinfo.o \
 	tx_isp_t10_math.o \
-	tx_isp_t10_firmware.o
+	$(TX_ISP_T20_FW:%=tx_isp_t10_%.o)
 
 
 # Per-frame load statistics (ISR bit counters, work run times), off for
@@ -93,12 +95,12 @@ ccflags-y += -I$(src)/../../external/ingenic-sdk/3.10.14/isp/t10/include
 ccflags-y += -I$(src)/../../external/ingenic-sdk/3.10.14/sensor-src/include
 endif
 # memory: all units build at the kernel default (-Os).  The recovered
-# firmware unit (driver/t20/tx_isp_t20_firmware.c) used to need -O0; the
+# firmware units (driver/t20/tx_isp_t20_<theme>.c) used to need -O0; the
 # spots that relied on it are fixed and tests/t20_fw checks -O0 vs -Os
 # equivalence on the host.  TX_ISP_FW_O0=1 restores the old -O0 build
 # (A/B device tests).
 ifeq ($(TX_ISP_FW_O0),1)
-CFLAGS_tx_isp_t10_firmware.o += -O0 -fno-tree-dce -fno-ipa-pure-const -fno-ipa-reference
+$(foreach u,$(TX_ISP_T20_FW),$(eval CFLAGS_tx_isp_t10_$(u).o += -O0 -fno-tree-dce -fno-ipa-pure-const -fno-ipa-reference))
 endif
 ccflags-y += -std=gnu99 -fpermissive -w
 ccflags-y += -Wno-error=strict-prototypes
@@ -116,11 +118,11 @@ LDFLAGS_MODULE += -x
 
 # Rootfs size: address static data through section anchors (one lui/addiu
 # per block instead of a HI16/LO16 pair per object).  Anchors also reorder
-# the static data of a unit, so the recovered firmware unit keeps the plain
+# the static data of a unit, so the firmware units keep the plain
 # layout it was verified with (tests/t20_fw); TX_ISP_FW_ANCHORS=y includes it.
 ccflags-y += -fsection-anchors
 ifneq ($(TX_ISP_FW_ANCHORS),y)
-CFLAGS_REMOVE_tx_isp_t10_firmware.o += -fsection-anchors
+$(foreach u,$(TX_ISP_T20_FW),$(eval CFLAGS_REMOVE_tx_isp_t10_$(u).o += -fsection-anchors))
 endif
 
 # Rootfs size: per-function sections + --gc-sections drop code nothing

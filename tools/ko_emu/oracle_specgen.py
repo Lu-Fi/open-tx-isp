@@ -2,7 +2,7 @@
 """oracle_specgen.py: generate T10/T20 binary-oracle blocks automatically (openimp #539, step 5 of audit/delift/PLAN-ALL.md).
 
 For every function NAME of a name list that both our firmware object (tests/t20_fw build) and the vendor tx-isp-tNN.ko define:
-  1. prototype (arg / return kinds) from driver/t20/tx_isp_t20_firmware.c
+  1. prototype (arg / return kinds) from the joined T20 firmware (tests/t20_fw/onefile.sh)
   2. the base spec (RET/ARG kinds, CALLS, GLOBAL, REGWIN, NOP) comes from tools/ko_emu/specgen.py gen, the ONE generator
      path for all SoCs (it reads the relocations of the function's byte range when the object has one shared .text)
   3. argument ladder: wide u32 edges first, then narrower ranges (r:0:0xffff .. r:0:1), pointers buf:512 then out:512; the first
@@ -19,7 +19,7 @@ import argparse, collections, json, multiprocessing, os, re, shutil, struct, sub
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import specgen
-SRC_DEFAULT = 'driver/t20/tx_isp_t20_firmware.c'
+SRC_DEFAULT = 'tests/t20_fw/build/onefile.c'   # written by tests/t20_fw/onefile.sh
 REGWIN_FN = {'system_isp_read_8', 'system_isp_read_16', 'system_isp_read_32', 'system_isp_write_8', 'system_isp_write_16', 'system_isp_write_32'}
 LEVELS = [None, 0xffff, 0xff, 0x3f, 7, 3, 1]
 

@@ -25,7 +25,7 @@ import argparse, glob, hashlib, os, re, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-FW_SRC = 'driver/t20/tx_isp_t20_firmware.c'
+FW_SRC = 'driver/t20'   # the Apical units: every file there that includes tx_isp_t20_int.h
 
 
 def sha(*parts):
@@ -101,11 +101,13 @@ class Fine:
 
     def __init__(self, wt, soc):
         self.ok = False
-        p = os.path.join(wt, FW_SRC)
-        if not os.path.exists(p):
+        import glob
+        fs = [f for f in sorted(glob.glob(os.path.join(wt, FW_SRC, 'tx_isp_t20_*.c'))) if '"tx_isp_t20_int.h"' in open(f, errors='replace').read()]
+        if not fs:
             return
+        p = os.path.join(wt, FW_SRC, 'tx_isp_t20_int.h'); fs = [f for f in [p] if os.path.exists(f)] + fs
         import oracle_fncache as fc, oracle_specgen as og
-        self.text = open(p, errors='replace').read(); self.defs = og.c_defs(self.text)
+        self.text = ''.join(open(f, errors='replace').read() for f in fs); self.defs = og.c_defs(self.text)
         inc = [os.path.join(wt, d) for d in ('driver/t20', 'driver/include', 'driver/common')]
         self.keys = fc.function_keys(self.text, 'blockcache', None, p, inc)
         self.ok = self.keys is not None

@@ -1,7 +1,7 @@
 /*
  * T20/T10 firmware differential harness: host-side environment.
  *
- * Runs driver/t20/tx_isp_t20_firmware.c (built as i386, see Makefile) through
+ * Runs driver/t20/tx_isp_t20_<theme>.c (built as i386, see Makefile) through
  * a deterministic scenario and prints a trace whose every line must be
  * identical between two builds of the firmware unit (e.g. -O0 vs -Os, or
  * -O0 with two different stack-poison patterns).  Everything the firmware

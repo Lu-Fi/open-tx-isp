@@ -4,7 +4,7 @@
 Runs the OEM-mode scenario of tests/t20_fw/harness.c on the vendor
 tx-isp-t20.ko (MIPS, emulated with unicorn) and records, for every function
 that exists in both the vendor module and our MIPS build of
-driver/t20/tx_isp_t20_firmware.c, the complete machine state at several of
+the units of driver/t20 (fw_all.c), the complete machine state at several of
 its calls.  Each recorded call is then replayed twice from that identical
 state: once with the vendor function, once with ours (pointers into the
 vendor image translated to our image by symbol name).  Return value,
@@ -578,10 +578,16 @@ class Diff:
         return res
 
 
+def one_file():
+    """the units of driver/t20 joined into one text"""
+    import subprocess
+    return subprocess.check_output([os.path.join(os.path.dirname(os.path.abspath(__file__)), '../onefile.sh')], text=True).strip()
+
+
 def void_functions():
     """functions our source defines as void (their v0 is not compared)"""
     import re
-    src = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../driver/t20/tx_isp_t20_firmware.c')
+    src = one_file()
     txt = open(src).read()
     return set(re.findall(r'^(?:static\s+)?(?:inline\s+)?void\s+\**\s*(\w+)\s*\(', txt, re.M)) - \
         set(re.findall(r'^(?:static\s+)?(?:inline\s+)?void\s*\*\s*(\w+)\s*\(', txt, re.M))
@@ -591,7 +597,7 @@ def stack_arg_counts():
     """number of stack-passed argument words (arguments past a0-a3) of the
     functions our source defines with more than four arguments"""
     import re
-    src = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../driver/t20/tx_isp_t20_firmware.c')
+    src = one_file()
     out = {}
     for m in re.finditer(r'^(?:static\s+)?(?:inline\s+)?[\w\s\*]+?\b(\w+)\s*\(([^;{)]*)\)\s*\{',
                          open(src).read(), re.M):

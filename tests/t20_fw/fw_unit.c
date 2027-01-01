@@ -2,7 +2,7 @@
  * The firmware unit under test plus harness accessors for its module
  * parameters.  Built once per variant (-O0, -Os, per-function mixes).
  */
-#include "../../driver/t20/tx_isp_t20_firmware.c"
+#include "fw_all.c"
 
 void t20fw_set_knobs(int oem, int trace)
 {

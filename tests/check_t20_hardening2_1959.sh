@@ -6,7 +6,7 @@
 set -e
 d=$(cd "$(dirname "$0")" && pwd)
 S=$d/../driver/t20/sdk/source
-FW=$d/../driver/t20/tx_isp_t20_firmware.c
+FW=$("$d/t20_fw/onefile.sh")
 CC=${HOSTCC:-cc}
 w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
 cut_all() { # frame-channel.c device.c firmware.c -> $w/*.c

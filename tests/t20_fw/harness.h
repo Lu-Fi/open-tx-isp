@@ -3,7 +3,7 @@
 #include <stdint.h>
 typedef int bool;
 
-/* firmware unit (tx_isp_t20_firmware.c via fw_unit.c) */
+/* firmware unit (driver/t20/tx_isp_t20_<theme>.c via fw_unit.c) */
 int32_t apical_init(void);
 int32_t apical_process(void);
 int32_t apical_cmd_process(void);

@@ -26,15 +26,19 @@ missing from the baseline, its count grew, or a baselined entry is `open` (live 
 
 usage: lifted_ptr_x4_1753_check.py [--selftest] [--baseline FILE] [--write-baseline FILE] [--list]
 """
-import os, re, sys, argparse, collections
+import os, re, subprocess, sys, argparse, collections
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import lifted_ptr_scale_check as psc
 
-FILES = (("t20", "../driver/t20/tx_isp_t20_firmware.c"), ("t21", "../driver/t21/tx_isp_t21_recovered.c"),
+FILES = (("t20", "t20_fw/onefile.sh"), ("t21", "../driver/t21/tx_isp_t21_recovered.c"),
          ("t23", "../driver/t23/tx_isp_t23_core.c"), ("t30", "../driver/t30/tx_isp_t30_recovered.c"),
          ("t40", "../driver/t40/tx_isp_t40_recovered.c"), ("t41", "../driver/t41/tx_isp_t41_recovered.c"))
+def path(rel):   # a script joins the units of one chip and prints the file
+    p = os.path.join(HERE, rel)
+    return subprocess.check_output([p], text=True).strip() if p.endswith(".sh") else p
+
 STMT_COVERED = {"t23", "t30", "t40", "t41"}          # lifted_ptr_scale_check.py scans the whole-statement forms there
 NUM = r"(0x[0-9a-fA-F]+|\d+)"
 REG = re.compile(r"^(s[0-8]|v[01]|a[0-3]|t[0-9]|local_\w+|gp|fp|at|__p_\w+)$")
@@ -201,8 +205,8 @@ def selftest():
 def live_sets():
     live = {}
     for tag, rel in FILES:
-        p = os.path.join(HERE, rel)
-        d = os.path.dirname(p)
+        p = path(rel)
+        d = os.path.join(HERE, "../driver/t20") if tag == "t20" else os.path.dirname(p)
         oth = [os.path.join(d, f) for f in os.listdir(d) if f.rsplit(".", 1)[-1] in ("c", "h", "inc") and os.path.join(d, f) != p
                and not f.endswith("recovered.c")]
         oth += [os.path.join(HERE, "../driver/common", f) for f in os.listdir(os.path.join(HERE, "../driver/common"))
@@ -222,7 +226,7 @@ def main():
         return selftest()
     allres = {}
     for tag, rel in FILES:
-        for fn, v in scan(open(os.path.join(HERE, rel), encoding="utf-8", errors="replace").read().split("\n"), tag).items():
+        for fn, v in scan(open(path(rel), encoding="utf-8", errors="replace").read().split("\n"), tag).items():
             allres[(tag, fn, "x4")] = v
     if a.list:
         for (tag, fn, cl), v in sorted(allres.items()):

@@ -1762,7 +1762,7 @@ t31_binoracle_intp:
 t31_binoracle_ccm:
 	./t31_binoracle/run.sh ccm
 
-# T10/T20 binary oracle (#539 vendor proof): firmware helpers of driver/t20/tx_isp_t20_firmware.c vs the vendor tx-isp-t10.ko
+# T10/T20 binary oracle (#539 vendor proof): firmware helpers of driver/t20/tx_isp_t20_<theme>.c vs the vendor tx-isp-t10.ko
 # (tests/t10_binoracle; needs T10_OEM_KO + T10_CC, else SKIP)
 t10_binoracle_helpers:
 	./t10_binoracle/run.sh helpers
@@ -2702,7 +2702,7 @@ t41_awb_algo_host:
 t41_ae_algo_host:
 	sh ./t41_ae_algo_host.sh
 
-# T20/T10 firmware -O0 vs -Os harness (builds driver/t20/tx_isp_t20_firmware.c as a host unit, so a
+# T20/T10 firmware -O0 vs -Os harness (builds driver/t20/tx_isp_t20_<theme>.c as one host unit, so a
 # missing include/type there breaks the build; openimp #373).  Needs the ingenic-sdk submodule and -m32.
 t20_fw_check:
 	@if [ ! -f ../external/ingenic-sdk/3.10.14/isp/t20/apical-isp/apical_static_calibrations.c ]; then \

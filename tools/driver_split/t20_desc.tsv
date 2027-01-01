@@ -1,0 +1,20 @@
+chip	T10 / T20
+ae	exposure: histogram, AE and sensor gain / time state machines, flicker, start exposure
+af	focus values
+awb	white balance: zone statistics, AWB state machine, compact AWB, manual gains
+chan	frame channels: crop, scaler, output modes, flip, image stabilisation (DIS)
+color	colour matrix, saturation, YUV matrix
+debug	self test and test pattern
+input	sensor state machine and sensor bus access
+iqbin	IQ tables: calibration, tuning values (stab), sensor sequences
+irq	interrupt dispatch, event queue, firmware thread, general and flash state machines
+lsc	lens shading
+module	start of the ISP and of the firmware
+noise	noise reduction: sinter (spatial) and temper (temporal)
+osdep	register, memory, I2C and SPI access
+raw	defect pixels and black level
+sharp	sharpening
+tone	gamma, Iridix (local tone mapping), contrast, anti fog
+tunctl	tuning commands of the library
+util	fixed point, logarithm, interpolation
+wdr	WDR modes and stitching

@@ -1,0 +1,10 @@
+/* All units of the T10 / T20 Apical firmware as one compile unit, for the host and emulator tests (onefile.sh reads the list too). */
+#include "../../driver/t20/tx_isp_t20_af.c"
+#include "../../driver/t20/tx_isp_t20_color.c"
+#include "../../driver/t20/tx_isp_t20_debug.c"
+#include "../../driver/t20/tx_isp_t20_firmware.c"
+#include "../../driver/t20/tx_isp_t20_lsc.c"
+#include "../../driver/t20/tx_isp_t20_osdep.c"
+#include "../../driver/t20/tx_isp_t20_raw.c"
+#include "../../driver/t20/tx_isp_t20_sharp.c"
+#include "../../driver/t20/tx_isp_t20_util.c"

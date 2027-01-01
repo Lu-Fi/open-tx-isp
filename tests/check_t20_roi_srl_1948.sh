@@ -6,7 +6,7 @@
 # the source guard (the oracle proof of the old form is in the CHANGELOG entry).
 set -e
 d=$(cd "$(dirname "$0")" && pwd)
-SRC=${T20_FW_SRC:-$d/../driver/t20/tx_isp_t20_firmware.c}
+SRC=${T20_FW_SRC:-$("$d/t20_fw/onefile.sh")}
 guard() {
 	for fn in ae_roi_part_1 awb_roi_part_2; do
 		body=$(awk -v fn="$fn" '$0 ~ "^int32_t " fn "\\(void \\*ctx_ptr" {f=1} f{print} f&&/^}/{exit}' "$1")
