@@ -337,6 +337,8 @@ static int isp_enable_dma_transfer(struct tx_isp_frame_channel *chan, int onoff)
 	return 0;
 }
 
+#define ISP_CHAN_DMA_STAT (1<<16)
+#define ISP_CHAN_DMA_ACTIVE (1<<16)
 static int isp_configure_base_addr(struct tx_isp_core_device *core)
 {
 	struct tx_isp_frame_channel *chan;
@@ -352,7 +354,18 @@ static int isp_configure_base_addr(struct tx_isp_core_device *core)
 			hw_dma = APICAL_READ_32(0xb24 + 0x100*index);
 			current_bank = (hw_dma >> 8) & 0x7;
 			/* The begin pointer is next bank. */
-			for (i = 0, bank_id = current_bank; i < chan->usingbanks; i++, bank_id++) {
+			bank_id = current_bank;
+			/*
+			 * openimp #2746 (beyond vendor): the writer stands on the
+			 * bank it has just completed until the next write starts.
+			 * Stock refills that bank first; with a buffer held by the
+			 * application the returned ones then always go back into
+			 * their own banks, the hole stays where it is, and the ring
+			 * stops in front of it for good.  Fill from the next write on.
+			 */
+			if (!(hw_dma & ISP_CHAN_DMA_STAT) && chan->last_done == current_bank + 1)
+				bank_id = (current_bank + 1) % chan->usingbanks;
+			for (i = 0; i < chan->usingbanks; i++, bank_id++) {
 				bank_id = bank_id % chan->usingbanks;
 				if (chan->bank_flag[bank_id] == 0) {
 					buf = pop_buffer_fifo(&chan->fifo);
@@ -426,8 +439,6 @@ static inline void cleanup_chan_banks(struct tx_isp_frame_channel *chan)
 	}
 }
 
-#define ISP_CHAN_DMA_STAT (1<<16)
-#define ISP_CHAN_DMA_ACTIVE (1<<16)
 static inline void isp_core_update_addr(struct tx_isp_frame_channel *chan)
 {
 	frame_chan_vdev_t *video = &chan->video;
@@ -496,6 +507,7 @@ static inline void isp_core_update_addr(struct tx_isp_frame_channel *chan)
 	if (chan->bank_flag[bank_id]) {
 		chan->video.interrupt_service_routine(&chan->video, chan->banks_addr[bank_id], NULL);
 		chan->bank_flag[bank_id] = 0;
+		chan->last_done = bank_id + 1;
 	}
 
 	next_bank = (current_bank + 1) % chan->usingbanks;
@@ -1850,6 +1862,7 @@ static int isp_core_frame_channel_streamon_locked(struct tx_isp_core_device *cor
 	memset(chan->banks_addr, 0 ,sizeof(chan->banks_addr));
 	chan->end = 0;
 	chan->start = 0;
+	chan->last_done = 0;
 	chan->dma_state = 0;
 	chan->vflip_state = 0xff;
 	chan->state = TX_ISP_STATE_STOP;

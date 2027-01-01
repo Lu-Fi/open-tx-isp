@@ -4557,6 +4557,12 @@ t20_roi_srl_1948_check:
 t20_streamoff_once_1949_check:
 	sh ./check_t20_streamoff_once_1949.sh --mutate
 
+# openimp #2746: T10/T20 capture with a buffer the application keeps (beyond vendor)
+.PHONY: t20_bank_hole_2746_check
+CHECK_TARGETS += t20_bank_hole_2746_check
+t20_bank_hole_2746_check:
+	sh ./check_t20_bank_hole_2746.sh --mutate
+
 # openimp #2230: T10/T20 channel stream-on under core->stop_lock (beyond vendor)
 .PHONY: t20_streamon_lock_2230_check
 CHECK_TARGETS += t20_streamon_lock_2230_check

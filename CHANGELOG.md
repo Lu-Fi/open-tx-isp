@@ -58,6 +58,13 @@ Only with `t20_simple_awb=0`; the shipped setting does not use this code.
 - The parameter test (#2070) reads the SDK units too and fails on a double name.
 - Loaded in QEMU on a T20 with kernel 7.4: old module refused, new one loads and shows the value. No camera yet.
 
+## 2027-01-01: T10, T20: capture goes on while the application keeps a buffer (openimp #2746, beyond vendor)
+
+- The DMA of an output writes its buffers in a ring. The driver refilled the bank just completed first, so with one buffer held by the application
+  every other buffer went back into its own bank, the empty bank stayed empty, and the output stopped in front of it for good.
+  Returned buffers now go to the bank that is written next. With all buffers returned in time nothing changes.
+- Guard `tests/check_t20_bank_hole_2746.sh` (the stock order stops in the model as on the camera).
+
 ## 2027-01-01: T10, T20: the flow tests notice more real faults (openimp #2682)
 
 - Tests only. Earlier faults of the driver were put back one at a time to see whether the flow tests notice them. What was missing is added:
