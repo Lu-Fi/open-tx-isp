@@ -11,6 +11,9 @@ ae_soft_max_it_from_sensor 1
 ae_soft_min_it_from_sensor 1
 ae_soft_updates 0
 ae_speed 0
+ae_speed_attacks 0
+ae_speed_delay 0
+ae_speed_tone 0
 ae_speed_boost 0
 ae_speed_dn 0
 ae_speed_dnk 0
