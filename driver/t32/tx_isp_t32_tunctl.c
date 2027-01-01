@@ -55,6 +55,7 @@
 #include "tx_isp_t32_api_ctl.h"
 #include "tx_isp_t32_msca_api.h"
 #include "tx_isp_t32_msca_cfg.h"
+#include "tx_isp_t32_zoomchk.h"
 #endif
 
 #define T32_TC_CH		3
@@ -435,6 +436,8 @@ int t32_tx_os_tisp_g_autozoom(u32 ch, void *buf)
 }
 int t32_tx_os_tisp_s_autozoom_control(u32 ch, void *buf)
 {
+	if (!t32_zoom_ok(buf, t32_tc_sw, t32_tc_sh))	/* beyond vendor, as T40 / T41 */
+		return -EINVAL;
 #ifdef TX_ISP_T33
 	if (!t33_msca_autozoom_set(ch, buf))
 		return 0;

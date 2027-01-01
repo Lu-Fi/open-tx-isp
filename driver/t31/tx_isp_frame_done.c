@@ -17,7 +17,7 @@
 
 /* Frame done tracking variables — OEM globals at 0xa2a30/0xa2a38 */
 static atomic64_t frame_done_cnt = ATOMIC64_INIT(0);
-static int frame_done_cond = 0;
+static unsigned int frame_done_seq;	/* low word of the count */
 static DECLARE_WAIT_QUEUE_HEAD(frame_done_wait);
 
 /**
@@ -27,7 +27,7 @@ static DECLARE_WAIT_QUEUE_HEAD(frame_done_wait);
 void isp_frame_done_wakeup(void)
 {
     atomic64_inc(&frame_done_cnt);
-    frame_done_cond = 1;
+    frame_done_seq++;
     wake_up(&frame_done_wait);
 }
 EXPORT_SYMBOL(isp_frame_done_wakeup);
@@ -40,17 +40,19 @@ EXPORT_SYMBOL(isp_frame_done_wakeup);
 /* OEM EXACT: Extended wait returning counters (used by ioctl 0x8000162) */
 int isp_frame_done_wait_ex(int timeout_ms, u32 out[2])
 {
+    unsigned int start;
     int ret;
     u64 cnt;
 
     if (!out)
         return -EINVAL;
 
-    /* OEM isp_frame_done_wait (0x79dc) clears the flag first, so the call
-     * waits for the next frame instead of returning on an old one. */
-    frame_done_cond = 0;
-    ret = wait_event_timeout(frame_done_wait, frame_done_cond, msecs_to_jiffies(timeout_ms));
-    frame_done_cond = 0;
+    /* The next frame, not an old one.  Stock (0x79dc) clears one common flag for
+     * that: two waiters take the frame from each other.  Here each one waits
+     * for a count above its own start. */
+    start = ACCESS_ONCE(frame_done_seq);
+    ret = wait_event_timeout(frame_done_wait, ACCESS_ONCE(frame_done_seq) != start,
+                             msecs_to_jiffies(timeout_ms));
 
     cnt = atomic64_read(&frame_done_cnt);
     out[0] = (u32)cnt;

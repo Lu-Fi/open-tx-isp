@@ -8070,13 +8070,15 @@ int tx_isp_vic_start(struct tx_isp_t30_vic_device *vsd)
 {
 	void __iomem *vic = vsd->sd.base;
 	struct tx_isp_t30_sensor_attr_head *attr = vsd->vin.attr;
-	int dbus_type = attr->dbus_type;
+	int dbus_type = attr ? attr->dbus_type : 0;
 	int code = vsd->vin.mbus.code;
 	int width = vsd->vin.mbus.width;
 	int height = vsd->vin.mbus.height;
 	int val;
 	int gpio;
 
+	if (!attr)	/* STREAMON without a selected sensor: stock reads through the NULL pointer */
+		return -EINVAL;
 	if (dbus_type == TX_ISP_T30_DBUS_MIPI) {
 		tx_isp_t30_vic_write(vic, TX_ISP_T30_VIC_INTF_TYPE, 2);	/* MIPI */
 		if (code >= 0x3015) {
@@ -8914,7 +8916,7 @@ int subdev_sensor_ops_set_input(struct tx_isp_t30_vin_device *vin, int *input)
 	ret = tx_isp_t30_notify_module(sensor, 0x01000001, &sensor->video);
 	pr_debug("tx-isp-t30 set-input: sync sensor=%p ret=%d\n", sensor, ret);
 	if (ret)
-		return ret;
+		goto undo;
 
 	enable = 1;
 	pr_debug("tx-isp-t30 set-input: init sensor=%p begin\n", sensor);
@@ -8923,12 +8925,20 @@ int subdev_sensor_ops_set_input(struct tx_isp_t30_vin_device *vin, int *input)
 	if (ret) {
 		isp_printf(1, "Failed to init the sensor(%s)\n",
 			   sensor->name);
-		return ret;
+		goto undo;
 	}
 
 	*input = (sensor->video.max_width << 16) |
 		 (uint16_t)sensor->video.max_height;
 	return 0;
+
+undo:
+	/* beyond vendor: stock leaves it selected, the next S_INPUT then answers 0 and sets nothing up */
+	if (ret != -ENOIOCTLCMD) {
+		vin->active = NULL;
+		tx_isp_t30_notify_module(sensor, 0x01000001, NULL);
+	}
+	return ret;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000019c0 origin=model_output original=video_input_cmd_open */
@@ -9621,6 +9631,8 @@ int32_t csi_video_s_stream(struct tx_isp_t30_subdev *sd, int32_t enable,
 		return -22;
 	}
 
+	if (!csi->vin.attr)	/* no sensor selected: stock reads through the NULL pointer */
+		return enable ? -EINVAL : 0;
 	if (csi->vin.attr->dbus_type == TX_ISP_T30_DBUS_MIPI) {
 		if (enable == 0) {
 			csi->state = 3;
@@ -10178,7 +10190,7 @@ int32_t isp_core_tuning_event(struct tx_isp_t30_tuning_event_view *tuning,
 		spin_lock_irqsave(&tx_isp_t30_frame_done_lock, flags);
 		tx_isp_t30_frame_done_count++;
 		spin_unlock_irqrestore(&tx_isp_t30_frame_done_lock, flags);
-		ACCESS_ONCE(tx_isp_t30_frame_done_cond) = 1;
+		ACCESS_ONCE(tx_isp_t30_frame_done_cond)++;
 		wake_up_interruptible_all(&tx_isp_t30_frame_done_wq);
 		return 0;
 	}

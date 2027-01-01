@@ -7572,8 +7572,13 @@ int32_t vic_core_s_stream(struct t21_vic_subdev_view *sd, int32_t enable)
 		if (enable != 0) {
 			if (state == 4)
 				return 0;
+			/* STREAMON without a selected sensor: stock reads through the NULL attribute pointer */
+			if (!((struct t21_vic_start_view *)vic_dev)->sensor)
+				return -EINVAL;
 			ret = tx_isp_vic_start(vic_dev);
-			vic_dev->state = 4;
+			/* beyond vendor: stock counts a refused start as running, the retry then does nothing */
+			if (!ret)
+				vic_dev->state = 4;
 		} else {
 			ret = 0;
 			if (state == 4)
@@ -8171,18 +8176,26 @@ int32_t subdev_sensor_ops_set_input(uintptr_t vin_ptr, uintptr_t input_ptr,
 
     ret = ioctl(sensor, 0x1000001, sensor->attr);
     if (ret)
-        return ret;
+        goto undo;
 
     enable = 1;
     ret = ioctl(sensor, 0x1000000, &enable);
     if (ret) {
         isp_printf(1, "Failed to deinit the pipeline of %s.\n",
                    sensor->name);
-        return ret;
+        goto undo;
     }
 
     *input = (sensor->size_hi << 16) | sensor->size_lo;
     return 0;
+
+undo:
+    /* beyond vendor: stock leaves it selected, the next S_INPUT then answers 0 and sets nothing up */
+    if (ret != -ENOIOCTLCMD) {
+        vin->active = NULL;
+        ioctl(sensor, 0x1000001, NULL);
+    }
+    return ret;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000002e38 origin=model_output original=tx_isp_vin_activate_subdev */
@@ -11405,6 +11418,9 @@ static long frame_channel_unlocked_ioctl(struct file *file, unsigned int cmd,
 						struct t21_frame_buffer_abi, done);
 					list_del(&buffer->done);
 					ch->done_count--;
+					/* under the lock: a STREAMOFF + REQBUFS(0) of another thread frees it after that */
+					__fill_v4l2_buffer(buffer, &user);
+					buffer->state = 0;
 				}
 				private_spin_unlock_irqrestore(
 					(spinlock_t *)&ch->done_count, flags);
@@ -11423,8 +11439,6 @@ static long frame_channel_unlocked_ioctl(struct file *file, unsigned int cmd,
 			if (ret)
 				return ret;
 		}
-		__fill_v4l2_buffer(buffer, &user);
-		buffer->state = 0;
 		return private_copy_to_user(argp, &user, sizeof(user)) ?
 			-EFAULT : 0;
 	}
