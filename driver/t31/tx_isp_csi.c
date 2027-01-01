@@ -814,6 +814,16 @@ int tx_isp_csi_remove(struct platform_device *pdev)
         csi_irq_number = 0;
     }
 
+    /* The remove touches no CSI register from here on: the clock of tx_isp_csi_activate_subdev() off (openimp #2732) */
+    if (csi_raw_state_get(csi_dev) >= 2) {
+        int i;
+
+        csi_raw_state_set(csi_dev, 1);
+        for (i = sd->clks ? (int)sd->clk_num - 1 : -1; i >= 0; i--)
+            if (sd->clks[i])
+                private_clk_disable(sd->clks[i]);
+    }
+
     /* Releases the mem region the probe requested (also cached in the raw
      * +0x138 slot) and the pads. */
     tx_isp_subdev_deinit(sd);

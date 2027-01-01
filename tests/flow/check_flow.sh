@@ -2,6 +2,7 @@
 # check_flow.sh SOC [--mutate] [PART ...]: the module that ships, driven like the kernel, the streamer and the hardware drive it
 #   load     check_ko_symbols.sh: every symbol it needs is exported by that kernel.  load.py: load, probe, unload, load again,
 #            with the default parameters and with the ones the firmware passes; nothing it took may be left
+#   unload   unload.py (T31): rmmod after streams: every clock off, in the order of stock, no register access after that
 #   restart  restart.py: every later stream start sets the hardware like the first one
 #   calls    calls.py (T10, T20, T31): every call in every state of the stream, stock module against ours; a second program during a stop
 #   picture  picture.py: day, night, warm light, dark: the same registers and sensor writes as the stock module
@@ -12,7 +13,7 @@
 # FLOW_DIR = keep the builds there.  FLOW_MUTANTS = another list.
 set -u
 soc=${1:?soc}; shift; mut=; [ "${1:-}" = --mutate ] && { mut=1; shift; }; 
-case $soc in t23|t40|t41|t32|t33) all="load restart picture" ;; t10|t20) all="load restart calls picture shipped" ;; *) all="load restart calls picture" ;; esac
+case $soc in t23|t40|t41|t32|t33) all="load restart picture" ;; t10|t20) all="load restart calls picture shipped" ;; *) all="load unload restart calls picture" ;; esac
 parts=${*:-$all}; case $soc in t10|t20|t32|t33) frames="--frames 12" ;; t40) frames="--frames 14" ;; t23|t31) frames="--frames 20" ;; *) frames= ;; esac
 N=flow_$soc; H=$(cd "$(dirname "$0")" && pwd); D=${FLOW_DIR:-}; U=$(echo "$soc" | tr a-z A-Z)
 [ -n "$D" ] || { D=$(mktemp -d "${TMPDIR:-/tmp}/flow.XXXXXX") || exit 1; trap 'rm -rf "$D"' EXIT; }
@@ -41,6 +42,7 @@ part() {	# PART DIR
 		CROSS_COMPILE=$(cat "$2/cross") sh "$H/../check_ko_symbols.sh" "$2/Module.symvers" "$2/tx-isp.ko" &&
 			python3 "$H/load.py" "$soc" "$2" "$H/params_$soc.txt" --known "$H/known.txt" &&
 			python3 "$H/load.py" "$soc" "$2" "$H/params_$soc.txt" --known "$H/known.txt" --opts "$fw" ;;
+	unload) python3 "$H/unload.py" "$soc" "$2" "$kit/sensor.bin" ;;
 	restart) python3 "$H/restart.py" "$soc" "$2" "$kit/sensor.bin" ;;
 	calls) python3 "$H/calls.py" "$soc" "$D/stock" "$2" "$kit/sensor.bin" ;;
 	picture) python3 "$H/picture.py" "$soc" "$D/stock" "$2" "$kit/sensor.bin" $frames ;;

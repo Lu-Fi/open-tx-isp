@@ -4,6 +4,14 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2027-01-01: T31: all ISP clocks are off after the unload (openimp #2732)
+
+- cgu_isp, csi and after a stream also isp stayed on after rmmod. Now every clock goes off in the order of stock (csi, isp, cgu_isp), but only
+  after the last register access of the removes: an access to a block without its clock hangs the bus.
+- The driver reads the clock registers back and prints one line at the unload.
+- New part `unload` of `t31_flow_check`: clock handles like the 3.10 kernel, rmmod after 0, 1 and 3 streams, red for an open gate, another order
+  or a late register access. Emulator only; the reload on a camera is owed.
+
 ## 2027-01-01: T10, T20: the flow tests notice more real faults (openimp #2682)
 
 - Tests only. Earlier faults of the driver were put back one at a time to see whether the flow tests notice them. What was missing is added:

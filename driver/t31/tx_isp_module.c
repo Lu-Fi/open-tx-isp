@@ -4286,6 +4286,21 @@ bool is_valid_kernel_pointer(const void *ptr)
 }
 
 
+static bool t31_core_clks_on;	/* cgu_isp and isp of the isp-m0 clock array are on */
+
+/* Last register access of isp-m0 is done: its two clocks off, isp before cgu_isp like stock (openimp #2732) */
+void t31_core_clks_off(struct tx_isp_subdev *sd)
+{
+    int i;
+
+    if (!t31_core_clks_on)
+        return;
+    t31_core_clks_on = false;
+    for (i = sd->clks ? (int)sd->clk_num - 1 : -1; i >= 0; i--)
+        if (sd->clks[i])
+            private_clk_disable(sd->clks[i]);
+}
+
 /* ispcore_activate_module - Fixed to match our actual struct layouts */
 int ispcore_activate_module(struct tx_isp_dev *isp_dev)
 {
@@ -4338,6 +4353,7 @@ int ispcore_activate_module(struct tx_isp_dev *isp_dev)
                             private_clk_enable(clk_array[i]);
                         }
                     }
+                    t31_core_clks_on = true;
 
                     isp_dev->cgu_isp = clk_count > 0 ? clk_array[0] : NULL;
                     isp_dev->isp_clk = clk_count > 1 ? clk_array[1] : NULL;
@@ -7388,19 +7404,41 @@ extern void tisp_deinit_free(void);
 extern void tx_isp_core_daynight_cancel(void);
 void tx_isp_free_irq(struct tx_isp_irq_info *irq_info);
 
-static void tx_isp_put_clk_handle(struct clk **clkp)
+static void t31_forget_clk_alias(struct clk **clkp)
 {
-    struct clk **owned = ourISPdev ? ourISPdev->sd.clks : NULL;
-    struct clk *clk = *clkp;
+    struct clk **owned = ourISPdev->sd.clks;
     unsigned int i;
+
+    for (i = 0; owned && i < ourISPdev->sd.clk_num; i++)
+        if (owned[i] == *clkp)
+            *clkp = NULL;
+}
+
+/* Clocks of the first stream start (tx_isp_configure_clocks()): off and given back */
+static void t31_stream_clk_off(struct clk **clkp)
+{
+    struct clk *clk = *clkp;
 
     *clkp = NULL;
     if (IS_ERR_OR_NULL(clk))
         return;
-    for (i = 0; owned && i < ourISPdev->sd.clk_num; i++)
-        if (owned[i] == clk)
-            return;
+    private_clk_disable(clk);
     clk_put(clk);
+}
+
+/* Read back what the unload left: a set bit 23 / 25 of CLKGR0 is a closed gate, bit 27 of ISPCDR a stopped divider */
+static void t31_clks_report(void)
+{
+    void __iomem *cpm = ioremap(0x10000000, 0x1000);
+    u32 gate, div;
+
+    if (!cpm)
+        return;
+    gate = readl(cpm + T31_CPM_CLKGR0);
+    div = readl(cpm + T31_CPM_ISPCDR);
+    iounmap(cpm);
+    printk(KERN_INFO "tx-isp-t31: unloaded, clocks isp %s, csi %s, cgu_isp %s (clkgr0 %08x ispcdr %08x)\n",
+           gate & BIT(23) ? "off" : "ON", gate & BIT(25) ? "off" : "ON", div & BIT(27) ? "off" : "ON", gate, div);
 }
 
 static void tx_isp_exit(void)
@@ -7427,22 +7465,11 @@ static void tx_isp_exit(void)
         tisp_code_destroy_tuning_node();
         pr_info("*** ISP M0 TUNING DEVICE NODE DESTROYED ***\n");
 
-        /* Clean up clocks properly using Linux Clock Framework */
-        if (ourISPdev->isp_clk) {
-            pr_info("[CLK] Module cleanup: Disabling ISP clock\n");
-            clk_disable_unprepare(ourISPdev->isp_clk);
-            pr_info("[CLK] Module cleanup: ISP clock disabled\n");
-        }
-        /* The vendor clk_get() kzallocs every handle.  cgu_isp/isp/csi come
-         * either from tx_isp_configure_clocks() (own handles, put here) or
-         * alias the isp-m0 subdev's clock array, which the core remove
-         * releases.  cgu_isp and csi were never put. */
-        tx_isp_put_clk_handle(&ourISPdev->cgu_isp);
-        tx_isp_put_clk_handle(&ourISPdev->isp_clk);
-        tx_isp_put_clk_handle(&ourISPdev->csi_clk);
-
-        /* Note: CGU_ISP and VIC clocks managed locally, no storage in device struct */
-        pr_info("Additional clocks cleaned up\n");
+        /* The clocks stay on until the last remove below has run: the removes touch registers, and an access to a
+         * block without its clock hangs the bus.  Handles that alias the isp-m0 clock array go with it. */
+        t31_forget_clk_alias(&ourISPdev->cgu_isp);
+        t31_forget_clk_alias(&ourISPdev->isp_clk);
+        t31_forget_clk_alias(&ourISPdev->csi_clk);
 
         /* Clean up I2C infrastructure */
         cleanup_i2c_infrastructure(ourISPdev);
@@ -7523,6 +7550,11 @@ static void tx_isp_exit(void)
         platform_device_unregister(&tx_isp_csi_platform_device);
         pr_info("tx_isp_exit: unregister isp-m0 (core)\n");
         platform_device_unregister(&tx_isp_core_platform_device);
+        /* nothing touches a register of the ISP or the CSI from here on; order as stock: csi, isp, cgu_isp */
+        t31_stream_clk_off(&ourISPdev->csi_clk);
+        t31_stream_clk_off(&ourISPdev->isp_clk);
+        t31_stream_clk_off(&ourISPdev->cgu_isp);
+        t31_clks_report();
         pr_info("*** PLATFORM SUBDEVICES UNREGISTERED ***\n");
 
         /* *** CRITICAL: Cleanup subdev platform drivers *** */

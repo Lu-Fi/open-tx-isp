@@ -204,6 +204,7 @@
 #define T31_CPM_VPUCDR 0x30
 #define T31_CPM_CPPSR 0x34
 #define T31_CPM_CPSPPR 0x38
+#define T31_CPM_ISPCDR 0x80
 #define T31_CPM_SRBC 0xc4
 /* mscaler channel block at 0x9800 + ch * 0x100 */
 #define MSCA_CH_OUT 0x100

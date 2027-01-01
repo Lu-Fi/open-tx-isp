@@ -99,3 +99,6 @@ t10 shipped|the colour matrix does not follow the light (openimp #246)|tx_isp_t2
 t20 restart|memory is asked for with interrupts off (openimp #1449)|sdk/source/apical-isp/tx-isp-core-tuning.c|apical_isp_nr_reapply(table, GFP_ATOMIC);|apical_isp_nr_reapply(table, GFP_KERNEL);|may sleep
 t20 restart|an interrupt nobody acknowledged counts as handled (openimp #1123)|sdk/source/tx-isp-interrupt.c|return IRQ_NONE;|return IRQ_HANDLED;|interrupt storm
 t20 shipped|the colour matrix does not follow the light (openimp #246)|tx_isp_t20_firmware.c|	awb_process_light_source(awb_fsm);|	(void)awb_fsm;|RED 804
+t31 unload|the CSI clock of the insmod stays on (openimp #2732)|tx_isp_csi.c|if (csi_raw_state_get(csi_dev) >= 2) {|if (0) {|still on: csi
+t31 unload|the clocks of the core go off before the removes (openimp #2732)|tx_isp_module.c|        t31_forget_clk_alias(&ourISPdev->cgu_isp);|        t31_core_clks_off(&ourISPdev->sd); t31_stream_clk_off(&ourISPdev->isp_clk);|order:
+t31 unload|the clocks of the first stream start stay on (openimp #2732)|tx_isp_module.c|        t31_stream_clk_off(&ourISPdev->cgu_isp);||still on: cgu_isp

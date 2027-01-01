@@ -4627,6 +4627,8 @@ err_undo:
 
 
 /* Core remove function */
+void t31_core_clks_off(struct tx_isp_subdev *sd);	/* tx_isp_module.c */
+
 int tx_isp_core_remove(struct platform_device *pdev)
 {
     void *core_dev = platform_get_drvdata(pdev);
@@ -4655,6 +4657,7 @@ int tx_isp_core_remove(struct platform_device *pdev)
 
         platform_set_drvdata(pdev, NULL);
         isp_core_tuning_deinit(core_dev);
+        t31_core_clks_off(&isp_dev->sd);
         /* OEM tx_isp_core_remove: tx_isp_subdev_deinit of the core subdev
          * (its cgu_isp/isp clock handles and mem region). */
         tx_isp_subdev_deinit(&isp_dev->sd);
