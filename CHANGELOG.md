@@ -53,6 +53,18 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - T33: the lens shading follows the gain (strength 0x5050) and the colour temperature (mesh table) as stock does, unless the
   bin sets the top bypass bit 0x08 (`t33_lsc_tgain_update`, `t33_lsc_ct_update`; openimp #2703). Before, both stayed at the
   values of the start. The white balance and CCM differences of #2703 were faults of the test, see `tests/flow/cam32.py`.
+  T33L cv2005 camera (.122), first start in steady light: both modules reach the same white balance within 2 s; the bin of that
+  board sets the bypass bit, so its shading does not change.
+- T32: the colour temperature reaches CCM, LSC, BCSH and CLM after the exposure of the same frame (`awbc_ct_work`), as in the
+  event queue of stock. Before, BCSH asked for its register write in a frame only when both counters met, which the wrong order
+  prevented: 0xf064..0xf0f0 stayed at the values of the last bin load (openimp #2702).
+- T32: the output clip 0x14054 / 0x14010 is written at the start as `lib_tisp_init` does, before only with the first day / night
+  switch. T32 and T33: a first start with the night bin gives the grey picture at once; the request
+  was dropped when the ISP did not run yet (openimp #2702).
+- T32: new parameter `csc_bin_mode` (default 0 = as before, BT.601 for BCSH / CLM like the stock module of 2026-02, openimp #1331).
+  1 takes the colour space of the tuning bin as the stock module of 2026-06 (3de22982) does.
+- #2704 (exposure after loading the same bin) was a fault of the test: a 200 ms timeout of the sensor thread fired between two
+  frames. `t32_flow_check` / `t33_flow_check` load the same bin again and start once at night; no known differences are left.
 
 ## 2027-01-01: tests: flow tests for T32 and T33 (openimp #2682, tests only)
 

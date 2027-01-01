@@ -35,6 +35,7 @@ clka_name NULL
 clkl_name NULL
 clks_name NULL
 clkv_name NULL
+csc_bin_mode 0
 direct_mode 0
 dn_vis 0
 dn_vis_bg 0
