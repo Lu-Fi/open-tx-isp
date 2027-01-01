@@ -16,6 +16,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 - `tests/t32_oracle/run.sh` counted a mutant that hit the time limit (rc 124, often only because the host was busy) as detected. Such a mutant is now run again alone with a five times larger limit: exit 0 is "NOT detected" (red), a mutant that still does not end stays in the crash-only list. New guard `t32_mut_verdict_2677_check` (fake mutants: slow once, never ends, clean detection). `t32_ccm_oracle` still passes, 21/21. No driver change.
 
+## 2027-01-01: tests: 106 T32 host oracles of code that no module builds are removed (openimp #2183)
+
+- The T32 and T33 modules include 130 of the lifted `driver/t32/tx_isp_t32_*.h` headers (compiler dependency
+  output of both real module builds). 106 of the 422 single-function T32 oracles tested only headers that neither
+  module includes; they are removed with their configuration, Makefile targets and 19 helper scripts. No driver
+  change, the modules are byte-identical. The other oracles stay until the decision on the flow tests.
+
 ## 2026-12-31: tests: the defog cost test plants its third mutant again (openimp #2692)
 
 - `t33_defogcost_host` stopped with "mutation text not found" after the filter loops were changed for #1322. The same mutant (a range check in
