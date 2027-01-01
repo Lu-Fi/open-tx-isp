@@ -21,3 +21,18 @@ t41 load|a platform driver stays|-|platform_driver_unregister||RED load
 t41 load|a register region stays|-|__release_region||RED load
 t41 picture|demosaic reload without its gain (openimp #2666)|tx_isp_t41_recovered.c|return tisp_dmsc_all_reg_refresh(channel, info && info[2] <= (16U << 16) ? info[2] : 0);|return ((int32_t (*)(uint32_t))(uintptr_t)tisp_dmsc_all_reg_refresh)(channel);|RED 0a0
 t41 picture|white balance gets the shifted exposure (openimp #2669)|tx_isp_t41_recovered.c|t41_native_awb_exposure(gain, ev_plain)|t41_native_awb_exposure(gain, (uint32_t)min_t(uint64_t, exposure, UINT_MAX))|RED state awb
+t32 load|an exported function without a body (openimp #1166, #1600, #1601)|tx_isp_t32_core.c|<end>|extern void flow_gone(void); void *flow_ref(void) { return flow_gone; } EXPORT_SYMBOL(flow_ref);|unresolved
+t32 load|an interrupt is not given back|-|free_irq||RED load
+t32 load|memory is not given back|-|kfree||RED load
+t32 load|a device node stays|-|misc_deregister||RED load
+t33 load|an exported function without a body (openimp #1166, #1600, #1601)|tx_isp_t32_core.c|<end>|extern void flow_gone(void); void *flow_ref(void) { return flow_gone; } EXPORT_SYMBOL(flow_ref);|unresolved
+t33 load|an interrupt is not given back|-|free_irq||RED load
+t33 load|memory is not given back|-|kfree||RED load
+t33 load|a device node stays|-|misc_deregister||RED load
+t32 picture|AE zones from the wrong buffer|tx_isp_t32_stats.h|(((v >> 4) & 3) << 12)|((v & 3) << 12)|RED exposure
+t32 picture|white balance zones from the wrong buffer|tx_isp_t32_awb.h|idx * T32_AWB_STAT_BUF_BYTES|0 * T32_AWB_STAT_BUF_BYTES|RED 06040
+t32 picture|AE dark quad count shifted by one|tx_isp_t32_stats.h|(q2 >> 2) & 0x3fff|(q2 >> 3) & 0x3fff|RED exposure
+t32 picture|defog statistics shifted by one|tx_isp_t32_defog.h|(w1 << 11|(w1 << 10|RED 320a4
+t32 picture|noise reduction table without the fraction of the gain|tx_isp_t32_rdns.h|t32_rdns_intp8(idx, frac,|t32_rdns_intp8(idx, 0,|RED 2604c
+t32 picture|tone mapping gets no exposure|tx_isp_t32_ctup.c|t32_tmo_ev(ch, (u32)ev, (u32)(ev >> 32), x)|t32_tmo_ev(ch, 0, 0, x)|RED 07480
+t32 picture|white balance gets no exposure|tx_isp_t32_ctup.c|t32_awbc_ev((u32)ev)|t32_awbc_ev(0)|RED 06040

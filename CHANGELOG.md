@@ -9,6 +9,16 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `t33_defogcost_host` stopped with "mutation text not found" after the filter loops were changed for #1322. The same mutant (a range check in
   every filter step) now goes into the new loop. 3 of 3 mutants are noticed. No driver change.
 
+## 2027-01-01: tests: flow tests for T32 and T33 (openimp #2682, tests only)
+
+- New targets `t32_flow_check` and `t33_flow_check`, part of `make check`: module loads and unloads, a later stream start sets the hardware like
+  the first one, and 60 frames (day, night, warm light, dark) through the stock module and ours with the same registers and sensor writes.
+  About 90 s (T32) and 105 s (T33) with the build.
+- T32 is compared with the SDK firmware 3de22982, the reference of the driver. That module is built for kernel 4.4.94, so its structure offsets and
+  sensor driver come from the kit (`stock-offs.txt`, `stock-sensor.ko`).
+- `tests/flow/cam32.py` holds the calls of the 2.x library and the statistics of these chips, `mxhook.c` runs the MXU2 instructions.
+- Known differences are listed with their issue: #2702, #2703, #2704. `t32_flow_mutate`: seven planted faults of the driver and four of the load.
+
 ## 2026-12-31: T40: night mode works after a streamer restart (openimp #2690)
 
 - After a stream restart at night the picture ran with the day settings but without colour, and setting night mode again did nothing
