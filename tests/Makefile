@@ -6266,6 +6266,12 @@ CHECK_TARGETS += t40_night_restart_2690_check
 t40_night_restart_2690_check:
 	sh ./check_t40_night_restart_2690.sh --mutate
 
+# openimp #2691: the same for T41
+.PHONY: t41_night_restart_2691_check
+CHECK_TARGETS += t41_night_restart_2691_check
+t41_night_restart_2691_check:
+	sh ./check_t41_night_restart_2691.sh --mutate
+
 # openimp #2607: T40 CSC of an application ends with the session, BCSH block and getter
 .PHONY: t40_csc_session_2607_check
 CHECK_TARGETS += t40_csc_session_2607_check

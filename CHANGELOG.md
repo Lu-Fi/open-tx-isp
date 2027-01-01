@@ -37,6 +37,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 - `t33_aecost_host` stopped at its first mutant with "fatal error: ../common/tx_isp_ae_start.h" because the mutant copy of the T32 headers had no `common` directory next to it. The copy now includes `driver/common`. The test ends with 5 of 5 mutants detected. No driver change.
 
+## 2027-01-01: T41: night mode works after a streamer restart (openimp #2691)
+
+- After a stream restart at night the picture stayed in day mode with colour, and night mode set again did nothing until day was set once.
+  The stock module has the same fault, the fix is beyond vendor (`docs/BEYOND_VENDOR.md`).
+- Cause: the mode word kept "night" over the end of the session while the new session loads the day settings. The mode now starts as day
+  with every session; night mode set before or after the stream start is applied.
+- Test: `check_t41_night_restart_2691` (9 mutants); the restart flow of T41 has no known night fault any more.
+
 ## 2026-12-31: tests: the defog cost test plants its third mutant again (openimp #2692)
 
 - `t33_defogcost_host` stopped with "mutation text not found" after the filter loops were changed for #1322. The same mutant (a range check in
