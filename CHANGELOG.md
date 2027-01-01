@@ -24,7 +24,7 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - After a stream restart in night mode the gain cap and the anti-flicker table came from the night tables of the bin (jxf23: 16.0 x
   instead of 15.3 x, 9 steps instead of 7), stock keeps the ones of the day tables in both modes. Every start now begins on the day
   tables and then goes through the normal switch to night. Whole flow in the emulator, 257 steps with 6 restarts: exposure different in
-  84 steps before, in none now; registers equal. No camera test yet.
+  84 steps before, in none now; registers equal. T21 camera (jxf23), night, two restarts: cap 126 -> 128 -> 128 before, 126 each time now.
 
 ## 2026-12-31: T21: static defect pixel correction can be switched off again (openimp #2695)
 
@@ -33,7 +33,8 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-31: T21: the exposure follows the mains frequency after a frame rate change (openimp #2694)
 
 - A frame rate change before the first anti-flicker setting kept the table of the bin (30 fps): 338 instead of 281 lines at 15 fps, so dark
-  bands were possible under 50 Hz light. The driver starts with 50 Hz like stock, T23 and T31. No camera test yet.
+  bands were possible under 50 Hz light. The driver starts with 50 Hz like stock, T23 and T31. T21 camera (jxf23, sensor at 12 fps, 10 ms =
+  169 lines): 338 / 675 / 1013 lines only before, 506 as well now.
 
 ## 2026-12-31: T21: the first picture after boot has the right white balance (openimp #2693)
 
