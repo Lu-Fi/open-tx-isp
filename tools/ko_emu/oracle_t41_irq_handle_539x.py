@@ -10,6 +10,8 @@ thread, others).  The handlers are trapped on both sides, logged with their argu
 Compared: the return value, the ordered call log, and every byte of the data region after the call.
 Not generated (ours has guards the vendor does not have): pointers outside kernel memory, a NULL ops table (the
 vendor dereferences it).  Ours writes notes for its first 16 calls (not logged).
+Beyond vendor (openimp #2747, docs/BEYOND_VENDOR.md): no handler reported a source (every answer 0, or none called):
+stock says 1 (handled), ours must say 0 (not ours).  Only isp_irq_handle, only the return value; counted.
 Coverage: all vendor instructions of both functions must have run.
 --mutate K (1..4): OUR side gets a changed input or handler answer; every mutant must show mismatches.
 """
@@ -39,9 +41,9 @@ class Side:
     def trap(self, i):
         e = self.e; k = len(self.log)
         self.log.append((i, e.get_reg(UC_MIPS_REG_A0), e.get_reg(UC_MIPS_REG_A1), e.get_reg(UC_MIPS_REG_A2) if self.c["fn"] == FNS[0] else 0))
-        r = self.c["rets"]; return r[k % len(r)]
+        r = self.c["rets"]; self.ans.append(r[k % len(r)] & M); return r[k % len(r)]
     def run(self, c, mem=None, rets=None):
-        e = self.e; self.c = dict(c, rets=rets or c["rets"]); self.log = []
+        e = self.e; self.c = dict(c, rets=rets or c["rets"]); self.log = []; self.ans = []
         e.write(KVA, mem or c["mem"])
         r = e.call(c["fn"], c["irq"], KVA + OWN + 0x84)
         return (r.stop, e.get_reg(UC_MIPS_REG_V0), tuple(self.log), e.read(KVA, KSZ))
@@ -82,7 +84,7 @@ def main():
     ap = argparse.ArgumentParser(); ap.add_argument("vendor"); ap.add_argument("ours")
     ap.add_argument("--n", type=int, default=600); ap.add_argument("--seed", type=int, default=41); ap.add_argument("--show", type=int, default=4)
     ap.add_argument("--mutate", type=int, default=0)
-    a = ap.parse_args(); rnd = random.Random(a.seed); V = Side(a.vendor, True); O = Side(a.ours, False); bad = 0; ran = 0
+    a = ap.parse_args(); rnd = random.Random(a.seed); V = Side(a.vendor, True); O = Side(a.ours, False); bad = 0; ran = 0; nosrc = 0
     for n in range(a.n):
         c = gen(rnd, n); mem = rets = None
         if a.mutate:
@@ -92,6 +94,8 @@ def main():
         rv = V.run(c); ro = O.run(c, mem, rets); ran += 1
         if a.mutate: rv = rv[:-1] + (delta(c["mem"], rv[-1]),); ro = ro[:-1] + (delta(mem or c["mem"], ro[-1]),)
         if rv[0] is not None: sys.exit("oracle: the vendor function stopped in case %d: %s" % (n, rv[0]))
+        if c["fn"] == FNS[0] and not any(V.ans) and rv[1] == 1:
+            nosrc += 1; rv = (rv[0], 0) + rv[2:]                                          # no source: IRQ_NONE on purpose
         if rv != ro:
             bad += 1
             if bad <= a.show and not a.mutate:
@@ -103,9 +107,9 @@ def main():
     for f in FNS:
         for x in range(V.va[f], V.va[f] + V.size[f], 4):
             if x not in V.seen: left.append("%s+%x" % (f, x - V.va[f]))
-    print("oracle_t41_irq_handle_539x: %d cases, %d mismatches; vendor insns run %d/%d; never run: %s" % (a.n, bad, len(V.seen), tot,
+    print("oracle_t41_irq_handle_539x: %d cases, %d mismatches; without a source (ours 0, stock 1) %d; vendor insns run %d/%d; never run: %s" % (a.n, bad, nosrc, len(V.seen), tot,
           " ".join(left[:24]) or "-"))
-    sys.exit(1 if bad or left else 0)
+    sys.exit(1 if bad or left or not nosrc else 0)
 
 
 if __name__ == "__main__":

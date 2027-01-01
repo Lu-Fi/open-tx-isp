@@ -6,6 +6,8 @@ ours (OUR_T41_O = tx_isp_t41_recovered.o, tests/t41_recovered_o.sh) in Unicorn, 
   ISR:   isp_vic_interrupt_service_routine(sd, irq) with VIC status bits 0..3 only (frame done, counters) and the
          frame-done GPIO step (vendor 0x4cd4..0x4d54): table u16 vic + 0x3d4 [0..9] GPIO (0xff ends), [10..19] level,
          armed by vic + 0x400.  Compared: return value, call log (GPIO, level, printf), sd / vic / register blocks.
+         Beyond vendor (openimp #2747, docs/BEYOND_VENDOR.md): no unmasked status bit at all: stock returns 1, ours must
+         return 0; only the return value of that case, counted.
   ioctl: tx_isp_unlocked_ioctl(file, 0xc004548e / 0xc004548f, arg) (vendor 0x147f8 / 0x16128): 42 bytes copied
          from user space, sd = *(*(file + 136) + 48), sd->notify (+128)(sd, 0x100000c / 0x100000d, buf).  Compared:
          return value ($v0), call log (copy, notify with the 42 bytes, printf with the strings).
@@ -123,7 +125,7 @@ def main():
     tb = V.e.symaddr[ISR] - 0x4bd4                                       # .text load address of the vendor module
     if V.e.symaddr[IOC] - tb != 0x144b4: sys.exit("oracle: not the a7149dfe vendor module (%s at %#x)" % (IOC, V.e.symaddr[IOC] - tb))
     seen = set(); V.e.uc.hook_add(UC_HOOK_CODE, lambda uc, ad, sz, ud: seen.add(ad - tb), None, tb + RANGES[0][0], tb + RANGES[-1][1])
-    rnd = random.Random(a.seed); bad = 0; cov = {}
+    rnd = random.Random(a.seed); bad = 0; nosrc = 0; cov = {}
     for n in range(a.n):
         isr = n % 3 != 2
         c = gen_isr(rnd) if isr else gen_ioctl(rnd)
@@ -133,6 +135,8 @@ def main():
         k = ("isr" if isr else "ioctl") + ("+err" if any(x[0] == "print" for x in rv[2]) else
                                             "+gpio" if any(x[0] in ("gpio", "notify") for x in rv[2]) else "")
         cov[k] = cov.get(k, 0) + 1
+        if isr and c["irq"] == c["irqno"] and not (c["regs"][0x1e0 // 4] & ~c["regs"][0x1e8 // 4] | c["regs"][0x1e4 // 4] & ~c["regs"][0x1ec // 4]) and rv[1] == 1:
+            nosrc += 1; rv = (rv[0], 0) + rv[2:]                                # no source: IRQ_NONE on purpose
         if rv != ro:
             bad += 1
             if bad <= 3:
@@ -141,10 +145,10 @@ def main():
                       [str(rv[i])[:300] for i in d], [str(ro[i])[:300] for i in d]))
     want = set(ad for lo, hi in RANGES for ad in range(lo, hi, 4))
     miss = sorted(want - seen)
-    print("oracle_t41_gpio_1717: %d cases, %d mismatches; vendor GPIO insns run %d/%d; never run: %s; coverage %s" % (
-        a.n, bad, len(want & seen), len(want), " ".join("%x" % x for x in miss[:12]) or "-",
+    print("oracle_t41_gpio_1717: %d cases, %d mismatches; without a source (ours 0, stock 1) %d; vendor GPIO insns run %d/%d; never run: %s; coverage %s" % (
+        a.n, bad, nosrc, len(want & seen), len(want), " ".join("%x" % x for x in miss[:12]) or "-",
         " ".join("%s:%d" % kv for kv in sorted(cov.items()))))
-    sys.exit(1 if bad else 0)
+    sys.exit(1 if bad or not nosrc else 0)
 
 
 if __name__ == "__main__":

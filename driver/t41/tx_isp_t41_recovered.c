@@ -14654,8 +14654,10 @@ int32_t isp_irq_handle(int32_t irq_no, void *irq_info_arg)
                    slot, subdev, core_ops, core_ops->interrupt);
         /* no source in any block: IRQ_NONE, so a line that stays up ends as "nobody cared", not as an endless interrupt */
         ret = core_ops->interrupt(subdev, irq_no, NULL);
-        if (ret == IRQ_WAKE_THREAD || (ret && result == IRQ_NONE))
+        if (ret == IRQ_WAKE_THREAD)
             result = ret;
+        else if (ret && result == IRQ_NONE)
+            result = IRQ_HANDLED;
         if (trace_count < 16)
             t41_note(
                    "t41: irq return slot=%u result=%d\n",

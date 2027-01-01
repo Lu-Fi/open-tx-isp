@@ -22,6 +22,7 @@ typedef uint8_t u8;
 #define MODULE_PARM_DESC(...) extern int unused_param
 #define T40C2
 #define ENODATA 61
+#define IRQ_NONE 0
 
 static uint8_t *low;			/* window, device, state, table, IRQ handlers */
 #define WIN_BYTES 0x50000

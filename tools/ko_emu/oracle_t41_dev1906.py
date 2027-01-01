@@ -108,12 +108,18 @@ def diff(v, o, ign=()):
     return out
 
 
+NOSRC = [0]
+
+
 def intended(name, p, v, o):
     """ours on purpose (docs/BEYOND_VENDOR.md #1906), taken out only when it is exactly this:
     mdns: TOP bypass bit 13 set and no register trigger (0xf004 / 0xf008) before the DMA buffers exist; a block without any
           MDNS parameters is refused;  lce: TOP bypass bit 21 set, state word +0x58fc = 4 (curve not run yet), statistics
-          handled by our frame worker, not by event 14"""
+          handled by our frame worker, not by event 14;
+    isr: no unmasked status bit (both acknowledge words written as 0): stock returns 1, ours 0 (openimp #2747)"""
     if "stop" in v or "stop" in o: return
+    if name == "isr" and v["ret"] == 1 and v["vregs"][0x1f0:0x1f8] == bytes(8):
+        v["ret"] = 0; NOSRC[0] += 1
     if name == "mdns":
         if o["ret"] == M - 21 and not any(p[0x13f00:0x13f00 + 1562]): o.update(v); return
         if o["regs"].get(0x40) == 1 << 13 and v["regs"].get(0xf004) == 1 and v["regs"].get(0xf008) == 1 and not {0xf004, 0xf008} & set(o["regs"]):
@@ -217,6 +223,7 @@ def main():
             if d:
                 fails += 1; who = banks[i][0] if i < len(banks) else i
                 for m in d[:8]: msgs.setdefault(m.split(" stock ")[0], [0, "%s [%s]" % (m, who)]); msgs[m.split(" stock ")[0]][0] += 1
+        if name == "isr": print("isr without a source (ours 0, stock 1): %d" % NOSRC[0])
         print("%s: %d cases %d mismatches" % (name, n, fails)); bad += fails
         for k, (c, m) in list(msgs.items())[:o.show]: print("   %dx %s" % (c, m))
         if o.mutants and not fails:

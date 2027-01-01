@@ -45,6 +45,7 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - New part "shipped": the module parameters and switches of the image, judged by the values that are reached.
 - All ten chips: a module parameter, /proc node, device or class that is registered twice is refused as the kernel does it, and the test is red (openimp #2744).
 - T31, T40, T41, T32 / T33 (IVDC): an interrupt handler that finds no source says so (IRQ_NONE), so a line that stays up no longer hangs the CPU (openimp #2747). Beyond stock.
+  T41: an unknown answer of a block is passed on as "handled" as in stock. The T41 oracles accept the one case without a source, count it and stay strict for the rest.
 - T23: white balance set by hand is written at once, also while the picture is black (openimp #2748).
 - Tested in the emulator against the stock modules; no camera.
 
