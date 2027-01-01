@@ -117,6 +117,30 @@ def second(s):
 class Waits(Exception): pass
 
 
+def twice(s):
+    """T10, T20: another program stops the stream while the stop of channel 0 waits for its writer (openimp #1949, #2743).  When it has to wait for a
+    lock it goes on after the first stop.  Then one more start, a frame and a stop: the registers must be those of two stops one after the other."""
+    k = s.k; s.start(); q = random.Random(7); st = s.scene(q, s.c['w'], s.c['h'], .05, 5000, *s.expo())[0]; s.frame(0, st); base = k.snap(); r = []
+    for inside in (0, 1):
+        k.restore(base); held = set(); came = [0]
+        other = lambda: k.nested(k.r32(k.fd['tx-isp'][0] + k.o['file_operations.unlocked_ioctl']), k.fd['tx-isp'][1], s.io['off'], k.user + 0x8000)
+        def lock(m, *_):
+            if came[0] == 1 and m in held: came[0] = 3; k.e.uc.reg_write(UC_MIPS_REG_RA, ko_emu.STUB); return 0          # ends the nested call here
+            held.add(m); return 0
+        def sleep(*_):
+            if inside and not came[0]:
+                came[0] = 1; x = k.snap(), set(held); other()
+                if came[0] == 3: k.restore(x[0]); held.clear(); held.update(x[1])          # it waits for a lock: nothing of it has happened yet
+                else: came[0] = 2
+            return 0
+        k.trap('mutex_lock', lock); k.trap('mutex_unlock', lambda m, *_: held.discard(m) or 0); k.trap('usleep_range', sleep); k.busy = 3
+        s.io_('framechan0', s.FS['off'], 1); k.busy = 0
+        if came[0] != 2: other()
+        if inside and not came[0]: raise Stopped('the stop did not wait for the writer')
+        k.run_work(); k.close('framechan0'); s.io_('tx-isp', s.io['on'], 0, 0); s.chan(); s.frame(1, st); s.io_('tx-isp', s.io['off'], 0, 0); k.run_work(); r.append(s.state()[0])
+    return ['%#x: %#x, with both at once %#x' % (a, r[0].get(a, 0), r[1].get(a, 0)) for a in sorted({*r[0], *r[1]}) if r[0].get(a, 0) != r[1].get(a, 0)]
+
+
 def main():
     soc, sd, d, binf = sys.argv[1:5]; C = cam(soc); show = '--show' in sys.argv; t = time.time(); bad = total = text = 0; ok = known(soc); used = set()
     V = C(soc, sd, binf, STOCK); O = C(soc, d, binf); calls = table(O)
@@ -148,6 +172,9 @@ def main():
     print('%s: %d calls in 6 states, %d wrong, %.0f s' % (soc, total, bad, time.time() - t), flush=True)
     for w in ok:
         if tuple(w) not in used: print('%s: RED row of calls_known.txt not needed any more: %s' % (soc, ' | '.join(w[:3]))); bad += 1
+    if soc in ('t10', 't20'):
+        x = twice(C(soc, d, binf)); bad += len(x)
+        if x: print('%s: RED two programs stop channel 0 at once: %s' % (soc, '; '.join(x[:6])))
     n, p, b = second(C(soc, d, binf)); total = len(b)
     for x in b[:12]: print('%s: RED %s by another program during the stop (%s): %s' % ((soc, x[0], x[1]) + (x[2][:200],)))
     print('%s: %d stops with a call of another program in between (%d places), %d wrong, %.0f s' % (soc, n, p, total, time.time() - t)); return int(bool(bad or b))

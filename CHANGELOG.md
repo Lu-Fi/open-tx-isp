@@ -10,6 +10,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - A changed copy now stops at its first difference and runs at most 2000 random cases; all 23 changed copies are noticed, the latest at case 118 of the random cases (most at case 2 or 3). The original still runs all 20000 cases and every IQ bin.
 - The run takes about 2 minutes on a busy host (original run 96 s, 23 changed copies a few seconds each).
 
+## 2027-01-01: T10, T20: the flow test notices two programs that stop the same channel at once (openimp #2743)
+
+- Tests only. The frame writer of the model is busy for the first reads after a stop, a second program stops the stream in that wait, then one
+  more start, frame and stop: the registers must be those of two stops one after the other. Without the lock of #1949 the writer of channel 0
+  stays on. 3 seconds more per chip.
+
 ## 2027-01-01: T10, T20: stock white balance mode gives the gains of stock (openimp #2740)
 
 Only with `t20_simple_awb=0`; the shipped setting does not use this code.

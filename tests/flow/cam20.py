@@ -100,12 +100,15 @@ class Load20(V4l2, Session):
 
 class Dev20(V4l2, Dev31):
     TABLE = False
-    PY = Dev31.PY + 'refs byno pdevs bank'.split()
+    PY = Dev31.PY + 'refs byno pdevs bank busy'.split()
 
     def hwmodel(self):
         # core +0x134 bits 0..2: the state the ISP has reached, +0x130: the one it was asked for
         # +0xb24, +0xba4 (full picture), +0xc24, +0xca4 (first scaler): bank in use 8..10, bank before 11..13, busy 16
-        self.bank = 0; return {0x13380134: lambda v: v & ~7 | struct.unpack('<I', self.e.uc.mem_read(0x13380130, 4))[0] & 7, **{r: lambda v: self.bank for r in DMASTAT}}
+        self.bank = self.busy = 0; return {0x13380134: lambda v: v & ~7 | struct.unpack('<I', self.e.uc.mem_read(0x13380130, 4))[0] & 7, **{r: lambda v: self.bank | self.writing() << 16 for r in DMASTAT}}
+
+    def writing(self):          # the writer still has to finish its picture for the next self.busy reads
+        self.busy -= self.busy > 0; return int(self.busy > 0)
 
     def node(self, name):
         f, v = self.cnode.get(ALIAS.get(name, name)) or (0, 0)
