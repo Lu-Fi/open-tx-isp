@@ -7,6 +7,7 @@
 #   usage: run.sh <oracle>      e.g. run.sh t32_ccm_oracle
 set -e
 H=$(cd "$(dirname "$0")" && pwd)
+. "$H/mut_verdict.sh"
 D=$H/../../driver/t32
 O=${T32O_OUT:-$H/out}
 CC=${HOSTCC:-cc}
@@ -19,16 +20,18 @@ one() {	# $1 = index, $2 = sed expression; writes $M/$1.msg on failure
 	sed "$2" "$D/$HDR" > "$d/$HDR"
 	if cmp -s "$d/$HDR" "$D/$HDR"; then echo "$NAME: mutation did not apply: $2" > "$M/$1.msg"; return; fi
 	if ! link "$d" "$d/$NAME.mut" 2>/dev/null; then echo "$NAME: mutation does not build: $2" > "$M/$1.msg"; return; fi
-	# exit 0 = not detected; a non-zero exit or the time limit (rc 124: it no longer ends, the original does) = detected
-	# rc 124 / >= 128 (timeout, signal) = died without a compare mismatch: counted, but listed as crash-only below (#282 F5)
-	T32_IQ_DIR="${T32_IQ_DIR:-}" T40_ORACLE_STRICT=0 timeout "$T" "$d/$NAME.mut" >/dev/null 2>&1 && mrc=0 || mrc=$?
-	if [ "$mrc" -eq 0 ]; then
+	# exit 0 = not detected; a non-zero exit = detected; rc 124 (time limit) is run again alone, see mut_settle
+	# rc >= 128 (signal) = died without a compare mismatch: counted, but listed as crash-only below (#282 F5)
+	mrc=$(mut_run "$T" "$d/$NAME.mut")
+	if [ "$mrc" -eq 124 ]; then	# time limit is no verdict (#2677): settled alone after the parallel phase
+		printf '%s\n%s\n' "$d/$NAME.mut" "$2" > "$M/$1.slow"
+	elif [ "$mrc" -eq 0 ]; then
 		echo "$NAME: mutation NOT detected: $2" > "$M/$1.msg"
 	elif [ "$mrc" -eq 132 ] || [ "$mrc" -eq 134 ] || [ "$mrc" -eq 135 ] || [ "$mrc" -eq 136 ] || [ "$mrc" -eq 139 ]; then
 		# SIGILL / SIGABRT / SIGBUS / SIGFPE / SIGSEGV: the original oracle ran the same inputs without a fault, so
 		# the mutated driver code read or wrote outside its tables on an input the reference handled: a detection
 		# by a behaviour difference of the driver code itself, not a crash of the harness (#364); only a time limit
-		# (rc 124: the mutant no longer ends) and other signals (kill, ...) stay listed as crash-only
+		# (rc 124 alone: the mutant no longer ends) and other signals (kill, ...) stay listed as crash-only
 		:
 	elif [ "$mrc" -eq 124 ] || [ "$mrc" -ge 128 ]; then
 		echo "$NAME: mutant $1 detected only by a crash/timeout (rc $mrc): $2" > "$M/$1.crash"
@@ -98,6 +101,7 @@ J=${T32O_JOBS:-4}   # several agents share the host; raise with T32O_JOBS=N
 nm=$(echo "$MUTATIONS" | grep -c .)
 export objs T
 seq 1 "$nm" | nice -n 19 xargs -P "$J" -I{} sh "$H/run.sh" --mut "$NAME" {}
+mut_settle "$M" $((T * 5 + 60))
 if ls "$M"/*.msg >/dev/null 2>&1; then cat "$M"/*.msg | head -n 1; exit 1; fi
 nc=$(ls "$M"/*.crash 2>/dev/null | wc -l)
 [ "$nc" -eq 0 ] || { cat "$M"/*.crash; echo "$NAME: $nc crash-only mutants (T32O_NOCRASH=1 makes this an error)"; [ -z "$T32O_NOCRASH" ] || exit 1; }
