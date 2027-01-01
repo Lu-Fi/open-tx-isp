@@ -19,6 +19,8 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - The six bring-up switches in the interrupt and state machine path are gone from the trace build too, and the four `T20STREAM`
   log lines per stream start and a lock call without effect (ioctl number outside its range). Release build: only the two functions
   with the log lines and the lock call change.
+- The last four functions that looked lifted are written plainly: registration of the VIC and CSI parts, start / stop of a frame
+  writer (same register writes as stock 0x10464), contrast by gain (3 million random inputs give the same value as before).
 
 ## 2027-01-01: T10, T20: the ISP module loads again (openimp #2744)
 

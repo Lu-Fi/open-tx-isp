@@ -434,23 +434,20 @@ static const struct media_entity_operations csi_media_ops = {
 int register_tx_isp_csi_device(struct platform_device *pdev, struct v4l2_device *v4l2_dev)
 {
 	struct tx_isp_subdev_platform_data *pdata = pdev->dev.platform_data;
-	struct tx_isp_csi_driver *csd = NULL;
-	struct resource *res = NULL;
-	struct v4l2_subdev *sd = NULL;
-	struct media_pad *pads = NULL;
-	struct media_entity *me = NULL;
+	struct tx_isp_csi_driver *csd;
+	struct resource *res;
+	struct v4l2_subdev *sd;
+	struct media_entity *me;
 	int ret = ISP_SUCCESS;
 
-	if(!pdata){
+	if (!pdata) {
 		v4l2_err(v4l2_dev, "The platform_data of csi is NULL!\n");
-		ret = -ISP_ERROR;
-		goto exit;
-	};
-	csd = (struct tx_isp_csi_driver *)kzalloc(sizeof(*csd), GFP_KERNEL);
-	if(!csd){
-		v4l2_err(v4l2_dev, "Failed to allocate sensor device\n");
-		ret = -ISP_ERROR;
-		goto exit;
+		return -ISP_ERROR;
+	}
+	csd = kzalloc(sizeof(*csd), GFP_KERNEL);
+	if (!csd) {
+		v4l2_err(v4l2_dev, "Failed to allocate the csi device\n");
+		return -ISP_ERROR;
 	}
 	csd->pdata = pdata;
 	csd->dev = &pdev->dev;
@@ -461,14 +458,13 @@ int register_tx_isp_csi_device(struct platform_device *pdev, struct v4l2_device 
 		ret = -ENXIO;
 		goto mem_region_failed;
 	}
-	res = request_mem_region(res->start,
-			res->end - res->start + 1, dev_name(&pdev->dev));
+	res = request_mem_region(res->start, resource_size(res), dev_name(&pdev->dev));
 	if (!res) {
 		v4l2_err(v4l2_dev, "Not enough memory for resources\n");
 		ret = -EBUSY;
 		goto mem_region_failed;
 	}
-	csd->base = ioremap(res->start, res->end - res->start + 1);
+	csd->base = ioremap(res->start, resource_size(res));
 	if (!csd->base) {
 		v4l2_err(v4l2_dev, "Unable to ioremap registers!\n");
 		ret = -ENXIO;
@@ -476,36 +472,34 @@ int register_tx_isp_csi_device(struct platform_device *pdev, struct v4l2_device 
 	}
 	csd->res = res;
 	sd = &csd->sd;
-	pads = csd->pads;
 	me = &sd->entity;
 
 	v4l2_subdev_init(sd, &csi_subdev_ops);
 	sd->internal_ops = &csi_internal_ops;
 	strlcpy(sd->name, "TX-ISP-CSI-SUBDEV ", sizeof(sd->name));
 
-	sd->grp_id = pdata->grp_id ;	/* group ID for isp subdevs */
+	sd->grp_id = pdata->grp_id;	/* group ID for isp subdevs */
 	v4l2_set_subdevdata(sd, csd);
 
-	pads[TX_ISP_PAD_SOURCE].flags = MEDIA_PAD_FL_SOURCE;
-	pads[TX_ISP_PAD_LINK].flags = MEDIA_PAD_FL_SINK;
+	csd->pads[TX_ISP_PAD_SOURCE].flags = MEDIA_PAD_FL_SOURCE;
+	csd->pads[TX_ISP_PAD_LINK].flags = MEDIA_PAD_FL_SINK;
 
 	me->ops = &csi_media_ops;
-//	me->parent = v4l2_dev->mdev;
-	ret = media_entity_init(me, TX_ISP_PADS_NUM, pads, 0);
-	if (ret < 0){
+	ret = media_entity_init(me, TX_ISP_PADS_NUM, csd->pads, 0);
+	if (ret < 0) {
 		v4l2_err(v4l2_dev, "Failed to init media entity!\n");
 		ret = -ISP_ERROR;
 		goto entity_init_failed;
 	}
 	ret = v4l2_device_register_subdev(v4l2_dev, sd);
-	if (ret < 0){
+	if (ret < 0) {
 		v4l2_err(v4l2_dev, "Failed to register csi-subdev!\n");
 		ret = -ISP_ERROR;
 		goto register_failed;
 	}
 
 	ret = isp_csi_init_clk(csd);
-	if(ret < 0){
+	if (ret < 0) {
 		v4l2_err(v4l2_dev, "Failed to init isp's clks!\n");
 		ret = -ISP_ERROR;
 	}
@@ -515,10 +509,9 @@ register_failed:
 entity_init_failed:
 	iounmap(csd->base);
 ioremap_failed:
-	release_mem_region(res->start, res->end - res->start + 1);
+	release_mem_region(res->start, resource_size(res));
 mem_region_failed:
 	kfree(csd);
-exit:
 	return ret;
 }
 

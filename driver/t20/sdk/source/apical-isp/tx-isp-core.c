@@ -331,27 +331,14 @@ static int isp_set_buffer_address_vflip_enable(struct tx_isp_frame_channel *chan
 
 static int isp_enable_dma_transfer(struct tx_isp_frame_channel *chan, int onoff)
 {
-	frame_chan_vdev_t *video = &chan->video;
-	struct v4l2_format *output = &(video->attr.output);
-	unsigned int regw = 0xb00;
-	//unsigned int primary;
-	//printk("^~^ %s[%d] index = %d onoff = %d ^~^\n",__func__, __LINE__, video->index, onoff);
-	switch (output->fmt.pix.pixelformat) {
-		case V4L2_PIX_FMT_NV12:
-		case V4L2_PIX_FMT_NV21:
-			if (onoff)
-				APICAL_WRITE_32(regw + 0xa4 + 0x100*(video->index), 0x02);// axi_port_enable set 1, frame_write_cancel set 0.
-			else
-				APICAL_WRITE_32(regw + 0xa4 + 0x100*(video->index), 0x03);// axi_port_enable set 1, frame_write_cancel set 0.
+	unsigned int fmt = chan->video.attr.output.fmt.pix.pixelformat;
+	unsigned int writer = 0xb00 + 0x100 * chan->video.index;	/* frame writer of the channel */
+	/* bit 1: AXI port on, bit 0: cancel the frame write */
+	unsigned int value = onoff ? 0x02 : 0x03;
 
-		default:
-			if (onoff)
-				APICAL_WRITE_32(regw + 0x24 + 0x100*(video->index), 0x02);// axi_port_enable set 1, frame_write_cancel set 0.
-			else
-				APICAL_WRITE_32(regw + 0x24 + 0x100*(video->index), 0x03);// axi_port_enable set 1, frame_write_cancel set 0.
-			//printk("[%s]dma enable(0x%08x is wrote 0x%08x)\n",onoff ? "on":"off",regw + 0x100*(video->index), primary);
-			break;
-	}
+	if (fmt == V4L2_PIX_FMT_NV12 || fmt == V4L2_PIX_FMT_NV21)
+		APICAL_WRITE_32(writer + 0xa4, value);	/* UV plane */
+	APICAL_WRITE_32(writer + 0x24, value);		/* Y or the packed plane */
 	return 0;
 }
 

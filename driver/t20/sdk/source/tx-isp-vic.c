@@ -418,38 +418,34 @@ static const struct file_operations isp_vic_frd_fops ={
 int register_tx_isp_vic_device(struct platform_device *pdev, struct v4l2_device *v4l2_dev)
 {
 	struct tx_isp_subdev_platform_data *pdata = pdev->dev.platform_data;
-	struct tx_isp_vic_driver *vsd = NULL;
-	struct resource *res = NULL;
-	struct v4l2_subdev *sd = NULL;
-	struct media_pad *pads = NULL;
-	struct media_entity *me = NULL;
+	struct tx_isp_vic_driver *vsd;
+	struct resource *res;
+	struct v4l2_subdev *sd;
+	struct media_entity *me;
 	struct proc_dir_entry *proc;
 	int ret;
 
-	if(!pdata){
-		v4l2_err(v4l2_dev, "The platform_data of csi is NULL!\n");
-		ret = -ISP_ERROR;
-		goto exit;
-	};
-	vsd = (struct tx_isp_vic_driver *)kzalloc(sizeof(*vsd), GFP_KERNEL);
-	if(!vsd){
-		v4l2_err(v4l2_dev, "Failed to allocate sensor device\n");
-		ret = -ISP_ERROR;
-		goto exit;
+	if (!pdata) {
+		v4l2_err(v4l2_dev, "The platform_data of vic is NULL!\n");
+		return -ISP_ERROR;
+	}
+	vsd = kzalloc(sizeof(*vsd), GFP_KERNEL);
+	if (!vsd) {
+		v4l2_err(v4l2_dev, "Failed to allocate the vic device\n");
+		return -ISP_ERROR;
 	}
 	vsd->pdata = pdata;
 	vsd->dev = &pdev->dev;
 
 	res = platform_get_resource(pdev, IORESOURCE_MEM, 0);
-	if(res){
-		res = request_mem_region(res->start,
-				res->end - res->start + 1, dev_name(&pdev->dev));
+	if (res) {
+		res = request_mem_region(res->start, resource_size(res), dev_name(&pdev->dev));
 		if (!res) {
 			v4l2_err(v4l2_dev, "Not enough memory for resources\n");
 			ret = -EBUSY;
 			goto mem_region_failed;
 		}
-		vsd->base = ioremap(res->start, res->end - res->start + 1);
+		vsd->base = ioremap(res->start, resource_size(res));
 		if (!vsd->base) {
 			v4l2_err(v4l2_dev, "Unable to ioremap registers!\n");
 			ret = -ENXIO;
@@ -458,35 +454,33 @@ int register_tx_isp_vic_device(struct platform_device *pdev, struct v4l2_device 
 	}
 	vsd->res = res;
 	sd = &vsd->sd;
-	pads = vsd->pads;
 	me = &sd->entity;
 
 	v4l2_subdev_init(sd, &vic_subdev_ops);
 	strlcpy(sd->name, "TX-ISP-VIC-SUBDEV ", sizeof(sd->name));
 
-	sd->grp_id = pdata->grp_id ;	/* group ID for isp subdevs */
+	sd->grp_id = pdata->grp_id;	/* group ID for isp subdevs */
 	v4l2_set_subdevdata(sd, vsd);
 
-	pads[TX_ISP_PAD_SOURCE].flags = MEDIA_PAD_FL_SOURCE;
-	pads[TX_ISP_PAD_LINK].flags = MEDIA_PAD_FL_SINK;
+	vsd->pads[TX_ISP_PAD_SOURCE].flags = MEDIA_PAD_FL_SOURCE;
+	vsd->pads[TX_ISP_PAD_LINK].flags = MEDIA_PAD_FL_SINK;
 
 	me->ops = &vic_media_ops;
-//	me->parent = v4l2_dev->mdev;
-	ret = media_entity_init(me, TX_ISP_PADS_NUM, pads, 0);
-	if (ret < 0){
+	ret = media_entity_init(me, TX_ISP_PADS_NUM, vsd->pads, 0);
+	if (ret < 0) {
 		v4l2_err(v4l2_dev, "Failed to init media entity!\n");
 		ret = -ISP_ERROR;
 		goto entity_init_failed;
 	}
 	ret = v4l2_device_register_subdev(v4l2_dev, sd);
-	if (ret < 0){
+	if (ret < 0) {
 		v4l2_err(v4l2_dev, "Failed to register vic-subdev!\n");
 		ret = -ISP_ERROR;
 		goto register_failed;
 	}
 
 	ret = isp_vic_init_clk(vsd);
-	if(ret < 0){
+	if (ret < 0) {
 		/*
 		 * openimp #1098: the SDK logged this and returned success with
 		 * vsd->clks NULL and clk_num set, so the first clock switch
@@ -497,7 +491,7 @@ int register_tx_isp_vic_device(struct platform_device *pdev, struct v4l2_device 
 		goto clk_failed;
 	}
 
-	/* creat the node of printing isp info */
+	/* /proc/jz/isp/vic/isp_vic_frd */
 	proc = jz_proc_mkdir("vic");
 	if (!proc) {
 		vsd->proc_vic = NULL;
@@ -514,14 +508,13 @@ clk_failed:
 register_failed:
 	media_entity_cleanup(me);
 entity_init_failed:
-	if(vsd->base)
+	if (vsd->base)
 		iounmap(vsd->base);
 ioremap_failed:
-	if(res)
-		release_mem_region(res->start,res->end - res->start + 1);
+	if (res)
+		release_mem_region(res->start, resource_size(res));
 mem_region_failed:
 	kfree(vsd);
-exit:
 	return ret;
 }
 

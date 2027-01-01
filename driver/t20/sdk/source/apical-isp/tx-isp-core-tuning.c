@@ -2176,6 +2176,14 @@ static inline int apical_isp_awb_cwf_s_shift(struct tx_isp_core_device *core, st
 	return ret;
 }
 
+/* user value 0..255 on a line through (0, 0), (128, mid), (255, just below 255) */
+static unsigned int t20_tune_around(unsigned int value, unsigned int mid)
+{
+	if (value < 128)
+		return value * mid / 128;
+	return mid + (0xff - mid) * (value - 128) / 128;
+}
+
 static inline int apical_isp_sat_s_control(struct tx_isp_core_device *core, struct v4l2_control *control)
 {
 	struct video_device *video = core->tun;
@@ -2204,7 +2212,7 @@ static inline int apical_isp_sat_s_control(struct tx_isp_core_device *core, stru
 	}
 
 	/* the amended value */
-	value = value < 128 ? (value * mid_node / 128) : (mid_node + (0xff - mid_node) * (value - 128) / 128);
+	value = t20_tune_around(value, mid_node);
 
 set_saturation_val:
 	api.type = TSCENE_MODES;
@@ -2244,7 +2252,7 @@ static inline int apical_isp_bright_s_control(struct tx_isp_core_device *core, s
 	}
 
 	/* the amended value */
-	value = value < 128 ? (value * mid_node / 128) : (mid_node + (0xff - mid_node) * (value - 128) / 128);
+	value = t20_tune_around(value, mid_node);
 
 set_bright_val:
 	api.type = TSCENE_MODES;
@@ -2255,85 +2263,53 @@ set_bright_val:
 	return ret;
 }
 
+/* The contrast of the IQ bin depends on the gain: nodes of {gain in 1x, mid value}, 0xff ends the list. */
+static unsigned int t20_contrast_at_gain(unsigned char (*node)[2], unsigned int value, unsigned int gain_x32)
+{
+	unsigned int lo, hi, v_lo, v_hi;
+	int i;
+
+	if (node[0][0] == 0xff)
+		return value;
+
+	for (i = 0; i < CONTRAST_CURVES_MAXNUM; i++)
+		if (node[i][0] == 0xff || (node[i][0] << 5) >= gain_x32)
+			break;
+	/* above the last node; #1956: stock reads behind the array when all ten are used */
+	if (i == CONTRAST_CURVES_MAXNUM || node[i][0] == 0xff)
+		return t20_tune_around(value, node[i - 1][1]);
+	if (i == 0)
+		return t20_tune_around(value, node[0][1]);
+
+	lo = node[i - 1][0] << 5;
+	hi = node[i][0] << 5;
+	v_lo = t20_tune_around(value, node[i - 1][1]);
+	v_hi = t20_tune_around(value, node[i][1]);
+	return ((gain_x32 - lo) * v_hi + (hi - gain_x32) * v_lo) / (hi - lo);
+}
+
 static inline int apical_isp_contrast_s_control(struct tx_isp_core_device *core, struct v4l2_control *control)
 {
-	struct video_device *video = core->tun;
-	image_tuning_vdrv_t *tuning = video_get_drvdata(video);
+	image_tuning_vdrv_t *tuning = video_get_drvdata(core->tun);
 	TXispPrivParamManage *param = core->param;
-	struct v4l2_mbus_framefmt *mbus = &core->vin.mbus;
-	unsigned char (*curves)[2] = NULL;
-	unsigned int value = 128;
-	int x1, x2;
-	unsigned int y1,y2,v1,v2;
-	unsigned int total_gain;
-	apical_api_control_t api;
-	int i = 0;
-	unsigned char status = 0;
+	unsigned int value = tuning->ctrls.contrast->val & 0xff;
 	int reason = 0;
-	int ret = ISP_SUCCESS;
 
-	if(mbus->code == V4L2_MBUS_FMT_YUYV8_1X16){
-		return ret;
+	if (core->vin.mbus.code == V4L2_MBUS_FMT_YUYV8_1X16)
+		return ISP_SUCCESS;
+
+	if (param) {
+		int mode = tuning->ctrls.daynight == ISP_CORE_RUNING_MODE_DAY_MODE ?
+			TX_ISP_PRIV_PARAM_DAY_MODE : TX_ISP_PRIV_PARAM_NIGHT_MODE;
+		/* sum of the log2 gains (5 fraction bits) -> linear gain x 32 */
+		unsigned int gain = math_exp2(stab.global_sensor_analog_gain + stab.global_sensor_digital_gain +
+			stab.global_isp_digital_gain, 5, 5);
+
+		value = t20_contrast_at_gain(param->customer[mode].contrast, value, gain);
 	}
 
-	value = tuning->ctrls.contrast->val & 0xff;
-
-	if(param == NULL)
-		goto set_contrast_val;
-	/* total_gain format 27.5; for example, the value is 170, is '101.01010'b, is 2^5 + (10 / 32), is 32.2125x */
-	total_gain =  stab.global_sensor_analog_gain  + stab.global_sensor_digital_gain + stab.global_isp_digital_gain;
-
-	total_gain = math_exp2(total_gain,5,5);
-
-	if(tuning->ctrls.daynight == ISP_CORE_RUNING_MODE_DAY_MODE){
-		curves = param->customer[TX_ISP_PRIV_PARAM_DAY_MODE].contrast;
-	}else{
-		curves = param->customer[TX_ISP_PRIV_PARAM_NIGHT_MODE].contrast;
-	}
-
-	/* When curve[0][0] == 0xff, the curves is invalid. */
-	if(curves[0][0] != 0xff){
-		for(i = 0; i < CONTRAST_CURVES_MAXNUM; i++){
-			if((curves[i][0] == 0xff) || ((curves[i][0] << 5) >= total_gain))
-				break;
-		}
-		/*
-		 * #1956: with all nodes used and the gain above the last one the
-		 * loop ends at i == CONTRAST_CURVES_MAXNUM; stock then reads
-		 * curves[10] behind the array.  Take the last node.
-		 */
-		if(i == CONTRAST_CURVES_MAXNUM || curves[i][0] == 0xff){
-			x1 = i - 1;
-			x2 = i - 1;
-		}else{
-			x2 = i;
-			x1 = x2 - 1 < 0 ? 0 : x2 - 1;
-		}
-
-		if(x1 == x2){
-			y1 = curves[x1][1];
-			value = value < 128 ? (value * y1 / 128) : (y1 + (0xff - y1) * (value - 128) / 128);
-		}else{
-			y1 = curves[x1][1];
-			y2 = curves[x2][1];
-			v1 = value < 128 ? (value * y1 / 128) : (y1 + (0xff - y1) * (value - 128) / 128);
-			v2 = value < 128 ? (value * y2 / 128) : (y2 + (0xff - y2) * (value - 128) / 128);
-
-			x1 = curves[x1][0];
-			x2 = curves[x2][0];
-			x1 = x1 << 5;
-			x2 = x2 << 5;
-
-			value = ((total_gain - x1) * v2 + (x2 - total_gain) * v1) / (x2 - x1);
-		}
-	}
-set_contrast_val:
-	api.type = TSCENE_MODES;
-	api.dir = COMMAND_SET;
-	api.id = CONTRAST_STRENGTH_ID;
-	api.value = value;
-	status = apical_command(api.type, api.id, api.value, api.dir, &reason);
-	return ret;
+	apical_command(TSCENE_MODES, CONTRAST_STRENGTH_ID, value, COMMAND_SET, &reason);
+	return ISP_SUCCESS;
 }
 
 static inline int apical_isp_resolution_s_control(struct tx_isp_core_device *core, struct v4l2_control *control)
@@ -2433,7 +2409,7 @@ static inline int apical_isp_sharp_s_control(struct tx_isp_core_device *core, st
 	}
 
 	/* the amended value */
-	value = value < 128 ? (value * mid_node / 128) : (mid_node + (0xff - mid_node) * (value - 128) / 128);
+	value = t20_tune_around(value, mid_node);
 
 set_sharpness_val:
 	api.type = TSCENE_MODES;
