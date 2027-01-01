@@ -69,6 +69,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   (stock 2.87, off 3.41). Price: the picture runs past the final value by 3.4-4.5 % in the mean (limit 5 %), largest single step 10.4 %
   (stock 14.3 %, off 2.1 %). Exposure rows, steady light and noise not worse. Measured with the code before the size change.
   The defaults stay 0.
+## 2027-01-01: T41: picture controls end with the session (openimp #2705)
+
+- Brightness, contrast, saturation, hue and a manual colour matrix (`SetCCMAttr`) stayed in the picture after the program that set them had
+  ended, while the getters answered with the default. Stock keeps them in the block state that is freed with the session; now ours resets them
+  there too. Values set before the stream start still count.
+- Found in a camera run (contrast 255 of one program in the pictures of the next). Emulator proof against stock; test: restart flow of T41, step `user`.
+
 ## 2027-01-01: T41: night mode works after a streamer restart (openimp #2691)
 
 - After a stream restart at night the picture stayed in day mode with colour, and night mode set again did nothing until day was set once.
