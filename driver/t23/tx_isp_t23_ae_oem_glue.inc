@@ -963,6 +963,11 @@ static void t23_aelift_start(void)
 	}
 	if (!ret && resume)
 		t23_aelift_state_copy(false);
+	/* stock: a frame rate set before the stream start keeps its limit, its only tiziano_ae_init ran before (#2739) */
+	if (!ret && !resume && regtrace_t23_sensor_fps_request) {
+		T23_AE_WORDS(oem_tisp_ae_ctrls)[7] = T23_AE_WORDS(oem_sensor_ctrl)[11];
+		T23_AE_WORDS(oem_tisp_ae_ctrls)[23] = T23_AE_WORDS(oem_sensor_ctrl)[21];
+	}
 	if (!ret && fresh && t23_ae_session_keep)
 		t23_aelift_session_keep(same && t23_aelift_last[0] && t23_aelift_last[1] && carry[0] ? carry : NULL);
 	/* #1462: a fresh start rebuilt the gain blocks at their init gain; the first gain / EV event must reach them */
