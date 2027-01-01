@@ -1,14 +1,14 @@
 /* mxhook.c: the MXU2 instructions of a T32 / T33 module in the emulator, as a hook in C.  A T32 frame has 270000 of them, 13 s
  * with the hook of tools/ko_emu/mxu2_uc.py.  That file still decodes the words (cam32.py, class Fast) and tests/t32_oracle/mxu2/t32_mxu2.h
- * holds what each one does; here is only the loop between them and Unicorn. */
+ * holds what each one does; here is only what lies between them and Unicorn. */
 #include <stdio.h>
 #include "../t32_oracle/mxu2/t32_mxu2.h"
 struct ent { int32_t kind, op, es, d, s, t, r, imm; };	/* one per code word; kind: enum below, 0 = not ours */
-enum { NONE, OP3, SHI, AND, OR, BSEL, SHUF, Z, MF, MT, REPI, INSF, LI, LOAD, STORE, LOADX, STOREX, BRANCH, SRLRI, MINU, BAD };
+enum { NONE, OP3, SHI, AND, OR, BSEL, SHUF, Z, MF, MT, REPI, INSF, LI, LOAD, STORE, LOADX, STOREX, SRLRI, MINU, BAD };
 typedef void uc;
 int (*reg_read)(uc *, int, void *), (*reg_write)(uc *, int, const void *), (*mem_read)(uc *, uint64_t, void *, uint64_t),
 	(*mem_write)(uc *, uint64_t, const void *, uint64_t), (*emu_stop)(uc *);
-int R0, RPC;			/* Unicorn's numbers of $0 and the program counter */
+int R0;				/* Unicorn's number of $0 */
 struct mod { struct ent *tab; uint32_t lo, n; mx_v vr[33]; uint64_t count; };
 
 static uint32_t g(uc *u, int r) { uint32_t v = 0; reg_read(u, R0 + r, &v); return v; }
@@ -47,34 +47,17 @@ static int run(uc *u, struct mod *m, const struct ent *e)
 	return 0;
 }
 
+/* the words themselves are replaced by nop (cam32.py), so the program goes on by itself, in delay slots as well */
 void hook(uc *u, uint64_t addr, uint32_t size, struct mod *m)
 {
-	uint32_t pc = (uint32_t)addr, i;
+	uint32_t i = (ph((uint32_t)addr) - m->lo) >> 2;
 
 	(void)size;
-	for (;;) {
-		const struct ent *e;
-
-		i = (ph(pc) - m->lo) >> 2;
-		if (ph(pc) < m->lo || i >= m->n || !(e = m->tab + i)->kind)
-			break;
-		if (e->kind == BRANCH) {	/* the word behind a branch is ours, so the branch is evaluated here as well */
-			int32_t s = (int32_t)g(u, e->s), t = (int32_t)g(u, e->t);
-			int take = e->op == 0 ? s == t : e->op == 1 ? s != t : e->op == 2 ? s <= 0 : e->op == 3 ? s > 0 : e->op == 4 ? s < 0 : s >= 0;
-
-			if ((take || !e->r) && !run(u, m, e + 1))
-				goto bad;
-			pc += take ? 4 + (uint32_t)e->imm : 8;
-		} else if (e->kind == BAD || !run(u, m, e))
-			goto bad;
-		else
-			pc += 4;
+	if (i < m->n && m->tab[i].kind && !run(u, m, m->tab + i)) {
+		fprintf(stderr, "mxhook: no model for the MXU2 word at %#x, or its memory access failed\n", (uint32_t)addr);
+		emu_stop(u);
 	}
-	if (pc != (uint32_t)addr)
-		reg_write(u, RPC, &pc);
-	return;
-bad:
-	fprintf(stderr, "mxhook: no model for the MXU2 word at %#x, or its memory access failed\n", pc);
-	reg_write(u, RPC, &pc);
-	emu_stop(u);
 }
+
+/* the start of the last block (cam32.py, unaligned()) */
+void block(uc *u, uint64_t addr, uint32_t size, uint32_t *last) { (void)u; (void)size; *last = (uint32_t)addr; }

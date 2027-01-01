@@ -7,21 +7,44 @@ SOC.update(t32=dict(io=T40, sensor='gc4653', w=2560, h=1440, chip={0x3f0: 0x46, 
            t33=dict(io=T40, sensor='cv2005', w=1920, h=1080, chip={0x3003: 0x20, 0x3002: 5}, tag='PRJ008', cap=0x25800))
 
 
+# memcpy and memset as MIPS code: the T32 module of ours copies single words 37000 times a frame.  memcpy of this kernel shares its fault
+# table with copy_from_user, so a source that is not mapped reads as zero: the stock T33 module copies its LDC parameters from address 0
+# (tisp_ldc_t33_init).  beqz n; if src < 4096 clear; words if both are aligned, else bytes; memset at +31 words
+Kseg0.code = struct.pack('<39I',
+    0x10c00016, 0x00801025, 0x2ca81000, 0x15000015, 0x00854025, 0x01064025, 0x31080003, 0x15000009, 0x00000000, 0x8ca80000, 0x24a50004, 0x24c6fffc,
+    0xac880000, 0x14c0fffb, 0x24840004, 0x03e00008, 0x00000000, 0x90a80000, 0x24a50001, 0x24c6ffff, 0xa0880000, 0x14c0fffb, 0x24840001, 0x03e00008,
+    0x00000000, 0xa0800000, 0x24c6ffff, 0x14c0fffd, 0x24840001, 0x03e00008, 0x00000000, 0x10c00005, 0x00801025, 0xa0850000, 0x24c6ffff, 0x14c0fffd,
+    0x24840001, 0x03e00008, 0x00000000)
+Kseg0.native = {'memcpy': NATIVE, 'memset': NATIVE + 4 * 31}
+
+
+def clib(so=[]):
+    """mxhook.c, compiled once"""
+    import unicorn.unicorn_py3.unicorn as uu
+    if not so:
+        with tempfile.TemporaryDirectory() as d:
+            subprocess.run(['cc', '-O2', '-shared', '-fPIC', '-o', d + '/h.so', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'mxhook.c')], check=True); so += [ctypes.CDLL(d + '/h.so'), uu.uclib.uc_hook_add]
+        for n in ('reg_read', 'reg_write', 'mem_read', 'mem_write', 'emu_stop'): ctypes.c_void_p.in_dll(so[0], n).value = ctypes.cast(getattr(uu.uclib, 'uc_' + n), ctypes.c_void_p).value
+        ctypes.c_int.in_dll(so[0], 'R0').value = UC_MIPS_REG_0
+    return so[0]
+
+
+def chook(uc, kind, f, data, a, b):
+    clib(); h = ctypes.c_size_t(); r = clib.__defaults__[0][1](uc._uch, ctypes.byref(h), kind, ctypes.cast(f, ctypes.c_void_p), ctypes.cast(data, ctypes.c_void_p), ctypes.c_uint64(a), ctypes.c_uint64(b))
+    if r: raise Missing('uc_hook_add returns %d' % r)
+    return h
+
+
 class Fast(mxu2_uc.Mxu2):
     """MXU2 with the C hook of mxhook.c: a table with one entry per code word"""
-    K = 'NONE OP3 SHI AND OR BSEL SHUF Z MF MT REPI INSF LI LOAD STORE LOADX STOREX BRANCH SRLRI MINU BAD'.split()
+    K = 'NONE OP3 SHI AND OR BSEL SHUF Z MF MT REPI INSF LI LOAD STORE LOADX STOREX SRLRI MINU BAD'.split()
     O3 = 'ADD SUB MUL MADD DIVU ADDSS ADDUU SUBSS SUBUU SUBSA SUBUA CEQ CLTS CLTU CLEU SLL SRA SRL SRLR'.split()
     ONE = dict(ANDV='AND', ORV='OR', BSELV='BSEL', SHUFV='SHUF', MFCPU='MF', MTCPUS='MT', MTCPUU='MT', REPI='REPI', INSFMXU='INSF', LI='LI', LU1Q='LOAD', SU1Q='STORE', LU1QX='LOADX', SU1QX='STOREX', SRLRI='SRLRI', MINU='MINU')
-    lib = None
 
     def ent(self, a):
-        c = self._classify(a); k = self.K.index
-        if c is None: return None
-        if c[0] == 'br':
-            w = c[1]; o = w >> 26; x = w >> 16 & 31
-            return k('BRANCH'), 4 + (x & 1) if o == 1 else o & 3, 0, 0, w >> 21 & 31, 0 if o == 1 else x, x in (2, 3) if o == 1 else o >= 20, ((w & 0xffff ^ 0x8000) - 0x8000) * 4
-        if c[0] != 'mx': return (k('BAD'),) + (0,) * 7
-        n, f, es = c[1]; op = 0; kind = self.ONE.get(n)
+        w = struct.unpack('<I', self.e.read(a, 4))[0]; c = mxu2_uc.decode(w); k = self.K.index
+        if not c: return (k('BAD'),) + (0,) * 7 if mxu2_uc.looks_mxu2(w) else None
+        n, f, es = c; op = 0; kind = self.ONE.get(n)
         if n in self.O3: kind, op = 'OP3', self.O3.index(n)
         elif n in ('SLLI', 'SRAI', 'SRLI', 'SRARI'): kind, op = 'SHI', ('SLLI', 'SRAI', 'SRLI', 'SRARI').index(n)
         elif n in ('CEQZ', 'CNEZ', 'CLTZ'): kind, op = 'Z', ('CEQZ', 'CNEZ', 'CLTZ').index(n)
@@ -30,26 +53,20 @@ class Fast(mxu2_uc.Mxu2):
         return k(kind or 'BAD'), op, es, f.get('vrd', f.get('rd', 0)), f.get('base', f.get('vrs', f.get('rs', 0))), f.get('index', f.get('vrt', 0)), f.get('vrr', 0), o - 0x400 if o & 0x200 else f.get('imm', o)
 
     def __init__(self, e):
-        import unicorn.unicorn_py3.unicorn as uu
-        self.e = e; uc = e.uc; cls = type(self)
-        if not cls.lib:
-            with tempfile.TemporaryDirectory() as d:
-                subprocess.run(['cc', '-O2', '-shared', '-fPIC', '-o', d + '/h.so', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'mxhook.c')], check=True); L = cls.lib = ctypes.CDLL(d + '/h.so')
-            for n in ('reg_read', 'reg_write', 'mem_read', 'mem_write', 'emu_stop'): ctypes.c_void_p.in_dll(L, n).value = ctypes.cast(getattr(uu.uclib, 'uc_' + n), ctypes.c_void_p).value
-            ctypes.c_int.in_dll(L, 'R0').value = UC_MIPS_REG_0; ctypes.c_int.in_dll(L, 'RPC').value = UC_MIPS_REG_PC
+        self.e = e; uc = e.uc; lib = clib()
         text = [(b, z['sh_size'] & ~3) for i, b in e.secbase.items() for z in (e.elf.get_section(i),) if z['sh_flags'] & 4 and z['sh_size']]
         lo = min(b for b, _ in text); n = max(b + z for b, z in text) - lo >> 2; self.tab = (ctypes.c_int32 * (8 * n))(); hot = []
         for b, z in text:
             for i, w in enumerate(struct.unpack('<%dI' % (z // 4), e.read(b, z))):
-                if mxu2_uc.looks_mxu2(w): hot += [b + 4 * i - 4, b + 4 * i]
-        hot = [a for a in sorted(set(hot)) if (t := self.ent(a)) and (self.tab.__setitem__(slice((a - lo) * 2, (a - lo) * 2 + 8), t) or 1)]
+                if mxu2_uc.looks_mxu2(w): hot.append(b + 4 * i)
+        for a in hot: i = (a - lo) * 2; self.tab[i:i + 8] = self.ent(a); e.write(a, bytes(4))
+        uc.ctl_flush_tb()
         self.mod = ctypes.create_string_buffer(16 + 528 + 8 + 16); ctypes.memmove(self.mod, struct.pack('<QII', ctypes.addressof(self.tab), lo, n), 16); self.hh = []
-        add = uu.uclib.uc_hook_add; first = last = None
+        first = last = None
         for a in hot + [None]:
-            if first is not None and (a is None or a > last + 64):
+            if first is not None and (a is None or a > last + 4096):
                 for k in (0, KSEG0):
-                    h = ctypes.c_size_t(); self.hh.append(h); r = add(uc._uch, ctypes.byref(h), UC_HOOK_CODE, ctypes.cast(cls.lib.hook, ctypes.c_void_p), ctypes.cast(self.mod, ctypes.c_void_p), ctypes.c_uint64(first | k), ctypes.c_uint64(last + 3 | k))
-                    if r: raise Missing('uc_hook_add of the MXU2 hook returns %d' % r)
+                    self.hh.append(chook(uc, UC_HOOK_CODE, lib.hook, self.mod, first | k, last + 3 | k))
                 first = None
             if first is None: first = a
             last = a
@@ -57,17 +74,11 @@ class Fast(mxu2_uc.Mxu2):
     n = property(lambda self: struct.unpack_from('<Q', self.mod, 16 + 528)[0])
 
 
-def lenient(k):
-    """memcpy of this kernel shares its fault table with copy_from_user: a source that is not mapped reads as zero.  The stock T33
-    module copies its LDC parameters from address 0 (tisp_ldc_t33_init)."""
-    k.trap('memcpy', lambda d, s, n, *_: (k.e.write(d, k.e.read(s, n) if s >= 4096 else bytes(n)) if n else None, d)[1]); unaligned(k)
-
-
 def unaligned(k):
     """the kernel completes a word access to an odd address (do_ade in arch/mips/kernel/unaligned.c); the stock T33 module has some.
     Unicorn stops there and loses the program counter, so the start of every block is kept"""
-    uc = k.e.uc; blk = [0]; run = uc.emu_start; G = UC_MIPS_REG_0
-    uc.hook_add(UC_HOOK_BLOCK, lambda u, a, n, ud: blk.__setitem__(0, a))
+    uc = k.e.uc; blk = (ctypes.c_uint32 * 1)(); run = uc.emu_start; G = UC_MIPS_REG_0
+    k.blk = chook(uc, UC_HOOK_BLOCK, clib().block, blk, 1, 0)
 
     def fix(pc):
         """do the access at pc; the address to go on at, or None when it is aligned or no access"""
@@ -105,7 +116,7 @@ class Cam32(Cam):
         uc.hook_add(UC_HOOK_MEM_WRITE, lambda u, acc, a, n, v, ud: uc.mem_write(ISP + 0x1000, bytes(0x7f000)) if v & 15 else None, None, ISP + 0x24, ISP + 0x27)
         # the ISP (+0x24) and the VICs (+0x80024, +0x81024) report the end of their reset at once; a register list is taken at its trigger
         for r in (0x24, 0x80024, 0x81024): uc.hook_add(UC_HOOK_MEM_READ, lambda u, acc, a, n, v, r: self.wr(r, self.rr(r) & ~15), r, ISP + r, ISP + r + 3)
-        if soc == 't33' and self.stock: lenient(self.k)
+        if soc == 't33' and self.stock: unaligned(self.k)
         if soc == 't33': uc.hook_add(UC_HOOK_MEM_READ, lambda *_: self.wr(0, 1), None, ISP, ISP + 3)      # +0: the reset is over
         for t, w in ((0x22010, 0), (0x22014, 32)): uc.hook_add(UC_HOOK_MEM_READ, lambda u, acc, a, n, v, x: self.lists(*x), (t, w), ISP + t, ISP + t + 3)
 
