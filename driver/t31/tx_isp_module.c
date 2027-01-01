@@ -990,6 +990,7 @@ long subdev_sensor_ops_ioctl(struct tx_isp_subdev *sd, unsigned int cmd, void *a
 
     case TX_ISP_EVENT_SENSOR_SET_INPUT: {
         u32 input_index;
+        u32 size; /* not for the caller: its index stays as it is */
         int ret;
 
         if (!arg || !isp_dev)
@@ -1003,7 +1004,7 @@ long subdev_sensor_ops_ioctl(struct tx_isp_subdev *sd, unsigned int cmd, void *a
 
         ret = tx_isp_prepare_registered_sensor(isp_dev,
                                                "subdev_sensor_ops_set_input",
-                                               (u32 *)arg);
+                                               &size);
         if (ret)
             return ret;
 
@@ -5157,9 +5158,9 @@ static long frame_channel_ioctl_locked(struct file *file, unsigned int cmd,
 
         pr_info("Channel %d: Dequeue buffer request\n", channel);
 
-        // Reference waits for completed buffer and returns it
-        // For now, return dummy buffer data using current geometry
-        buffer.index = 0;
+        /* stock 0xcad4: -EINVAL without that buffer, the index is kept */
+        if (buffer.index >= state->buffer_count)
+            return -EINVAL;
         buffer.bytesused = state->sizeimage ? state->sizeimage :
             nv12_sizeimage(state->width ? state->width :
                            (channel == 0 ? TX_ISP_MAX_WIDTH : 640U),
@@ -6657,18 +6658,11 @@ static long tx_isp_unlocked_ioctl(struct file *file, unsigned int cmd, unsigned 
             tx_isp_uapi_sensor_streaming = false;
         return ret;
     }
-    case 0x40045626: {  // VIDIOC_GET_SENSOR_INFO - Simple success response (USERSPACE EXPECTS THIS!)
-        /* CRITICAL: Userspace (libimp) expects this to return 1 for success
-         * The Binary Ninja implementation iterates through subdevs, but our sensor
-         * subdev doesn't have the ioctl handler implemented yet, causing crashes.
-         * Keep the simple stub until sensor ioctl handlers are fully implemented.
-         */
-        int __user *result = (int __user *)arg;
-        if (put_user(1, result)) {
-            pr_err("Failed to update sensor result\n");
+    case 0x40045626: { /* selected sensor input, -1 = none (stock 0xe640) */
+        int input = isp_dev->sensor ? 0 : -1;
+
+        if (copy_to_user(argp, &input, sizeof(input)))
             return -EFAULT;
-        }
-        pr_info("Sensor info request: returning success (1)\n");
         return 0;
     }
     case TX_ISP_SET_FRAME_DROP_CMD:
