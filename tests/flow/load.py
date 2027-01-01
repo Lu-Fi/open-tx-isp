@@ -5,7 +5,7 @@ Checks: init_module returns 0, no oops / WARN / missing kernel function, cleanup
 took (memory, interrupts, clocks, nodes, drivers, io regions), the second load behaves like the first, and every module
 parameter has the default that its own description and PARAMS.txt name.  DIR = output of build_ko.sh."""
 import re, struct, sys, time
-from kmod import Kernel, Missing, Stopped, offsets
+from kmod import ARGS, Kernel, Missing, Stopped, offsets
 
 
 def params(k):
@@ -48,7 +48,13 @@ def main():
     else: k = Kernel(d + '/tx-isp.ko', offsets(d + '/offs.txt'), soc, strict=True)
     pa = params(k)
     if '--drop' in sys.argv: k.trap(sys.argv[sys.argv.index('--drop') + 1], lambda *_: 0)      # planted fault: the call has no effect
-    if '--twice' in sys.argv: n = sys.argv[sys.argv.index('--twice') + 1]; one = k.e.hle[n]; k.e.hle[n] = lambda e: (one(e), one(e))[1]          # planted fault: registered twice
+    if '--twice' in sys.argv:          # planted fault: registered twice
+        n = sys.argv[sys.argv.index('--twice') + 1]; one = k.e.hle[n]
+        def two(e):
+            a = [e.get_reg(x) for x in ARGS]; one(e); e.jump = 0          # the first call may go on in a probe function
+            for x, v in zip(ARGS, a): e.uc.reg_write(x, v)
+            return one(e)
+        k.e.hle[n] = two
     if '--write' in sys.argv:
         open(plist, 'w').write(''.join('%s %s\n' % (n, pa[n][0]) for n in sorted(pa))); print('wrote', plist, len(pa)); return 0
     try: want = dict(l.rstrip('\n').split(' ', 1) for l in open(plist) if l.strip() and l[0] != '#')
