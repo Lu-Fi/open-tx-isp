@@ -10,6 +10,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - A changed copy now stops at its first difference and runs at most 2000 random cases; all 23 changed copies are noticed, the latest at case 118 of the random cases (most at case 2 or 3). The original still runs all 20000 cases and every IQ bin.
 - The run takes about 2 minutes on a busy host (original run 96 s, 23 changed copies a few seconds each).
 
+## 2027-01-01: T10, T20: the ISP module loads again (openimp #2744)
+
+- `isp_clk` was registered twice in the T20 / T10 module. Since #2070 both had a file in sysfs, which refuses the second one,
+  and the module load failed. The unused one in `tx_isp_t20_firmware.c` is gone; the clock uses the other as before.
+- The parameter test (#2070) reads the SDK units too and fails on a double name.
+- Loaded in QEMU on a T20 with kernel 7.4: old module refused, new one loads and shows the value. No camera yet.
+
 ## 2027-01-01: T10, T20: the flow tests notice more real faults (openimp #2682)
 
 - Tests only. Earlier faults of the driver were put back one at a time to see whether the flow tests notice them. What was missing is added:

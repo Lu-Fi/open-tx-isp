@@ -668,9 +668,7 @@ extern struct module __this_module;
 #endif
 #endif
 
-static int isp_clk = 90000000;
-module_param(isp_clk, int, 0444);
-MODULE_PARM_DESC(isp_clk, "isp core clock");
+/* openimp #2744: isp_clk is a parameter of sdk/source/apical-isp/tx-isp-core.c: a second one of that name stops the module load */
 
 /* Temporary bring-up aid: identify the last completed FSM before a
  * recovered handler stalls the non-preemptible T20 kernel. */

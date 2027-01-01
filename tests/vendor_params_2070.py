@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """openimp #2070: every parameter of a stock tx-isp module exists in the open one with the stock permission, so that
 /sys/module/tx_isp_tNN/parameters shows it.  The table is the __param section (name, perm word) of the stock modules;
+No name is registered twice: sysfs refuses the second one and the module does not load (openimp #2744).
 with the modules at hand (VENDOR_KO_DIR, tx-isp-tNN.ko, needs pyelftools) it is read again and compared.
 usage: vendor_params_2070.py [--mutate]"""
 import glob, os, re, struct, sys
@@ -34,9 +35,12 @@ def table(soc):
     return {n.split(':')[0]: int((n.split(':') + ['444'])[1], 8) for n in STOCK[soc].split()}
 
 
+PARAM = re.compile(r'^[ \t]*module_param(?:_named|_array|_array_named|_cb|_string)?\(\s*(\w+)\s*,[^;]*?,\s*(\w+)\s*\);', re.M)
+
+
 def ours(text):
     out = {}
-    for m in re.finditer(r'^[ \t]*module_param(?:_named|_array|_array_named|_cb|_string)?\(\s*(\w+)\s*,[^;]*?,\s*(\w+)\s*\);', text, re.M):
+    for m in PARAM.finditer(text):
         p = m.group(2)
         out[m.group(1)] = 0o444 if p == 'S_IRUGO' else int(p, 8)
     return out
@@ -50,6 +54,9 @@ def check(soc, text):
             err.append('%s %s: no such parameter' % (soc, n))
         elif have[n] != KNOWN.get((soc, n), perm):
             err.append('%s %s: permission %04o, stock %04o' % (soc, n, have[n], perm))
+    if soc in ('t10', 't20'):
+        names = [m.group(1) for m in PARAM.finditer(text)]
+        err += ['%s %s: registered twice, the module does not load' % (soc, n) for n in sorted(set(names)) if names.count(n) > 1]
     if soc == 't32' and not re.search(T32_ONLY_RE, text):
         err.append('t32 streamoff_mode: not a 0444 parameter of the T32 build alone')
     return err
@@ -58,6 +65,8 @@ def check(soc, text):
 def read(soc):
     dirs = (soc, 't20') if soc == 't10' else (soc,)     # T10 is built from the T20 firmware unit
     fs = sorted(f for d in dirs for e in ('c', 'inc', 'h') for f in glob.glob(os.path.join(D, d, '*.' + e)))
+    if soc in ('t10', 't20'):   # the SDK units are part of these modules
+        fs += sorted(glob.glob(os.path.join(D, 't20', 'sdk', '**', '*.c'), recursive=True))
     return ''.join(open(f, errors='replace').read() for f in fs)
 
 
@@ -91,6 +100,7 @@ if '--mutate' in sys.argv:
     for soc, a, b in (('t30', 'module_param(isp_m1_bufs, int, 0444);', 'module_param(isp_m1_bufs, int, 0);'),
                       ('t41', 'ushort, NULL, 0644);', 'ushort, NULL, 0);'),
                       ('t40', 'module_param(clk_name, charp, 0444);', ''),
+                      ('t20', 'module_param(isp_clk, int, S_IRUGO);', 'module_param(isp_clk, int, S_IRUGO);\nmodule_param(isp_clk, int, 0444);'),
                       ('t32', 'module_param(streamoff_mode, int, 0444);', ''),
                       ('t32', '#ifndef TX_ISP_T33\n/* openimp #2649', '/* openimp #2649'),
                       ('t31', 'module_param(isp_memopt, int, S_IRUGO);', 'module_param(isp_memopt, int, 0644);')):
@@ -98,5 +108,5 @@ if '--mutate' in sys.argv:
         if a not in t or not check(soc, t.replace(a, b)):
             print('vendor_params_2070: mutant survived: ' + a)
             sys.exit(1)
-    print('vendor_params_2070: 6 mutants killed')
+    print('vendor_params_2070: 7 mutants killed')
 print('vendor_params_2070: ok (%d SoCs, %d stock modules read)' % (len(STOCK), n))
