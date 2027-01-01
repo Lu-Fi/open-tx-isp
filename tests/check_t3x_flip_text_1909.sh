@@ -5,7 +5,7 @@
 # 1) source: t33_info_show takes the byte from t32_tx_os_tisp_g_hv_flip and the text from
 #    t32_info_flip_text, no t33_hw_flip_mode; the oracle-checked t32_isp_info_base keeps the same rule;
 # 2) host: t3x_flip_text_1909_host.c (every byte against the vendor branch chain, real T33 getter);
-# 3) vendor ko (T33_OEM_KO + T33_OBJDUMP set, else skipped): the cited instructions are there;
+# 3) vendor ko (T33_OEM_KO + T33_OBJDUMP or MIPS_OBJDUMP set, else SKIP): the cited instructions are there;
 # --mutate: mutants of the helper and of the source rule must be caught.
 mut=0; [ "$1" = "--mutate" ] && { mut=1; shift; }
 here=$(cd "$(dirname "$0")" && pwd)
@@ -31,7 +31,8 @@ trap 'rm -rf "$tmp"' EXIT
 src "$d" || fail "t33_info_show does not print the MSCA mirror / flip (tisp_g_hv_flip) with t32_info_flip_text"
 host "$d" || { cat "$tmp/out" 2>/dev/null; fail "host test"; }
 res=$(tail -1 "$tmp/out")
-ven="vendor ko skipped"
+ven="vendor ko SKIP (T33_OEM_KO / objdump not set)"
+T33_OBJDUMP=${T33_OBJDUMP:-${MIPS_OBJDUMP:-}}
 if [ -n "$T33_OEM_KO" ] && [ -f "$T33_OEM_KO" ] && [ -n "$T33_OBJDUMP" ]; then
 	a=$("$T33_OBJDUMP" -t "$T33_OEM_KO" | awk '$NF=="isp_info_base"{print $1}')
 	[ -n "$a" ] || fail "no isp_info_base in $T33_OEM_KO"
