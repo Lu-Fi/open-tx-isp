@@ -3,6 +3,7 @@
 #   load     check_ko_symbols.sh: every symbol it needs is exported by that kernel.  load.py: load, probe, unload, load again,
 #            with the default parameters and with the ones the firmware passes; nothing it took may be left
 #   restart  restart.py: every later stream start sets the hardware like the first one
+#   calls    calls.py (T31): every call in every state of the stream, stock module against ours; a second program during a stop
 #   picture  picture.py: day, night, warm light, dark: the same registers and sensor writes as the stock module
 # Everything from outside the repository comes from one directory, <SOC>_FLOW_KIT (make_kit.sh).  Without it the test is red:
 # there is no SKIP, a run without its inputs has not tested anything.
@@ -10,7 +11,7 @@
 # FLOW_DIR = keep the builds there.  FLOW_MUTANTS = another list.
 set -u
 soc=${1:?soc}; shift; mut=; [ "${1:-}" = --mutate ] && { mut=1; shift; }; 
-case $soc in t41|t32|t33) all="load restart picture" ;; *) all="load restart" ;; esac	# picture: T40 and T23 are not finished (openimp #2682)
+case $soc in t41|t32|t33) all="load restart picture" ;; t31) all="load restart calls" ;; *) all="load restart" ;; esac	# picture: T31, T40 and T23 are not finished (openimp #2682)
 parts=${*:-$all}; case $soc in t32|t33) frames="--frames 12" ;; *) frames= ;; esac
 N=flow_$soc; H=$(cd "$(dirname "$0")" && pwd); D=${FLOW_DIR:-}; U=$(echo "$soc" | tr a-z A-Z)
 [ -n "$D" ] || { D=$(mktemp -d "${TMPDIR:-/tmp}/flow.XXXXXX") || exit 1; trap 'rm -rf "$D"' EXIT; }
@@ -22,6 +23,7 @@ for f in linux/Module.symvers linux/scripts/mod/modpost host/bin/mipsel-linux-gc
 done
 case $soc in		# parameters of the images (package/open-tx-isp, board configs)
 t23) fw="direct_mode=0 isp_memopt=1 print_level=1 fast_start=1" ;;
+t31) fw="isp_clk=200000000 print_level=1 isp_memopt=1" ;;
 t40) fw="isp_clk=300000000 print_level=1" ;;
 t41) fw="clk_name=vpll isp_clk=300000000 clka_name=sclka isp_clka=550000000 clks_name=sclka isp_clks=550000000 direct_mode=0 tx_isp_bringup_level=3" ;;
 t32) fw="print_level=1 clk_name=sclka clks_name=sclka clka_name=sclka clkv_name=sclka isp_clk=300000000 isp_clka=600000000 isp_clks=600000000 isp_clkv=600000000" ;;
@@ -36,6 +38,7 @@ part() {	# PART DIR
 			python3 "$H/load.py" "$soc" "$2" "$H/params_$soc.txt" --known "$H/known.txt" &&
 			python3 "$H/load.py" "$soc" "$2" "$H/params_$soc.txt" --known "$H/known.txt" --opts "$fw" ;;
 	restart) python3 "$H/restart.py" "$soc" "$2" "$kit/sensor.bin" ;;
+	calls) python3 "$H/calls.py" "$soc" "$D/stock" "$2" "$kit/sensor.bin" ;;
 	picture) python3 "$H/picture.py" "$soc" "$D/stock" "$2" "$kit/sensor.bin" $frames ;;
 	*) red "no part $1" ;;
 	esac

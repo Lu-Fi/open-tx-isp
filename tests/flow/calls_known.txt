@@ -1,0 +1,28 @@
+# calls.py: what may differ from stock.  SOC | STATE | CALL NODE | open, value, data, registers | REASON
+# STATE and CALL NODE are patterns for the whole text.  open = stock refuses to open the node, ours opens it.  Two refusals with
+# different error numbers count as equal.  A row that is not needed any more is red.
+t31 | loaded|stopped|killed | .* (isp-m0|framechan\d) | open | stock opens these nodes only while a sensor is selected; ours opens them any time, nothing streams then
+t31 | loaded|stopped|killed|refused | .* isp-m0 | registers | the picture controls of ours reach the blocks without a stream: the core stays set up between sessions (docs/BEYOND_VENDOR.md, last close)
+t31 | loaded|selected|stopped|killed|refused | .* framechan\d | registers | ours empties the address FIFO of the channel at every open, so no address of an old program is left in it
+t31 | selected|streaming|stopped|killed|refused | (format|format 0x0|format unknown|get format|queue 0|channel 1 stream on) framechan\d | registers | address FIFO of a fresh channel; a format that the hardware cannot do is refused before a register is written (docs/BEYOND_VENDOR.md)
+t31 | loaded | register tx-isp | registers | ours sets the core up when the sensor registers, stock at the first sensor-on
+t31 | selected | (null )?(sensor on|link on|select none|select 7) tx-isp | registers | core set up earlier, see register
+t31 | streaming | (null )?(sensor off|link off) tx-isp | registers | ours switches the channel and the interrupts off at the link, stock at the sensor; after a whole stop both are off
+t31 | loaded|stopped|killed|refused | denoise buffer.* tx-isp | value|registers | no sensor, so no size to check the buffer against: refused
+t31 | loaded|stopped|killed|refused | (null )?sensor off tx-isp | value | switching off what is off is no error
+t31 | loaded|refused | (null )?link (on|off) tx-isp | value | no sensor, nothing to link: refused
+t31 | loaded|stopped|killed|refused | enum 0 tx-isp | value | no sensor in the list: refused; stock answers 0 and fills in nothing
+t31 | refused | select 0 tx-isp | value | the sensor did not answer, so it is not in the list; stock answers 0 and has none either
+t31 | selected | release tx-isp | value | ours lets go of a selected sensor that does not stream
+t31 | streaming | release unknown tx-isp | value | no sensor of that name: refused
+t31 | .* | unknown ioctl tx-isp | value | ours answers -ENOTTY to a call it does not know
+t31 | selected|streaming|killed|refused | get brightness isp-m0 | data | ours gives the neutral value 128 before the first set, stock 0
+t31 | killed|refused | get fps isp-m0 | data | ours gives the last frame rate, stock 0
+t31 | streaming|killed | get AE luma isp-m0 | data | own exposure control (ae_speed, docs/BEYOND_VENDOR.md)
+t31 | selected|streaming|refused | (format|format 0x0|get format) framechan0 | data | field order word (1, stock 4); before the first format the largest width. No effect on the hardware
+t31 | selected|streaming|refused | format unknown framechan0 | value | a pixel format the hardware does not have is refused
+t31 | selected|refused | buffers 100 framechan0 | data | ours hands out 8 buffers at most, stock 64
+t31 | selected|refused | stream on framechan0 | value | no format and no buffers yet: refused
+t31 | selected|streaming|refused | channel 1 stream on framechan1 | value | no format and no buffers yet: refused
+t31 | selected|refused | stream off framechan0 | value | switching off what is off is no error
+t31 | streaming | (query 0|dequeue) framechan0 | data | ours fills in the size of the picture, stock 0

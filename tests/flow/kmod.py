@@ -137,8 +137,13 @@ class Kernel:
         def rd(u, acc, a, n, v, ud):
             f = self.poll.get(a & 0x1ffffffc)
             if f: p = a & 0x1ffffffc; u.mem_write(p, struct.pack('<I', f(struct.unpack('<I', u.mem_read(p, 4))[0]) & M))
-        for p in self.poll:
-            for k in (0, 0x80000000, 0xa0000000): uc.hook_add(UC_HOOK_MEM_READ, rd, None, p | k, (p | k) + 3)
+        self.polled = set()
+
+        def hook():          # again after more registers were added to self.poll
+            for p in set(self.poll) - self.polled:
+                for k in (0, 0x80000000, 0xa0000000): uc.hook_add(UC_HOOK_MEM_READ, rd, None, p | k, (p | k) + 3)
+            self.polled |= set(self.poll)
+        self.hook_polls = hook; hook()
 
     def hwmodel(self): return {}
 
@@ -267,6 +272,7 @@ class Kernel:
         T('vfree', lambda a, *_: self.free('vmalloc', a))
         T('kvfree', lambda a, *_: self.free('vmalloc' if a in self.res['vmalloc'] else 'kmalloc', a))
         T('kmemdup', lambda p, n, *_: (lambda a: (self.e.write(a, self.e.read(p, n)), a)[1])(self.alloc(n)))
+        T('kstrdup', lambda p, *_: (lambda t: (lambda a: (self.put(a, t), a)[1])(self.alloc(len(t) + 1)))(self.cstr(p)) if p else 0)
         T('__get_free_pages', lambda g, k, *_: self.alloc(4096 << k, 'kmalloc' if g & 0x4000 else 'pages', 4096))        # __GFP_COMP: a large kmalloc of 3.10; T('get_zeroed_page', lambda *_: self.alloc(4096, 'pages', 4096))
         T('free_pages', lambda a, *_: self.free('pages', a))
 
@@ -279,6 +285,8 @@ class Kernel:
         T('mips_dma_map', lambda *_: 0); T('dma_alloc_from_coherent', lambda *_: 0); T('dma_release_from_coherent', lambda *_: 0)
         T('dma_ops_alloc', dma); T('dma_ops_free', lambda d, n, a, *_: self.free('dma', a & ~0x20000000)); T('dma_ops_nop', lambda *_: 0)
         # strings
+        T('__sw_hweight32', lambda v, *_: bin(v).count('1'))
+        self.e.hle['atomic64_add'] = lambda e: (e.write(e.get_reg(ARGS[2]), struct.pack('<Q', struct.unpack('<Q', e.read(e.get_reg(ARGS[2]), 8))[0] + (e.get_reg(ARGS[0]) | e.get_reg(ARGS[1]) << 32) & (1 << 64) - 1)), (0, 0))[1]
         T('strlen', lambda p, *_: len(self.cstr(p))); T('strnlen', lambda p, n, *_: min(n, len(self.cstr(p))))
         cmp = lambda a, b: (a > b) - (a < b)
         T('strcmp', lambda a, b, *_: cmp(self.cstr(a), self.cstr(b))); T('strncmp', lambda a, b, n, _: cmp(self.cstr(a)[:n], self.cstr(b)[:n]))
@@ -339,7 +347,9 @@ class Kernel:
             self.bound[p] = d; pr = self.r32(d + o['platform_driver.probe'])
             return ('jump', pr, p) if pr else 0
 
-        def devreg(p, *_): self.take('platform device', p, key(p)); return bind(p)
+        def devreg(p, *_):
+            if 'device.kobj.name' in o: self.w32(p + o['platform_device.dev'] + o['device.kobj.name'], self.r32(p + o['platform_device.name']))      # dev_name()
+            self.take('platform device', p, key(p)); return bind(p)
 
         def drvreg(d, *_):
             self.take('platform driver', d, 1); n = self.cstr(self.r32(d + o['platform_driver.driver'] + o['device_driver.name']))
@@ -416,7 +426,9 @@ class Kernel:
         T('request_threaded_irq', irq); T('request_irq', lambda n, h, fl, nm: -16 if n in self.res['irq'] else self.take('irq', n, (h, 0, self.stk(1)[0])))
         T('free_irq', lambda n, d, *_: self.give('irq', n))
         # char / misc / proc nodes
-        def misc(p, *_): self.take('misc device', p, self.cstr(self.r32(p + o['miscdevice.name']))); return 0
+        def misc(p, *_):
+            if 'miscdevice.this_device' in o: self.w32(p + o['miscdevice.this_device'], self.raw(1024))
+            self.take('misc device', p, self.cstr(self.r32(p + o['miscdevice.name']))); return 0
         T('misc_register', misc); T('misc_deregister', lambda p, *_: self.give('misc device', p))
 
         # char devices with their own number (the stock module)
@@ -482,7 +494,7 @@ class Kernel:
             T('register_%s_notifier' % n, lambda n, *_: self.take('notifier', n)); T('unregister_%s_notifier' % n, lambda n, *_: self.give('notifier', n))
         T('bus_register_notifier', lambda b, n, *_: self.take('notifier', n)); T('bus_unregister_notifier', lambda b, n, *_: self.give('notifier', n))
         T('kmsg_dump_register', lambda n, *_: self.take('kmsg dumper', n)); T('kmsg_dump_unregister', lambda n, *_: self.give('kmsg dumper', n))
-        T('irq_modify_status', lambda *_: 0); T('irq_to_desc', lambda *_: self.desc); T('__clk_get_name', lambda a, *_: self.r32(a + 4))
+        T('irq_modify_status', lambda *_: 0); T('irq_to_desc', lambda *_: self.desc); T('irq_get_irq_data', lambda *_: self.desc); T('__clk_get_name', lambda a, *_: self.r32(a + 4))
         T('register_shrinker', lambda n, *_: self.take('shrinker', n)); T('unregister_shrinker', lambda n, *_: self.give('shrinker', n))
 
         def nl(*_): a = self.raw(1024); self.take('netlink socket', a); return a
@@ -515,6 +527,7 @@ class Kernel:
         self.log.append(('open', path + ('' if d is not None else ' (absent)')))
         if d is None: return -2
         f = self.raw(512); ino = self.raw(1024); self.take('open file', f, [d, 0])
+        if 'dentry.d_inode' in self.o: q = self.raw(512); self.w32(f + self.o['file.f_path.dentry'], q); self.w32(q + self.o['dentry.d_inode'], ino)
         self.w32(f + self.o['file.f_inode'], ino); self.e.write(ino + self.o['inode.i_size'], struct.pack('<Q', len(d))); return f
 
     def fread(self, f, b, n, off=None):

@@ -1,2 +1,3 @@
 # known faults of the module load test: SOC | text that must be in the red line | issue.  A row that no longer matches is
 # red too, so a fixed fault cannot stay listed.  Only rows with an open issue.
+t31 | clocks still on after the exit: ['cgu_isp', 'csi'] | openimp #2732

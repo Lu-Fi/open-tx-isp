@@ -76,8 +76,8 @@ class Cam(Streamer):
             if not done[0]: tick(self.k.nested)
             return 0                                      # the condition is passed by value: the caller sleeps the full time
         self.k.trap('schedule_timeout', sleep)
-        if self.soc == 't23':                                 # {count (0 = set), id, value, sensor}
-            r, _ = self.k.ioctl('isp-m0', 0xc01056c6, struct.pack('<4I', 0, 0x080000e1, on, 0))
+        if self.soc in ('t23', 't31'):                                 # {count (0 = set), id, value, sensor}; T31 without the sensor
+            r, _ = self.k.ioctl('isp-m0', *((0xc00c56c6, struct.pack('<3I', 0, 0x080000e1, on)) if self.soc == 't31' else (0xc01056c6, struct.pack('<4I', 0, 0x080000e1, on, 0))))
             if r: raise Stopped('day / night control returns %d' % r)
             self.k.run_work(); return
         u = self.k.user; r, _ = self.k.ioctl('isp-m0', 0xc0105435, struct.pack('<4I', 0, 0, 0x08000071, u + 0x100).ljust(0x100, b'\0') + struct.pack('<I', on))
@@ -110,6 +110,7 @@ class Cam(Streamer):
 
 
 def cam(soc):
+    if soc == 't31': from cam31 import Cam31; return Cam31
     if soc not in ('t32', 't33'): return Cam
     from cam32 import Cam32; return Cam32
 

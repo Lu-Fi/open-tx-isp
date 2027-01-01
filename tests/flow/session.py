@@ -36,6 +36,7 @@ class Session(Kernel):
         T('i2c_unregister_device', unreg); T('i2c_verify_client', lambda d, *_: d - o['i2c_client.dev'])
 
         def xfer(a, m, n, *_):
+            if getattr(self, 'dead', 0): return -5          # the sensor does not answer
             ms = [struct.unpack('<3HxxI', self.e.read(m + 12 * i, 12)) for i in range(n)]
             if n == 1:
                 b = self.e.read(ms[0][3], ms[0][2]); r = int.from_bytes(b[:self.c.get('regbytes', 2)], 'big'); v = b[self.c.get('regbytes', 2):]

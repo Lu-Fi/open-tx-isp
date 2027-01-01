@@ -7,6 +7,17 @@ t23 load|a device node stays|-|misc_deregister||RED load
 t23 load|a platform driver stays|-|platform_driver_unregister||RED load
 t23 load|a register region stays|-|__release_region||RED load
 t23 restart|the restart in night mode takes the switches of the day bank (openimp #2686)|tx_isp_t23_core.c|regtrace_t23_source_active_bank != (const unsigned char *)tparams_day) {|0) {|RED 0x133
+t31 load|an exported function without a body (openimp #1166, #1600, #1601)|tx_isp_module.c|<end>|extern void flow_gone(void); void *flow_ref(void) { return flow_gone; } EXPORT_SYMBOL(flow_ref);|unresolved
+t31 load|an interrupt is not given back|-|free_irq||RED load
+t31 load|memory is not given back|-|kfree||RED load
+t31 load|a device node stays|-|misc_deregister||RED load
+t31 load|a platform driver stays|-|platform_driver_unregister||RED load
+t31 load|a register region stays|-|__release_region||RED load
+t31 restart|the colour planes of a frame go to the address of the luma plane|tx_isp_core.c|writel(uv_addr, regs + 0x9984);|writel(y_addr, regs + 0x9984);|RED 0x13309984: stock
+t31 restart|a table of the noise filter without its last word|tx_isp_tuning.c|TP(0x906cc), 0x24|TP(0x906cc), 0x20|RED table mdns_y_sad_ave_slope_array
+t31 calls|QUERYBUF takes any buffer (openimp #2731)|tx_isp_module.c|if (buffer.index >= state->buffer_count)|if (0)|RED selected, query 0
+t31 calls|no sensor is no answer to the selected input (openimp #2731)|tx_isp_module.c|int input = isp_dev->sensor ? 0 : -1;|int input = 0;|RED loaded, get input
+t31 calls|a call during the stop of another program uses the sensor that is gone|tx_isp_module.c|int input = isp_dev->sensor ? 0 : -1;|int input = isp_dev->sensor->sd.module.name ? 0 : -1;|RED get input by another program
 t40 load|an exported function without a body (openimp #1166, #1600, #1601)|tx_isp_t40_recovered.c|<end>|extern void flow_gone(void); void *flow_ref(void) { return flow_gone; } EXPORT_SYMBOL(flow_ref);|unresolved
 t40 load|an interrupt is not given back|-|free_irq||RED load
 t40 load|memory is not given back|-|kfree||RED load

@@ -11,3 +11,21 @@ t33 * 0x133f0144 stock writes the same after a stop (stock module in the same ha
 t33 * 0x133f0148 stock writes the same after a stop (stock module in the same harness)
 t33 * 0x133f0164 stock writes the same after a stop (stock module in the same harness)
 t33 * 0x133f0168 stock writes the same after a stop (stock module in the same harness)
+# T31 and the stock module on the same calls (restart.py, pair).  pair: register in every step, pair-idle: after a stop or a kill,
+# table: data object that both modules have under this name (pattern)
+t31 pair 0x133000b0 interrupt source 16 stays masked (docs/BEYOND_VENDOR.md, t31_isr_enable)
+t31 pair-idle 0x1002300c the CSI stays set up between sessions (docs/BEYOND_VENDOR.md, last close of /dev/tx-isp)
+t31 pair-idle 0x10023010 see 0x1002300c
+t31 table param_*_array* WDR tables: ours fills them when WDR is switched on
+t31 table wdr_* WDR, see param_*
+t31 table *_platform_device id of the device, 0 and -1 name the same single device
+t31 table again_old no gain yet: ours marks it with -1, so the first gain always reaches the blocks (docs/BEYOND_VENDOR.md)
+t31 table total_gain_old see again_old
+t31 table defog_update_paras ours fills it with the first defog statistics
+t31 table ds0_attr output size of channel 0, ours keeps it in the channel
+t31 table tispinfo picture size, ours keeps the height in another variable
+t31 table frame_done_cnt counter of the interrupt handler, not read by a block
+t31 table isp_ch0_pre_dequeue_valid_lines only used with isp_ch0_pre_dequeue_time, which is off
+t31 table isp_clk default of ours is 200 MHz (module parameter), stock 100 MHz
+t31 table sensor_driver reference count of the sensor driver
+t31 table tisp_ae_ctrls manual gain reads 1.0 before the first set, stock 0

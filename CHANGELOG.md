@@ -4,6 +4,18 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2027-01-01: T31: flow test, selected input and QUERYBUF as stock (openimp #2682, #2731)
+
+- New `t31_flow_check`: the module that ships is loaded, started, stopped, killed and unloaded in the emulator with a real sensor driver. The
+  stock module runs through the same calls: registers, sensor writes and 1681 tables are equal after every start, in day and night mode.
+- Every call of `/dev/tx-isp`, `/dev/isp-m0` and the frame channels runs in six states (loaded, sensor selected, streaming, stopped, killed, sensor
+  does not answer) on both modules; every known difference is listed with its reason in `tests/flow/calls_known.txt`. A second program also calls
+  while the first one stops. No oops found.
+- Fixed (#2731): the selected input is 0 or -1 (was always 1), selecting a sensor leaves the caller's index alone (was overwritten with the
+  picture size), QUERYBUF refuses a buffer that does not exist.
+- Open: clocks stay on after the unload (#2732), night mode stays on over a restart, stock starts in day mode (#2733).
+- Emulator only, no camera test.
+
 ## 2027-01-01: T31: CCM words of the tuning tool, tone curve lists after the WDR switch (openimp #2726, #2727)
 
 - Tuning tool: reading CCM id 0xa9 returned stack contents, and writing them back set wrong colour matrix registers (0x5018, 0x5020).
