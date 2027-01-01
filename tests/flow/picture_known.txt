@@ -29,7 +29,6 @@ t40 1639c-163a8 always picture address FIFO of output 2: start words; stock leav
 t40 50024-50024 always lens shading mesh follows the colour temperature (docs/BEYOND_VENDOR.md, openimp #2571)
 t40 500a4-500a4 always defog after a day / night switch drops the kept transmission (docs/BEYOND_VENDOR.md, t40_defog_dn_cache_reset)
 t40 801e8-801f4 always VIC interrupts without a handler are masked
-t40 10022160-10022360 always MIPI settle time is fixed at 0x1b, stock takes it from the clock of the sensor (openimp #2738)
 t23 b0-b0 always interrupts without a handler in ours are masked: bit 16
 t23 33c-33c always version word, stock writes a date
 t23 1010-1010 always gain 1.0 of the black level block, written in the mode that does not use it (read on a camera with stock firmware)
