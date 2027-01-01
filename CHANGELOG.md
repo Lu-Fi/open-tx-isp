@@ -25,6 +25,21 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Kernel 7.3 needs an `external/ingenic-sdk` whose `v4l2-shim-core.h` picks the form of `set_fmt` by kernel version
   (Lu-Fi/thingino-ingenic-sdk, branch `claude/2759-set-fmt-7.3`). Linux 7.4 added an argument to that call (7eef49c16461, v7.4-rc1).
 
+## 2027-01-01: T32, T33, T40: findings of the flow tests (openimp #2749, #2750, #2754)
+
+- T40: an integration time, gain or limit set by hand no longer loses the exposure. The loop calculated its next step from the new value, not from the
+  exposure of the picture it had measured; from 300 to 40 lines the gain climbed from 1.45 for about 15 pictures. Now the other stages take
+  over in the same step, as in stock (19.75 in both). The flow test `settings` of the T40 has the two scenes with exposure by hand now. Emulator only.
+- T32, T33: the matrix of brightness / saturation gets the last small step after a jump of the exposure (0.3 % beside stock until now). The write came
+  before the colour temperature of the same picture was calculated in; now after it, as in stock (openimp #2750). One exception of the flow test is gone.
+- T33: tone mapping follows the exposure. `tisp_tmo_ev_update` was ported and proven against stock but never called; the strength (0x7038), the curves
+  and the port 0x32274 kept the values of the last bin load. They are equal to stock now (openimp #2754, four exceptions of the flow tests are gone).
+- Flow tests: the kernel model puts a misc device into the kernel's list. The T30 module asks that before it gives a device back, so `isp-m0` seemed to stay
+  after rmmod (openimp #2757, no fault of the driver). `/proc/jz/sensor` made twice on T41 (openimp #2753) comes from the sensor driver of the stock
+  image in the test; the sensor drivers of our images do not make it.
+- T32: no fault behind openimp #2755. The flow test loads a tuning bin with a wrong checksum in its last scene; stock then starts its white balance
+  again, ours keeps running (`docs/BEYOND_VENDOR.md`). Without that bin both are equal. The test says so in its output now.
+
 ## 2027-01-01: T32, T33: white balance (openimp #2751)
 
 - T33: white balance set by hand has the same gains as stock. `tisp_s_awb_attr` took over the measured colour temperature with every call (right on

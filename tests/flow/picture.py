@@ -439,6 +439,7 @@ def main():
         for i in range(n):
             if i == n // 2 and C.NO_TIMEOUT:          # T32, T33: the same tuning bin again (openimp #2704); in the last scene one with a wrong checksum (#2701)
                 last = f >= n * (len(scenes) - 1)
+                if last: print('%s: picture %d: a tuning bin with a wrong checksum; stock starts its white balance again here, ours keeps it (openimp #2701, #2755)' % (soc, f))
                 if f < n or last: [s.night(1 - dn, True) if last else s.night(dn) for s in (V, O)]
             ex = [V.expo(), O.expo()]; ev = [a * b for a, b in ex]; near = abs(ev[1] / ev[0] - 1) <= TIE.get(soc, 0); ex[1] = ex[not near]
             for w, s in enumerate((V, O)):       # each side sees the brightness its own exposure makes: a closed loop

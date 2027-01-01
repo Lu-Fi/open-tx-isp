@@ -530,8 +530,10 @@ class Kernel:
             r = self.twice('misc device', self.cstr(self.r32(p + o['miscdevice.name'])), self.res['misc device'].values())
             if r: return r
             if 'miscdevice.this_device' in o: self.w32(p + o['miscdevice.this_device'], self.raw(1024))
-            self.take('misc device', p, self.cstr(self.r32(p + o['miscdevice.name']))); return 0
-        T('misc_register', misc); T('misc_deregister', lambda p, *_: self.give('misc device', p))
+            self.take('misc device', p, self.cstr(self.r32(p + o['miscdevice.name'])))
+            links(p, *[self.raw(8)] * 2); return 0          # the kernel puts the device into its list; the T30 module asks that before it gives it back (openimp #2757)
+        def links(p, *v): [self.w32(p + o['miscdevice.name'] + 8 + 4 * i, x) for i, x in enumerate(v)]          # name, fops, list
+        T('misc_register', misc); T('misc_deregister', lambda p, *_: (links(p, 0x100100, 0x200200), self.give('misc device', p))[1])
 
         # char devices with their own number (the stock module)
         def chrdev(d, base, n, name): self.nchr = getattr(self, 'nchr', 0) + 1; v = (240 + self.nchr) << 20; self.w32(d, v); return self.take('chrdev region', v)
@@ -548,7 +550,7 @@ class Kernel:
 
         def proc(name, par, fops=0, data=0):
             nm = self.cstr(name)
-            # the sensor driver of the T41 kit makes /proc/jz/sensor itself: the kernel refuses that one, and its files go into ours (openimp #2753)
+            # the sensor driver of the T41 kit is the one of the stock image and makes /proc/jz/sensor itself: the kernel refuses that one, and its files go into ours.  The sensor drivers of our images ask our module instead (tx_isp_sinfo_driver_add, openimp #2753)
             if nm != 'jz/sensor' and self.twice('/proc node', nm, [v[0] for v in self.res['proc node'].values() if v[1] == par]) and self.name in ('t40', 't41'): return 0          # 3.10 warns and goes on
             a = self.raw(256); self.take('proc node', a, (nm, par, fops, data)); return a
         T('proc_mkdir', lambda n, p, *_: proc(n, p)); T('proc_mkdir_data', lambda n, m, p, d: proc(n, p, 0, d)); T('jz_proc_mkdir', lambda n, *_: proc(n, 0))
