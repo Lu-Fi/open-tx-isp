@@ -204,7 +204,6 @@ static void *frame_channel_vb2_alloc(void *alloc_ctx, unsigned long size, gfp_t 
 		return NULL;
 	}
 
-//	printk("~~~~~~~~ %s[%d] size = %d ~~~~~~~~~~\n",__func__,__LINE__,size);
 	/* Reject the allocation before advancing the shared coherent-pool cursor.
 	 * The vendor check only compared the old cursor with the pool size, which
 	 * allowed a final oversized buffer to run beyond the reserved mapping. */
@@ -315,8 +314,6 @@ static int frame_channel_vb2_mmap(void *buf_priv, struct vm_area_struct *vma)
 		buf->size);
 
 
-//	ret = vb2_mmap_pfn_range(vma, buf->paddr, buf->size,
-//				  &vb2_common_vm_ops, &buf->handler);
 	pr_debug("virtureaddr = 0x%08lx physicaladdr = 0x%08x\n", vma->vm_start,buf->paddr);
 	return ret;
 }

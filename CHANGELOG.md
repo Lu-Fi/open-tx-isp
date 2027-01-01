@@ -10,6 +10,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - A changed copy now stops at its first difference and runs at most 2000 random cases; all 23 changed copies are noticed, the latest at case 118 of the random cases (most at case 2 or 3). The original still runs all 20000 cases and every IQ bin.
 - The run takes about 2 minutes on a busy host (original run 96 s, 23 changed copies a few seconds each).
 
+## 2027-01-01: T10, T20: dead code out of the SDK sources (openimp #1958)
+
+- The white balance, exposure, focus and 3A lock controls nobody calls (the calls are commented out in the stock driver too), three unused
+  math helpers, and about 180 lines of commented-out code. 490 lines; the modules stay the same function by function.
+
 ## 2027-01-01: T10, T20 on kernel 7.x: the platform part can be bound again (openimp #1598)
 
 - `driver/t20/sdk/source/platform-7x.c` is our own copy of the ingenic-sdk file: fresh child devices per probe instead of registering the same

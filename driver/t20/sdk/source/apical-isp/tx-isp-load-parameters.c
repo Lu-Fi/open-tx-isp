@@ -108,7 +108,6 @@ static void full_the_tables_space(TXispPrivParamManage *m)
 static inline TXispPrivParamManage * malloc_tx_isp_priv_param_manage(void)
 {
 	int index = 0;
-//	LookupTable** c = NULL;
 	/*
 	 * vmalloc instead of kmalloc (manager 8.9 KiB, IQ bin copy ~60 KiB,
 	 * fw tables ~30 KiB): the CPU is the only reader of these tables
@@ -310,7 +309,6 @@ TXispPrivParamManage* load_tx_isp_parameters(struct tx_isp_sensor_attribute *att
 	}
 	header->size = ((TXispPrivParamHeader *)cursor)->size;
 	header->crc = ((TXispPrivParamHeader *)cursor)->crc;
-//	printk("## %s %d custom size = %d ##\n", __func__,__LINE__,header->size);
 	if(header->size == 0){
 		manager->customer_buf = NULL;
 		manager->customer = NULL;

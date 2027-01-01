@@ -242,7 +242,6 @@ struct tx_isp_media_pipeline_ops tx_isp_pipeline_ops = {
 
 static int tx_isp_notify_sync_video_in(tx_isp_device_t* ispdev, int vin)
 {
-//	struct v4l2_device *v4l2_dev = &ispdev->v4l2_dev;
 	struct tx_isp_media_pipeline *p = &ispdev->pipeline;
 	struct v4l2_subdev *sd = NULL;
 	struct isp_private_ioctl ioctl;
@@ -264,7 +263,6 @@ static int tx_isp_notify_sync_video_in(tx_isp_device_t* ispdev, int vin)
 
 static int tx_isp_notify_call_ioctrl(tx_isp_device_t* ispdev, void *arg)
 {
-//	struct v4l2_device *v4l2_dev = &ispdev->v4l2_dev;
 	struct tx_isp_media_pipeline *p = &ispdev->pipeline;
 	struct v4l2_subdev *sd = NULL;
 	int ret = 0,index = 0;
@@ -296,7 +294,6 @@ static int tx_isp_create_media_link_and_pipeline(tx_isp_device_t* ispdev)
 	}
 	p->ops = &tx_isp_pipeline_ops;
 	for(index = 0; index < TX_ISP_MAX_GRP_IDX - 1; index++){
-		/*printk("&&&&%s[%d] index = %d  &&&&\n",__func__,__LINE__,index);*/
 		source = &(p->subdevs[index]->entity);
 		link = &(p->subdevs[index + 1]->entity);
 #ifdef TX_ISP_T20_K7
@@ -319,7 +316,6 @@ static void tx_isp_v4l2_dev_notify(struct v4l2_subdev *sd, unsigned int notifica
 {
 	tx_isp_device_t* ispdev = sd_to_tx_ispdev(sd);
 	struct tx_isp_notify_argument *notify = (struct tx_isp_notify_argument *)arg;
-//	printk("%s[%d] sd->name = %s\n",__func__, __LINE__, sd->name);
 	T20_TRACE("notify enter sd=%p name=%s event=0x%x arg=%p\n",
 	       sd, sd->name, notification, arg);
 	switch(notification){
@@ -376,7 +372,6 @@ static int tx_isp_subdev_match(struct device *dev, void *data)
 			ret = register_tx_isp_csi_device(pdev, &ispdev->v4l2_dev);
 		else
 			printk("register all isp device successfully!\n");
-			/*printk("the device[%s] isn't belong to ISP platform device.\n", pdev->name);*/
 	}
 	put_device(dev);
 	return ret;
@@ -443,7 +438,6 @@ static int tx_isp_probe(struct platform_device *pdev)
 	tx_isp_device_t* ispdev;
 	struct v4l2_device *v4l2_dev;
 	int ret = ISP_SUCCESS;
-	/*printk("@@@@@@@@@@@@@@@@@@@@ tx-isp-probe @@@@@@@@@@@@@@@@@@@@@@@@@@\n");*/
 	ispdev = (tx_isp_device_t*)kzalloc(sizeof(*ispdev), GFP_KERNEL);
 	if (!ispdev) {
 		printk("Failed to allocate camera device\n");
@@ -579,18 +573,14 @@ static int __exit tx_isp_remove(struct platform_device *pdev)
 #ifdef CONFIG_PM
 static int tx_isp_suspend(struct device *dev)
 {
-//	tx_isp_device_t* ispdev = dev_get_drvdata(dev);
 
-//	isp_dev_call(ispdev->isp, suspend, NULL);
 
 	return 0;
 }
 
 static int tx_isp_resume(struct device *dev)
 {
-//	tx_isp_device_t* ispdev = dev_get_drvdata(dev);
 
-//	isp_dev_call(ispdev->isp, resume, NULL);
 
 	return 0;
 }

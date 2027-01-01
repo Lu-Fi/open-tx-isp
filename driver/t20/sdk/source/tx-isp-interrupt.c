@@ -27,8 +27,6 @@ static void tx_isp_enable_irq(struct tx_isp_irq_device *irq_dev, int enable)
 		irq_dev->state = 1;
 		refcnt++;
 		enable_irq(irq_dev->irq);
-//		printk("mask=0x%08x enable=0x%08x\n", tx_isp_readl(irq_dev->base, TX_ISP_TOP_IRQ_MASK), reg);
-//		printk("++ refcnt = %d ++\n",refcnt);
 	}
 	spin_unlock_irqrestore(&irq_dev->slock, flags);
 }
@@ -193,8 +191,6 @@ int tx_isp_request_irq(struct platform_device *pdev, tx_isp_device_t *ispdev)
 	}
 
 	spin_lock_init(&irqdev->slock);
-//	tx_isp_mask_irq(irqdev, TX_ISP_TOP_IRQ_ALL);
-//	ispdev->irq_dev = irqdev;
 
 	irqdev->irq = irq;
 	irqdev->res = res;
@@ -225,7 +221,6 @@ int tx_isp_request_irq(struct platform_device *pdev, tx_isp_device_t *ispdev)
 		ret = -EINTR;
 		goto err_req_irq;
 	}
-//	printk("^^ %s[%d] irq = %d ^^\n", __func__,__LINE__,irq);
 
 	return ISP_SUCCESS;
 err_req_irq:

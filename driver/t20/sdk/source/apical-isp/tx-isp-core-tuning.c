@@ -34,177 +34,6 @@ static void tuning_ispmem_shortfall(const char *what, unsigned int w, unsigned i
 
 extern system_tab stab;
 
-static inline int wb_value_v4l2_to_apical(int val)
-{
-	int ret = 0;
-	switch(val){
-	case V4L2_WHITE_BALANCE_MANUAL:
-		ret = AWB_MANUAL;
-		break;
-	case V4L2_WHITE_BALANCE_AUTO:
-		ret = AWB_AUTO;
-		break;
-	case V4L2_WHITE_BALANCE_INCANDESCENT:
-		ret = AWB_INCANDESCENT;
-		break;
-	case V4L2_WHITE_BALANCE_FLUORESCENT:
-		ret = AWB_FLOURESCENT;
-		break;
-	case V4L2_WHITE_BALANCE_FLUORESCENT_H:
-		ret = AWB_WARM_FLOURESCENT;
-		break;
-	case V4L2_WHITE_BALANCE_HORIZON:
-		ret = AWB_TWILIGHT;
-		break;
-	case V4L2_WHITE_BALANCE_DAYLIGHT:
-		ret = AWB_DAY_LIGHT;
-		break;
-	case V4L2_WHITE_BALANCE_CLOUDY:
-		ret = AWB_CLOUDY;
-		break;
-	case V4L2_WHITE_BALANCE_SHADE:
-		ret = AWB_SHADE;
-		break;
-	default:
-		ret = -EINVAL;
-		break;
-	}
-	return ret;
-}
-
-static int apical_isp_wb_s_control(struct tx_isp_core_device *core, struct v4l2_control *control)
-{
-	struct video_device *video = core->tun;
-	image_tuning_vdrv_t *tuning = video_get_drvdata(video);
-	struct v4l2_ctrl *wb_mode = tuning->ctrls.wb_mode;
-	apical_api_control_t api;
-	struct isp_core_awb_attr *attr = &tuning->ctrls.awb_attr;
-	struct isp_core_mwb_attr *mattr = &tuning->ctrls.mwb_attr;
-	unsigned char status = 0;
-	int reason = 0;
-	int ret = ISP_SUCCESS;
-
-	api.type = TALGORITHMS;
-	api.dir = COMMAND_SET;
-	switch(control->id){
-	case V4L2_CID_AUTO_N_PRESET_WHITE_BALANCE:
-		api.id = AWB_MODE_ID;
-		api.value = wb_value_v4l2_to_apical(wb_mode->val);
-		status = apical_command(api.type, api.id, api.value, api.dir, &reason);
-		break;
-	case IMAGE_TUNING_CID_AWB_ATTR:
-		if (copy_from_user(attr, (const void __user *)control->value, sizeof(*attr)))
-			return -EFAULT;
-		/* sets the lowest color temperature that the AWB algorithm can select */
-		api.id = AWB_RANGE_LOW_ID;
-		api.value = attr->low_color_temp / 100;
-		status = apical_command(api.type, api.id, api.value, api.dir, &reason);
-		/* sets the highest color temperature that the AWB algorithm can select */
-		api.id = AWB_RANGE_HIGH_ID;
-		api.value = attr->high_color_temp / 100;
-		status = apical_command(api.type, api.id, api.value, api.dir, &reason);
-		/*
-		 * select which zones are used to gather AWB statistics.
-		 * the region of interest is defined as rectangle with top-left coordinates(startx, starty)
-		 * and bottom-right coordinates(endx, endy).
-		 */
-		api.id = AWB_ROI_ID;
-		api.value = attr->zone_sel.val;
-		status = apical_command(api.type, api.id, api.value, api.dir, &reason);
-			break;
-	case IMAGE_TUNING_CID_MWB_ATTR:
-		if (copy_from_user(mattr, (const void __user *)control->value, sizeof(*mattr)))
-			return -EFAULT;
-		if(wb_mode->cur.val == V4L2_WHITE_BALANCE_MANUAL){
-			api.id = AWB_RGAIN_ID;
-			api.value = mattr->red_gain;
-			status = apical_command(api.type, api.id, api.value, api.dir, &reason);
-			api.id = AWB_BGAIN_ID;
-			api.value = mattr->blue_gain;
-			status = apical_command(api.type, api.id, api.value, api.dir, &reason);
-		}
-		break;
-	default:
-		ret = -EINVAL;
-		break;
-	}
-	return ret;
-}
-
-static inline int ae_value_v4l2_to_apical(int val)
-{
-	int ret = 0;
-	switch(val){
-	case V4L2_EXPOSURE_AUTO:
-		ret = AE_AUTO;
-		break;
-	case V4L2_EXPOSURE_MANUAL:
-		ret = AE_FULL_MANUAL;
-		break;
-	default:
-		ret = -EINVAL;
-		break;
-	}
-	return ret;
-}
-static int apical_isp_ae_s_control(struct tx_isp_core_device *core, struct v4l2_control *control)
-{
-	struct video_device *video = core->tun;
-	image_tuning_vdrv_t *tuning = video_get_drvdata(video);
-	struct v4l2_ctrl *exp_mode = tuning->ctrls.exp_mode;
-	struct v4l2_ctrl *ctrl = NULL;
-	apical_api_control_t api;
-	struct isp_core_ae_attr *attr = &tuning->ctrls.ae_attr;
-	unsigned char status = 0;
-	int reason = 0;
-	int ret = ISP_SUCCESS;
-
-	api.type = TALGORITHMS;
-	api.dir = COMMAND_SET;
-
-	switch(control->id){
-	case V4L2_CID_EXPOSURE_AUTO:
-		if(exp_mode->is_new){
-			api.id = AE_MODE_ID;
-			api.value = ae_value_v4l2_to_apical(exp_mode->val);
-			status = apical_command(api.type, api.id, api.value, api.dir, &reason);
-		}
-
-		/* set absolut exposure */
-		ctrl = tuning->ctrls.manual_exp;
-		if(ctrl->is_new && exp_mode->cur.val == V4L2_EXPOSURE_MANUAL){
-				api.id = AE_EXPOSURE_ID;
-				api.value = ctrl->val;
-				status = apical_command(api.type, api.id, api.value, api.dir, &reason);
-		}
-		/* set exposure gain */
-		ctrl = tuning->ctrls.exp_gain;
-		if(ctrl->is_new){
-			api.id = AE_GAIN_ID;
-			api.value = ctrl->val;
-			status = apical_command(api.type, api.id, api.value, api.dir, &reason);
-		}
-		/* set exposure compensation */
-		ctrl = tuning->ctrls.exp_compensation;
-		if(ctrl->is_new){
-			api.id = AE_COMPENSATION_ID;
-			api.value = ctrl->val;
-			status = apical_command(api.type, api.id, api.value, api.dir, &reason);
-		}
-		break;
-	case IMAGE_TUNING_CID_AE_ATTR:
-		if (copy_from_user(attr, (const void __user *)control->value, sizeof(*attr)))
-			return -EFAULT;
-		api.id = AE_ROI_ID;
-		api.value = attr->zone_sel.val;
-		status = apical_command(api.type, api.id, api.value, api.dir, &reason);
-			break;
-	default:
-		ret = -EINVAL;
-		break;
-	}
-	return 0;
-}
 static int apical_isp_ae_g_attr(struct tx_isp_core_device *core, struct v4l2_control *control)
 {
 	struct video_device *video = core->tun;
@@ -240,8 +69,6 @@ static int apical_isp_ae_g_attr(struct tx_isp_core_device *core, struct v4l2_con
 /* the format of return value is 8.8 */
 static inline int apical_isp_g_totalgain(struct tx_isp_core_device *core, struct v4l2_control *control)
 {
-//	struct video_device *video = core->tun;
-//	image_tuning_vdrv_t *tuning = video_get_drvdata(video);
 	/* input format 27.5, output format 24.8 */
 	unsigned int total_gain;
 	total_gain =  stab.global_sensor_analog_gain  + stab.global_sensor_digital_gain + stab.global_isp_digital_gain;
@@ -251,86 +78,6 @@ static inline int apical_isp_g_totalgain(struct tx_isp_core_device *core, struct
 	if (copy_to_user((void __user *)control->value, (const void *)&total_gain, sizeof(unsigned int)))
 		return -EFAULT;
 	return ISP_SUCCESS;
-}
-
-static inline int af_value_v4l2_to_apical(int val)
-{
-	return val + AF_AUTO_SINGLE;
-}
-
-static int apical_isp_af_s_control(struct tx_isp_core_device *core, struct v4l2_control *control)
-{
-	struct video_device *video = core->tun;
-	image_tuning_vdrv_t *tuning = video_get_drvdata(video);
-	struct v4l2_ctrl *af_mode = tuning->ctrls.af_mode;
-	apical_api_control_t api;
-	struct isp_core_af_attr *attr = &tuning->ctrls.af_attr;
-	unsigned char status = 0;
-	int reason = 0;
-	int ret = ISP_SUCCESS;
-
-	api.type = TALGORITHMS;
-	api.dir = COMMAND_SET;
-	switch(control->id){
-		case IMAGE_TUNING_CID_CUSTOM_AF_MODE:
-			api.id = AF_MODE_ID;
-			api.value = af_value_v4l2_to_apical(af_mode->val);
-			status = apical_command(api.type, api.id, api.value, api.dir, &reason);
-			break;
-		case IMAGE_TUNING_CID_AF_ATTR:
-			if (copy_from_user(attr, (const void __user *)control->value, sizeof(*attr)))
-				return -EFAULT;
-			api.id = AF_RANGE_LOW_ID;
-			api.value = attr->af_low_range;
-			status = apical_command(api.type, api.id, api.value, api.dir, &reason);
-
-			api.id = AF_RANGE_HIGH_ID;
-			api.value = attr->af_high_range;
-			status = apical_command(api.type, api.id, api.value, api.dir, &reason);
-
-			api.id = AF_ROI_ID;
-			api.value = attr->zone_sel.val;
-			status = apical_command(api.type, api.id, api.value, api.dir, &reason);
-			apical_isp_metering_af_threshold_write_write(attr->af_threshold);
-			apical_isp_metering_af_threshold_alt_write_write(attr->af_threshold_alt);
-			apical_isp_metering_af_np_offset_write(attr->af_np_offset);
-			apical_isp_metering_af_intensity_norm_mode_write(attr->af_intensity_mode);
-			apical_isp_metering_af_metrics_shift_write(attr->af_metrics_shift);
-			break;
-		default:
-			ret = -EPERM;
-			break;
-	}
-	return ret;
-}
-
-static inline int apical_isp_3alock_s_control(struct tx_isp_core_device *core, struct v4l2_control *control)
-{
-	struct video_device *video = core->tun;
-	image_tuning_vdrv_t *tuning = video_get_drvdata(video);
-	struct v4l2_ctrl *aefwb = tuning->ctrls.aefwb_lock;
-	apical_api_control_t api;
-	unsigned char status = 0;
-	int reason = 0;
-	int ret = ISP_SUCCESS;
-
-	api.type = TALGORITHMS;
-	api.dir = COMMAND_SET;
-	api.id = AE_FREEZE_ID;
-	if(aefwb->val & V4L2_LOCK_EXPOSURE)
-		api.value = FREEZE;
-	else
-		api.value = UNFREEZE;
-	status = apical_command(api.type, api.id, api.value, api.dir, &reason);
-
-	api.id = AWB_FREEZE_ID;
-	if(aefwb->val & V4L2_LOCK_WHITE_BALANCE)
-		api.value = FREEZE;
-	else
-		api.value = UNFREEZE;
-	status = apical_command(api.type, api.id, api.value, api.dir, &reason);
-
-	return ret;
 }
 
 static inline int apical_isp_vflip_s_control(struct tx_isp_core_device *core, struct v4l2_control *control)
@@ -357,7 +104,6 @@ static inline int apical_isp_hflip_s_control(struct tx_isp_core_device *core, st
 {
 	struct video_device *video = core->tun;
 	image_tuning_vdrv_t *tuning = video_get_drvdata(video);
-//	struct apical_isp_contrl *contrl = &core->contrl;
 	int ret = ISP_SUCCESS;
 	core->hflip_state = tuning->ctrls.hflip->val;
 	return ret;
@@ -446,10 +192,6 @@ static int apical_isp_temper_dns_s_control(struct tx_isp_core_device *core, stru
 	apical_isp_temper_frame_buffer_axi_port_enable_write(temper->val?1:0);
 	apical_isp_top_bypass_temper_write(temper->val?0:1);
 	apical_isp_temper_enable_write(temper->val?1:0);
-//	printk("##[%s %d] width = %d height = %d \n", __func__, __LINE__,APICAL_READ_32(0xa10),APICAL_READ_32(0xa14));
-//	printk("##[%s %d] bank0 = 0x%08x bank1 = 0x%08x \n", __func__, __LINE__,APICAL_READ_32(0xa18),APICAL_READ_32(0xa1c));
-//	printk("##[%s %d] axi port = 0x%08x temper enable = 0x%08x \n", __func__, __LINE__,APICAL_READ_32(0xa28),APICAL_READ_32(0x2c0));
-//	printk("##[%s %d] 0xa00 = 0x%08x 0xa24 = 0x%08x \n", __func__, __LINE__,APICAL_READ_32(0xa00),APICAL_READ_32(0xa24));
 
 	return ISP_SUCCESS;
 }
@@ -534,36 +276,6 @@ static int apical_isp_temper_dns_g_attr(struct tx_isp_core_device *core, struct 
 			if (copy_to_user((void __user*)control->value, (const void *)attr, sizeof(*attr)))
 				return -EFAULT;
 		}
-	}
-	return ret;
-}
-
-/* Iridix modules */
-static inline int rawdrc_value_v4l2_to_apical(int val)
-{
-	int ret = 0;
-	switch(val){
-	case 0:
-		ret = MANUAL;
-		break;
-	case 1:
-		ret = UNLIMIT;
-		break;
-	case 2:
-		ret = HIGH;
-		break;
-	case 3:
-		ret = MEDIUM;
-		break;
-	case 4:
-		ret = LOW;
-		break;
-	case 5:
-		ret = OFF;
-		break;
-	default:
-		ret = -EINVAL;
-		break;
 	}
 	return ret;
 }
@@ -699,7 +411,6 @@ static int apical_isp_drc_s_control(struct tx_isp_core_device *core, struct v4l2
 		api.dir = COMMAND_SET;
 		api.id = IRIDIX_MODE_ID;
 		api.value = rawdrc_value_v4l2_to_apical(drc->val);
-	//	status = apical_command(api.type, api.id, api.value, api.dir, &reason);
 */
 		stab.global_manual_iridix = drc->val == ISPMODULE_DRC_MANUAL ? 1 : 0;
 
@@ -779,13 +490,8 @@ static inline int apical_isp_drc_g_attr(struct tx_isp_core_device *core, struct 
 /* WDR module */
 static int apical_isp_wdr_lut_s_control(struct tx_isp_core_device *core, struct v4l2_control *control)
 {
-//	struct video_device *video = core->tun;
-//	image_tuning_vdrv_t *tuning = video_get_drvdata(video);
-//	struct v4l2_ctrl *ctrl = tuning->ctrls.wdr_lut;
 
 	/* enable the module mean that disable bypass function */
-//	apical_isp_top_bypass_gamma_fe_write(sinter->val?0:1);
-//	APICAL_WRITE_32(0x188, );
 	return ISP_SUCCESS;
 }
 
@@ -830,15 +536,9 @@ static inline int apical_isp_wdr_s_control(struct tx_isp_core_device *core, stru
 	api.dir = COMMAND_SET;
 	api.id = WDR_MODE_ID;
 	if(wdr->val == ISPCORE_MODULE_DISABLE){
-//		APICAL_WRITE_32(0x240, 0x000300b1); //disable frame buffers
-//		APICAL_WRITE_32(0x188, 0x0);
 		api.value = IMAGE_WDR_MODE_LINEAR;
 	}else{
-//		apical_isp_frame_stitch_frame_buffer_active_width_write(contrl->inwidth);
-//		apical_isp_frame_stitch_frame_buffer_active_height_write(contrl->inheight);
 		apical_isp_frame_stitch_frame_buffer_line_offset_write(contrl->inwidth * 4);
-//		APICAL_WRITE_32(0x240, 0x00030041); //enable frame buffers
-//		APICAL_WRITE_32(0x188, 0x3);
 		api.value = IMAGE_WDR_MODE_FS_HDR;
 	}
 	status = apical_command(api.type, api.id, api.value, api.dir, &reason);
@@ -1035,7 +735,6 @@ static int apical_isp_lens_shad_s_attr(struct tx_isp_core_device *core, struct v
 	apical_isp_mesh_shading_mesh_alpha_r_write(attr->mesh_alpha_r);
 	apical_isp_mesh_shading_mesh_alpha_g_write(attr->mesh_alpha_g);
 	apical_isp_mesh_shading_mesh_alpha_b_write(attr->mesh_alpha_b);
-//	apical_isp_mesh_shading_mesh_strength_write(attr->mesh_strength);
 	if(attr->update_page){
 		base = 0x4000;
 		for(i = 0; i < 1024; i++){
@@ -1074,7 +773,6 @@ static inline int apical_isp_ge_s_attr(struct tx_isp_core_device *core, struct v
 	apical_isp_raw_frontend_ge_enable_write(attr->mode);
 	return ISP_SUCCESS;
 }
-
 
 static int apical_isp_dynamic_dp_s_control(struct tx_isp_core_device *core, struct v4l2_control *control)
 {
@@ -1158,7 +856,6 @@ static int apical_isp_antifog_s_control(struct tx_isp_core_device *core, struct 
 		return -EINVAL;
 	return t20_antifog_request((uint32_t)fog->val);
 }
-
 
 static inline int scene_value_v4l2_to_apical(int val)
 {
@@ -1291,7 +988,6 @@ static inline int apical_isp_day_or_night_g_ctrl(struct tx_isp_core_device *core
 
 	return ISP_SUCCESS;
 }
-
 
 /*
  * Beyond vendor (T10/T20): CSC presets and front crop on the T31 control
@@ -2055,7 +1751,6 @@ int apical_isp_day_or_night_switch(struct tx_isp_core_device *core)
 	return ret;
 }
 
-
 static inline int apical_isp_day_or_night_s_ctrl(struct tx_isp_core_device *core, struct v4l2_control *control)
 {
 	struct video_device *video = core->tun;
@@ -2080,7 +1775,6 @@ static inline int apical_isp_day_or_night_s_ctrl(struct tx_isp_core_device *core
 	}
 	return ret;
 }
-
 
 static inline int apical_isp_ae_strategy_g_ctrl(struct tx_isp_core_device *core, struct v4l2_control *control)
 {
@@ -2313,11 +2007,6 @@ static inline int apical_isp_contrast_s_control(struct tx_isp_core_device *core,
 
 static inline int apical_isp_resolution_s_control(struct tx_isp_core_device *core, struct v4l2_control *control)
 {
-//	struct video_device *video = core->tun;
-//	image_tuning_vdrv_t *tuning = video_get_drvdata(video);
-//	struct v4l2_ctrl *res = tuning->ctrls.resolution;
-//	apical_api_control_t api;
-//	unsigned char status = 0;
 	int ret = ISP_SUCCESS;
 	return ret;
 }
@@ -2359,8 +2048,6 @@ static inline int apical_isp_fps_s_control(struct tx_isp_core_device *core, stru
 
 static inline int apical_isp_fps_g_control(struct tx_isp_core_device *core, struct v4l2_control *control)
 {
-//	struct video_device *video = core->tun;
-//	image_tuning_vdrv_t *tuning = video_get_drvdata(video);
 	unsigned int fps = core->vin.fps;
 	if (copy_to_user((void __user *)control->value, (const void *)&fps, sizeof(unsigned int)))
 		return -EFAULT;
@@ -3214,7 +2901,6 @@ static int apical_isp_rgb_coefft_wb_s_ctrl(struct tx_isp_core_device *core, stru
 	return 0;
 }
 
-
 static int apical_isp_rgb_coefft_wb_g_ctrl(struct tx_isp_core_device *core, struct v4l2_control *control)
 {
 	struct isp_core_rgb_coefft_wb_attr rgb_coefft_wb_attr;
@@ -3740,7 +3426,6 @@ static int apical_isp_ev_g_attr(struct tx_isp_core_device *core, struct v4l2_con
 
 	memset(&ev_attr, 0, sizeof(ev_attr));
 
-
 	api.type = TSYSTEM;
 	api.dir = COMMAND_GET;
 
@@ -3799,7 +3484,6 @@ static int apical_isp_ev_g_attr(struct tx_isp_core_device *core, struct v4l2_con
 	}
 	ev_attr.gain_log2 = reason;
 
-
 	if (copy_to_user((void __user*)control->value, &ev_attr, sizeof(ev_attr)))
 		return -EFAULT;
 
@@ -3813,7 +3497,6 @@ err_get_ev_log2:
 err_get_gain_log2:
 	return -EIO;
 }
-
 
 /*
  * Beyond vendor (T10/T20): DPC, DRC and defog strength on the TISP control
@@ -3961,7 +3644,6 @@ static int apical_isp_core_ops_g_ctrl(struct tx_isp_core_device *core, struct v4
 		return ret;
 	if (t2x_csc_fcrop_ctrl(core, ctrl, 0, &ret))
 		return ret;
-	/* printk("%s[%d] ctrl->id = 0x%08x\n", __func__, __LINE__, ctrl->id); */
 	switch(ctrl->id){
 	case V4L2_CID_AUTO_N_PRESET_WHITE_BALANCE:
 		break;
@@ -4295,7 +3977,6 @@ int isp_core_ops_g_ctrl(struct v4l2_subdev *sd, struct v4l2_control *ctrl)
 				__func__,__LINE__);
 		return -EPERM;
 	}
-	/* printk("%s[%d] ctrl->id = 0x%08x\n", __func__, __LINE__, ctrl->id); */
 	ret = apical_isp_core_ops_g_ctrl(core, ctrl);
 	return ret;
 }
@@ -4321,7 +4002,6 @@ int isp_core_ops_s_ctrl(struct v4l2_subdev *sd, struct v4l2_control *ctrl)
 #else
 #define tuning_core_ctrl(sd, op, c)	v4l2_subdev_call(sd, core, op, c)
 #endif
-
 
 /*
 * the video_device_ops
@@ -4408,7 +4088,6 @@ static int image_tuning_g_volatile_ctrl(struct v4l2_ctrl *ctrl)
 {
 	image_tuning_vdrv_t *tuning = ctrl_to_image_tuning(ctrl);
 	struct tx_isp_core_device *core = sd_to_tx_isp_core_device(tuning->parent);
-	//	struct image_tuning_ctrls *ctrls = &tuning->ctrls;
 	struct v4l2_control control;
 
 	/* ISP must be runing */
@@ -4420,7 +4099,6 @@ static int image_tuning_g_volatile_ctrl(struct v4l2_ctrl *ctrl)
 		return -EPERM;
 	}
 
-	//	printk("*** %s[%d] tuning = %p  id = 0x%08x ***\n", __func__,__LINE__, tuning, ctrl->id);
 	control.id = ctrl->id;
 	switch (ctrl->id) {
 	case V4L2_CID_AUTO_N_PRESET_WHITE_BALANCE:
@@ -4629,7 +4307,6 @@ static const struct v4l2_ctrl_config sdp_ctrl_bool = {
 	.def = 1,
 };
 
-
 static const struct v4l2_ctrl_config sinter_ctrl_bool = {
 	.ops = &image_tuning_ctrl_ops,
 	.id = IMAGE_TUNING_CID_CUSTOM_SINTER_DNS,
@@ -4733,26 +4410,8 @@ static const struct v4l2_ctrl_config resolution_ctrl_menu = {
 	.qmenu = resolution_menu_strings,
 };
 
-static const s64 fps_ctrl_int_menu_values[] = {
-	25, 30,
-};
-
-static const struct v4l2_ctrl_config fps_ctrl_int32 = {
-	.ops = &image_tuning_ctrl_ops,
-	.id = IMAGE_TUNING_CID_CUSTOM_FPS,
-	.name = "Tun FPS",
-	.type = V4L2_CTRL_TYPE_INTEGER,
-	.min = 5,
-	.max = 30,
-	.step = 1,
-	.def = 25,
-};
-
-
 static const struct v4l2_ioctl_ops image_tuning_v4l2_ioctl_ops = {
 	/* Priority handling */
-	//	.vidioc_s_priority		= image_tuning_vidioc_s_priority,
-	//	.vidioc_g_priority		= image_tuning_vidioc_g_priority,
 	/* For other private ioctls */
 	.vidioc_default			= image_tuning_vidioc_default,
 };
@@ -4799,7 +4458,6 @@ static int image_tuning_v4l2_open(struct file *file)
 		/*config WDR dma */
 		apical_isp_frame_stitch_frame_buffer_bank0_base_write(tuning->wdr_paddr);
 		apical_isp_frame_stitch_frame_buffer_bank1_base_write(tuning->wdr_paddr);
-	//	apical_isp_frame_stitch_frame_buffer_bank1_base_write(tuning->wdr_paddr + (tuning->wdr_buffer_size >> 1));
 	}else{
 		tuning->wdr_paddr = 0;
 		tuning->wdr_buffer_size = 0;
@@ -4813,8 +4471,6 @@ static int image_tuning_v4l2_open(struct file *file)
 #else
 	file->private_data = &tuning->fh;
 #endif
-	//	fh->prio = V4L2_PRIORITY_DEFAULT;
-	//	v4l2_prio_open(&camdev->prio, &tuning->fh.prio);
 
 	atomic_set(&tuning->state, TX_ISP_STATE_START);
 	/* update isp config from bin file */
@@ -4844,7 +4500,6 @@ static int image_tuning_v4l2_close(struct file *file)
 
 	t2x_fcrop_release(sd_to_tx_isp_core_device(tuning->parent));
 	atomic_set(&tuning->state, TX_ISP_STATE_STOP);
-	//	v4l2_prio_close(&camdev->prio, tuning->fh.prio);
 #ifdef TX_ISP_T20_K7
 	return v4l2_fh_release(file);
 #else
@@ -4979,8 +4634,6 @@ struct video_device *tx_isp_image_tuning_device_register(struct v4l2_subdev *par
 	ctrls->wdr_lut = v4l2_ctrl_new_custom(handler, &wdr_lut_ctrl_bool, NULL);
 	ctrls->wdr = v4l2_ctrl_new_custom(handler, &wdr_ctrl_bool, NULL);
 
-
-//	ctrls->fps = v4l2_ctrl_new_custom(handler, &fps_ctrl_int32, NULL);
 	if (handler->error) {
 		goto handler_error;
 	}

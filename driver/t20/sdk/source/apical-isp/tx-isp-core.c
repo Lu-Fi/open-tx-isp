@@ -96,7 +96,6 @@ static struct frame_channel_buffer *pop_buffer_fifo(struct list_head *fifo)
 	struct frame_channel_buffer *buf;
 	if (!list_empty(fifo)) {
 		buf = list_first_entry(fifo, struct frame_channel_buffer, entry);
-		//printk("^-^ %s %d %p %p^-^\n",__func__,__LINE__, fifo, buf);
 		list_del_init(&(buf->entry));
 	} else
 		buf = NULL;
@@ -106,7 +105,6 @@ static struct frame_channel_buffer *pop_buffer_fifo(struct list_head *fifo)
 
 static void inline push_buffer_fifo(struct list_head *fifo, struct frame_channel_buffer *buf)
 {
-	//printk("^@^ %s %d %p %p^-^\n",__func__,__LINE__, fifo, buf);
 	list_add_tail(&(buf->entry), fifo);
 }
 
@@ -133,7 +131,6 @@ extern int isp_runtime_trace;
 #endif
 static unsigned int t20_irq_trace_count;
 static unsigned int t20_irq_context_guard_count;
-//static int interrupt_line[APICAL_IRQ_COUNT] = {0};
 static struct v4l2_subdev *use_to_intc_sd = NULL;
 
 static void inline isp_set_interrupt_ops(struct v4l2_subdev *sd)
@@ -246,7 +243,6 @@ static int isp_set_buffer_lineoffset_vflip_disable(struct tx_isp_frame_channel *
 		case V4L2_PIX_FMT_NV12:
 		case V4L2_PIX_FMT_NV21:
 			APICAL_WRITE_32(regw + 0xa0 + 0x100 * (video->index), video->attr.lineoffset);//lineoffset
-			//printk("(offset = 0x%08x)\n",offset);
 		default:
 			APICAL_WRITE_32(regw + 0x20 + 0x100 * (video->index), video->attr.lineoffset);//lineoffset
 			break;
@@ -285,7 +281,6 @@ static int isp_set_buffer_address_vflip_disable(struct tx_isp_frame_channel *cha
 		case V4L2_PIX_FMT_NV21:
 			offset = output->fmt.pix.width * ((output->fmt.pix.height + 0xf) & ~0xf);
 			APICAL_WRITE_32((regw + 0x88 + 0x100 * (video->index) + 0x04 * bank_id), buf->addr + offset);
-			//printk("(offset = 0x%08x)\n",offset);
 		default:
 			APICAL_WRITE_32((regw + 0x08 + 0x100 * (video->index) + 0x04 * bank_id), buf->addr);
 			break;
@@ -467,7 +462,6 @@ static inline void isp_core_update_addr(struct tx_isp_frame_channel *chan)
 	uv_bank = (uv_hw_dma >> 8) & 0x7;
 
 	if (isnv && (uv_bank != current_bank)) {
-		/*printk("##### y_bank = %d, nv_bank = %d\n",current_bank,uv_bank);*/
 		value = (0x1<<3) | (chan->usingbanks - 1);
 		switch (output->fmt.pix.pixelformat) {
 			case V4L2_PIX_FMT_NV12:
@@ -481,7 +475,6 @@ static inline void isp_core_update_addr(struct tx_isp_frame_channel *chan)
 		return;
 	}
 	if (chan->reset_dma_flag) {
-		/*printk("##### y_bank = %d, nv_bank = %d\n",current_bank,uv_bank);*/
 		value = (0x0<<3) | (chan->usingbanks - 1);
 		switch (output->fmt.pix.pixelformat) {
 			case V4L2_PIX_FMT_NV12:
@@ -591,7 +584,6 @@ static int isp_core_interrupt_service_routine(struct v4l2_subdev *sd, u32 status
 		tx_ls_isr(&ls_status, 1);
 		apical_isp_interrupts_interrupt_clear_write(0);
 		apical_isp_interrupts_interrupt_clear_write(isp_irq_status);
-		/* printk("0xb00 = 0x%0x state = 0x%x\n", APICAL_READ_32(0xb00), isp_irq_status); */
 		for (i = 0; i < APICAL_IRQ_COUNT; i++) {
 			if (isp_irq_status & (1 << i)) {
 				u64 ls_start = tx_ls_work_begin();
@@ -604,7 +596,6 @@ static int isp_core_interrupt_service_routine(struct v4l2_subdev *sd, u32 status
 					case APICAL_IRQ_FRAME_START:
 						if (isr_func[i])
 							isr_func[i](isr_param[i]);
-						/*printk("^~^ frame start ^~^\n");*/
 						isp_configure_base_addr(core);
 						core->frame_state = 1;
 						ret = IRQ_WAKE_THREAD;
@@ -641,7 +632,6 @@ static int isp_core_interrupt_service_routine(struct v4l2_subdev *sd, u32 status
 									color ^= 1;
 								}
 							}
-							//printk("$$$$ %s %d pattern = %d color = %d $$$$$\n", __func__,__LINE__,contrl->pattern,color);
 							apical_isp_top_rggb_start_write(color);
 							spin_lock(&t20_isp_top_lock);
 							apical_isp_top_bypass_mirror_write(core->hflip_state ?0:1);
@@ -700,7 +690,6 @@ static int isp_core_interrupt_service_routine(struct v4l2_subdev *sd, u32 status
 				tx_ls_work_end(i, ls_start);
 			}
 		}
-		/*printk("^~^ intc end ^~^\n");*/
 	}
 	return ret;
 }
@@ -780,7 +769,6 @@ static void isp_core_send_sensor_regs(struct tx_isp_core_device *core)
 /*
  * the ops of isp's clks
  */
-//#ifdef CONFIG_PRODUCT_FPGA
 static int isp_core_init_clk(struct tx_isp_core_device *core)
 {
 	struct clk **clks = NULL;
@@ -953,7 +941,6 @@ static int isp_core_ops_init(struct v4l2_subdev *sd, u32 on)
 			ret = kthread_stop(core->process_thread);
 			isp_clear_irq_source();
 			atomic_set(&core->state, TX_ISP_STATE_STOP);
-			/*printk("^^^^ %s[%d] ^^^^\n",__func__,__LINE__);*/
 		}
 	}
 exit:
@@ -1346,7 +1333,6 @@ static int isp_core_frame_channel_enum_fmt (struct tx_isp_core_device *core, int
 	struct v4l2_fmtdesc *f = vdev->fmtdesc;
 	struct frame_channel_format *cfmt;
 	int index = 0;
-	//printk("contrl->fmt_start + f->index============%d\n",contrl->fmt_start + f->index);
 
 	if (core->bypass == TX_ISP_FRAME_CHANNEL_BYPASS_ISP_ENABLE) {
 		index = contrl->fmt_end;
@@ -1376,18 +1362,12 @@ static int isp_core_frame_channel_try_fmt (struct tx_isp_core_device *core, int 
 	} else {
 		i = contrl->fmt_start;
 	}
-	//printk("^^^^ %s[%d] i = %d^^^^\n",__func__,__LINE__,i);
 	for (; i <= contrl->fmt_end; i++) {
 		cfmt = &(isp_output_fmt[i]);
-		//printk("^^^^ %s[%d] i = %d  0x%08x^^^^\n",__func__,__LINE__,i,
-		//	f->fmt.pix.pixelformat);//, cfmt->fourcc);
-		//printk("^^^^ %s[%d] i = %d  0x%08x^^^^\n",__func__,__LINE__,i,
-		//	cfmt->fourcc);
 		if (f->fmt.pix.pixelformat == cfmt->fourcc) {
 			break;
 		}
 	}
-	//printk("^^^^ %s[%d] i = %d^^^^\n",__func__,__LINE__,i);
 	if (i > contrl->fmt_end) {
 		printk("%s[%d], don't support the format(0x%08x)\n",
 			__func__, __LINE__, f->fmt.pix.pixelformat);
@@ -1449,8 +1429,6 @@ static int isp_core_frame_channel_set_fmt(struct tx_isp_core_device *core, int v
 	output->fmt.pix.sizeimage = f->fmt.pix.sizeimage;
 	vdev->attr.lineoffset = output->fmt.pix.width * (cfmt->depth / 8);
 	output->fmt.pix.priv = (unsigned int)cfmt;
-//printk("~~~~~ %s[%d] width = %d, height = %d bytesperline = %d sizeimage = %d ~~~~~\n",__func__,__LINE__,
-//		output->fmt.pix.width, output->fmt.pix.height, output->fmt.pix.bytesperline, output->fmt.pix.sizeimage);
 	return isp_core_config_dma_channel_write(core, vdev);
 }
 
@@ -1523,27 +1501,22 @@ static int isp_core_frame_channel_set_crop(struct tx_isp_core_device *core, int 
 		api.value = (chan << 16) + attr->crop.width;
 		api.id = IMAGE_RESIZE_WIDTH_ID;
 		status = apical_command(api.type, api.id, api.value, api.dir, &ret);
-		//printk("[%d]apical command: status = %d, ret = 0x%08x\n",__LINE__, status, ret);
 
 		api.value = (chan << 16) + attr->crop.height;
 		api.id = IMAGE_RESIZE_HEIGHT_ID;
 		status = apical_command(api.type, api.id, api.value, api.dir, &ret);
-		//printk("[%d]apical command: status = %d, ret = 0x%08x\n",__LINE__, status, ret);
 
 		api.value = (chan << 16) + attr->crop.left;
 		api.id = IMAGE_CROP_XOFFSET_ID;
 		status = apical_command(api.type, api.id, api.value, api.dir, &ret);
-		//printk("[%d]apical command: status = %d, ret = 0x%08x\n",__LINE__, status, ret);
 
 		api.value = (chan << 16) + attr->crop.top;
 		api.id = IMAGE_CROP_YOFFSET_ID;
 		status = apical_command(api.type, api.id, api.value, api.dir, &ret);
-		//printk("[%d]apical command: status = %d, ret = 0x%08x\n",__LINE__, status, ret);
 
 		api.value = (chan << 16) + ENABLE;
 		api.id = IMAGE_RESIZE_ENABLE_ID;
 		status = apical_command(api.type, api.id, api.value, api.dir, &ret);
-		//printk("[%d]apical command: status = %d, ret = 0x%08x\n",__LINE__, status, ret);
 
 		attr->output.fmt.pix.width = attr->crop.width;
 		attr->output.fmt.pix.height = attr->crop.height;
@@ -1569,8 +1542,6 @@ static int isp_core_frame_channel_scaler_capture(struct tx_isp_core_device *core
 		inwidth = inheight = 0;
 		attr->scalercap.min_width = 0;
 		attr->scalercap.min_height = 0;
-//		printk("&&&&&&&&&&&&&&&&&&&& %s[%d] chan%d bypass = 0x%08x &&&&&&&&&&&&&&&&&&&&&&&\n",
-//				__func__, __LINE__, vdev->index, vdev->bypass);
 		ret = -EPERM;
 	} else {
 		/* The scaler input is the DS crop window, or the full frame
@@ -1640,12 +1611,10 @@ static int isp_core_frame_channel_set_scaler(struct tx_isp_core_device *core, in
 		api.value = (chan << 16) + attr->scaler.out_width;
 		api.id = IMAGE_RESIZE_WIDTH_ID;
 		status = apical_command(api.type, api.id, api.value, api.dir, &ret);
-		//printk("[%d]apical command: status = %d, ret = 0x%08x\n",__LINE__, status, ret);
 
 		api.value = (chan << 16) + attr->scaler.out_height;
 		api.id = IMAGE_RESIZE_HEIGHT_ID;
 		status = apical_command(api.type, api.id, api.value, api.dir, &ret);
-		//printk("[%d]apical command: status = %d, ret = 0x%08x\n",__LINE__, status, ret);
 		switch (vdev->index) {
 			case ISP_DS1_VIDEO_CHANNEL:
 				apical_isp_ds1_scaler_imgrst_write(0);
@@ -1664,7 +1633,6 @@ static int isp_core_frame_channel_set_scaler(struct tx_isp_core_device *core, in
 		api.value = (chan << 16) + ENABLE;
 		api.id = IMAGE_RESIZE_ENABLE_ID;
 		status = apical_command(api.type, api.id, api.value, api.dir, &ret);
-		//printk("[%d]apical command: status = %d, ret = 0x%08x\n",__LINE__, status, ret);	return ret;
 
 		attr->output.fmt.pix.width = attr->scaler.out_width;
 		attr->output.fmt.pix.height = attr->scaler.out_height;
@@ -1894,7 +1862,6 @@ static int isp_core_frame_channel_streamon_locked(struct tx_isp_core_device *cor
 		case V4L2_PIX_FMT_NV12:
 		case V4L2_PIX_FMT_NV21:
 			/* dma channel uv write */
-			//			APICAL_WRITE_32(base + 0xa4, 0x03);// axi_port_enable set 1, frame_write_cancel set 1.
 			primary = APICAL_READ_32(base + 0x80);
 			primary |= (1 << 9);
 			APICAL_WRITE_32(base + 0x80, primary);
@@ -1911,7 +1878,6 @@ static int isp_core_frame_channel_streamon_locked(struct tx_isp_core_device *cor
 		case V4L2_PIX_FMT_SGRBG12:
 		case V4L2_PIX_FMT_SRGGB12:
 			/* dma channel y write */
-			//			APICAL_WRITE_32(base + 0x24, 0x03);// axi_port_enable set 1, frame_write_cancel set 1.
 			primary = APICAL_READ_32(base);
 			primary |= (1 << 9);
 			APICAL_WRITE_32(base, primary);
@@ -2203,7 +2169,6 @@ static const struct v4l2_subdev_core_ops isp_core_subdev_core_ops ={
 
 static void isp_core_config_frame_channel_attr(struct tx_isp_core_device *core)
 {
-	//	struct v4l2_subdev *sd = &core->sd;
 	struct apical_isp_contrl *contrl = &core->contrl;
 	struct tx_isp_frame_channel *chan = core->chans;
 	struct frame_channel_attribute *attr;
@@ -2218,8 +2183,6 @@ static void isp_core_config_frame_channel_attr(struct tx_isp_core_device *core)
 		attr->output.fmt.pix.pixelformat = cfmt->fourcc;
 		attr->output.fmt.pix.bytesperline = attr->output.fmt.pix.width * cfmt->depth / 8;
 		attr->output.fmt.pix.sizeimage = attr->output.fmt.pix.bytesperline * attr->output.fmt.pix.height;
-		//printk("## %s[%d] width = %d height = %d pixformat = 0x%08x ##\n",
-		//		__func__,__LINE__,contrl->inwidth,contrl->inheight,cfmt->fourcc);
 	}
 }
 
@@ -2364,9 +2327,6 @@ static int inline isp_core_video_streamon(struct tx_isp_core_device *core)
 	apical_isp_interrupts_interrupt_clear_write(0xffff);
 	/* unmask isp's top interrupts */
 	arg.value = TX_ISP_TOP_IRQ_ISP;
-	//	v4l2_dev->notify(&core->sd, TX_ISP_NOTIFY_UNMASK_IRQ, &arg);
-	//	v4l2_dev->notify(&core->sd, TX_ISP_NOTIFY_ENABLE_IRQ, &arg);
-	//	v4l2_dev->notify(&core->sd, TX_ISP_NOTIFY_DISABLE_IRQ, &arg);
 #if 1
 	api.type = TSYSTEM;
 	api.id = ISP_SYSTEM_STATE;
@@ -2399,7 +2359,6 @@ static int isp_core_video_s_stream(struct v4l2_subdev *sd, int enable)
 		v4l2_err(v4l2_dev, "%s[%d] the device hasn't been inited!\n",__func__,__LINE__);
 		return -ISP_ERROR;
 	}
-	/*printk("~~~~~~ %s[%d] enable = %d ~~~~~~\n",__func__, __LINE__, enable);*/
 	core->frame_state = 0;
 	core->vflip_state = 0;
 	core->hflip_state = 0;
@@ -3442,7 +3401,6 @@ static ssize_t isp_cmd_set(struct file *file, const char __user *buffer, size_t 
 		kfree(buf);
 		return -EFAULT;
 	}
-	//printk("##### %s\n", buf);
 #ifdef CONFIG_VIDEO_ADV_DEBUG
 	if (!strncmp(buf, "r sen_reg", sizeof("r sen_reg")-1)) {
 		unsigned reg = 0;
@@ -3566,7 +3524,6 @@ int register_tx_isp_core_device(struct platform_device *pdev, struct v4l2_device
 	pads[TX_ISP_PAD_LINK].flags = MEDIA_PAD_FL_SINK;
 
 	me->ops = &core_media_ops;
-	//	me->parent = v4l2_dev->mdev;
 	ret = media_entity_init(me, TX_ISP_PADS_NUM, pads, 0);
 	if (ret < 0) {
 		v4l2_err(v4l2_dev, "Failed to init media entity!\n");

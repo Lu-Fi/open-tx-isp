@@ -6,7 +6,6 @@
 #include <linux/clk.h>
 #include "tx-isp-vic.h"
 
-//#ifdef CONFIG_PRODUCT_FPGA
 static int isp_vic_init_clk(struct tx_isp_vic_driver *vsd)
 {
 	struct clk **clks = NULL;
@@ -229,8 +228,6 @@ static int tx_isp_vic_start(struct tx_isp_vic_driver *vsd)
 
 		ret = (vin->mbus.width<< 16) | (vin->mbus.height);
 		tx_isp_vic_writel(vsd,VIC_RESOLUTION, ret);
-		/*printk(" hblanking = %d vblanking = %d \n", vin->attr->dvp.blanking.hblanking, vin->attr->dvp.blanking.vblanking);*/
-		/*printk("************RESOLUTION : %08x***************\n", tx_isp_vic_readl(vsd,VIC_RESOLUTION));*/
 		tx_isp_vic_writel(vsd,VIC_GLOBAL_CFG, ISP_PRESET_MODE1);
 		tx_isp_vic_writel(vsd,VIC_CONTROL, REG_ENABLE);
 		tx_isp_vic_writel(vsd, VIC_CONTROL, VIC_SRART);
@@ -263,7 +260,6 @@ static long vic_core_ops_private_ioctl(struct tx_isp_vic_driver *vsd, struct isp
 			break;
 		case TX_ISP_PRIVATE_IOCTL_SUBDEV_PREPARE_CHANGE:
 			tx_isp_vic_writel(vsd, VIC_CONTROL, VIC_RESET);
-//			memcpy(&vsd->vin, (void *)(ctl->value), sizeof(struct tx_isp_video_in));
 			break;
 		case TX_ISP_PRIVATE_IOCTL_SUBDEV_FINISH_CHANGE:
 			ret = tx_isp_vic_start(vsd);
@@ -308,10 +304,8 @@ static int vic_core_s_stream(struct v4l2_subdev *sd, int enable)
 	int ret = 0;
 	if (enable) {
 		ret = tx_isp_vic_start(vsd);
-		/*printk("vic------------start\n");*/
 	}else {
 		tx_isp_vic_writel(vsd, VIC_CONTROL, GLB_SAFE_RST);
-		/*printk("vic--------------stop\n");*/
 	}
 	return ret;
 }

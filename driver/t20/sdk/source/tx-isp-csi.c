@@ -7,7 +7,6 @@
 #include "tx-isp-csi.h"
 #include "tx-isp-debug.h"
 
-//#ifdef CONFIG_PRODUCT_FPGA
 #if TX_ISP_EXIST_CSI_DEVICE
 static int isp_csi_init_clk(struct tx_isp_csi_driver *csd)
 {
@@ -169,7 +168,6 @@ static void mipi_csih_dphy_test_clock(struct tx_isp_csi_driver *csd,int value)
 
 static void mipi_csih_dphy_test_data_out(void)
 {
-	//ISP_PRINT(ISP_INFO_LEVEL,"%s --------:%08x\n", __func__, csi_core_read(PHY_TST_CTRL1));
 }
 
 static void mipi_csih_dphy_write(struct tx_isp_csi_driver *csd,unsigned char address, unsigned char * data, unsigned char data_length)
@@ -183,20 +181,16 @@ static void mipi_csih_dphy_write(struct tx_isp_csi_driver *csd,unsigned char add
                 mipi_csih_dphy_test_data_in(csd,address);
                 /* set TESTEN input high  */
                 mipi_csih_dphy_test_en(csd,1);
-		//mdelay(1);
                 /* drive the TESTCLK input low; the falling edge captures the chosen test code into the transceiver */
                 mipi_csih_dphy_test_clock(csd,0);
-		//mdelay(1);
                 /* set TESTEN input low to disable further test mode code latching  */
                 mipi_csih_dphy_test_en(csd,0);
                 /* start writing MSB first */
                 for (i = data_length; i > 0; i--)
                 {       /* set TESTDIN[7:0] to the desired test data appropriate to the chosen test mode */
                         mipi_csih_dphy_test_data_in(csd,data[i - 1]);
-		//	mdelay(1);
                         /* pulse TESTCLK high to capture this test data into the macrocell; repeat these two steps as necessary */
                         mipi_csih_dphy_test_clock(csd,1);
-		//	mdelay(1);
                         mipi_csih_dphy_test_clock(csd,0);
                 }
         }
@@ -252,8 +246,6 @@ static long csi_phy_start(struct tx_isp_csi_driver *csd)
 	csi_core_write_part(csd,PHY_TST_CTRL1, 0, 16, 1);
         csi_core_write_part(csd,PHY_TST_CTRL0, 0, 1, 1);
 	data[0]=0x00;
-	//data[0]=0x06; /*448Mbps*/
-//data[0]=0x13;
 	mipi_csih_dphy_write(csd,0x44,data, 1);
 
 	data[0]=0x1e;
@@ -263,11 +255,9 @@ static long csi_phy_start(struct tx_isp_csi_driver *csd)
 	mipi_csih_dphy_write(csd,0xb1,data, 1);
 	t2x_wait_ms(10);
 	csi_core_write_part(csd,PHY_SHUTDOWNZ, 1, 0, 1);
-	//udelay(10);
 	t2x_wait_ms(10);
 	csi_core_write_part(csd,DPHY_RSTZ, 1, 0, 1);
 	t2x_wait_ms(10);
-	//udelay(10);
 	csi_core_write_part(csd,CSI2_RESETN, 1, 0, 1);
 
 	csi_event_disable(csd,0xffffffff, 1);
@@ -279,9 +269,6 @@ static long csi_phy_start(struct tx_isp_csi_driver *csd)
 			break;
 		udelay(2);
 	}
-//	while(1){
-//	dump_csi_reg(csd);
-//	}
 	if(i >= retries){
 		ret = -ISP_ERROR;
 		printk("csi init failure!");
@@ -317,7 +304,6 @@ static long isp_csi_ops_private_ioctl(struct tx_isp_csi_driver *csd, struct isp_
 			break;
 		case TX_ISP_PRIVATE_IOCTL_SUBDEV_PREPARE_CHANGE:
 			if(csi_vin_is_mipi(csd)){
-	//			memcpy(&csd->vin, (void *)(ctl->value), sizeof(struct tx_isp_video_in));
 				ret = csi_phy_stop(csd);
 			}
 			break;
@@ -333,7 +319,6 @@ static long isp_csi_ops_private_ioctl(struct tx_isp_csi_driver *csd, struct isp_
 				memset(&csd->vin, 0, sizeof(struct tx_isp_video_in));
 			break;
 		case TX_ISP_PRIVATE_IOCTL_FRAME_CHAN_ENUM_FMT:
-			//ret = isp_core_enum_fmt(core, ctl->value);
 			break;
 		default:
 			break;
@@ -362,7 +347,6 @@ static int csi_g_ctrl(struct v4l2_subdev *sd, struct v4l2_control *ctrl)
 static int csi_s_ctrl(struct v4l2_subdev *sd, struct v4l2_control *ctrl)
 {
 /* enable clk*/
-//	struct tx_isp_video_in *vic_attr = (struct tx_isp_video_in *)ctrl.value;
 	printk("functiong:%s, line:%d\n", __func__, __LINE__);
 	return 0;
 }
@@ -373,7 +357,6 @@ static int csi_init(struct v4l2_subdev *sd, u32 val)
 }
 static int csi_s_power(struct v4l2_subdev *sd, int on)
 {
-	/*printk("functiong:%s,line:%d\n", __func__, __LINE__);*/
 	return 0;
 }
 
@@ -384,14 +367,11 @@ static int csi_s_stream(struct v4l2_subdev *sd, int enable)
 	if(csi_vin_is_mipi(csd)){
 		if (enable) {
 			ret = csi_phy_start(csd);//sd--lanes ???????
-			/*printk("csi------------start\n");*/
 		}
 		else {
 			ret = csi_phy_stop(csd);
-			/*printk("csi--------------stop\n");*/
 		}
 	}else{
-		/*printk("the sensor is not mipi bus\n");*/
 	}
 	return ret;
 }
@@ -400,14 +380,11 @@ static const struct v4l2_subdev_internal_ops csi_internal_ops = {
 };
 
 static const struct v4l2_subdev_core_ops csi_core_ops = {
-//	.g_chip_ident = csi_g_chip_ident,
 #ifndef TX_ISP_T20_K7
 	/* 7.x has no g_ctrl/s_ctrl subdev core ops; nothing calls these */
 	.g_ctrl = csi_g_ctrl,
 	.s_ctrl = csi_s_ctrl,
 #endif
-//	.queryctrl = csi_queryctrl,
-//	.reset = csi_reset,
 	.init = csi_init,
 	.s_power = csi_s_power,
 	.ioctl = isp_csi_ops_ioctl,
@@ -428,7 +405,6 @@ static const struct v4l2_subdev_ops csi_subdev_ops = {
 
 /* media operations */
 static const struct media_entity_operations csi_media_ops = {
-//	.link_setup = csi_link_setup,
 };
 
 int register_tx_isp_csi_device(struct platform_device *pdev, struct v4l2_device *v4l2_dev)
