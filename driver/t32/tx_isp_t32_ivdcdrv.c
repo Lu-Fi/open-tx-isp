@@ -237,6 +237,9 @@ static irqreturn_t t32_ivdc_isr(int irq, void *dev)
 		n++;
 		IVT("isr %d", n);
 	}
+	/* no source: say so, else a line that stays up hangs the CPU (openimp #2747, beyond vendor) */
+	if (!*t32_ivdc_reg(t32_ivdc_priv(ivdc_sd), T32_IVDCI_REG_STATUS))
+		return IRQ_NONE;
 	return t32_ivdc_core_interrupt_service_routine(&ivdc_ios, ivdc_cnt, &iv.ioc_flag, ivdc_sd) ?
 	       IRQ_HANDLED : IRQ_NONE;
 }
