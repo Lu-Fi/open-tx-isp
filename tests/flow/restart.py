@@ -5,6 +5,7 @@ The streamer calls run on the real file nodes with a real sensor driver.  Steps,
   stop          stop, start
   kill          the process dies: only the files are closed, in the order of that kernel, then start
   closed-first  a program closes /dev/tx-isp before the frame channel, then start
+  late-queue    (T10, T20) one thread gives a buffer back after the sensor stream is off, then the process ends, start
   night         night mode, stop, start: on T40 / T41 a new session begins in day mode (stock as well) and must look like the
                 first one; T23 keeps the mode and must look like it did in night mode before the stop
   night-again   the same and night mode set again (the library does that): like the first night mode
@@ -12,7 +13,7 @@ The streamer calls run on the real file nodes with a real sensor driver.  Steps,
 T10, T20 and T31 also run the stock module through the same steps (pair).  After each start the registers of the ISP, CSI and VIC and the i2c writes to the sensor must equal those of the first
 start.  Allowed differences: restart_known.txt.  --stock = DIR holds the vendor module (link_sensor.sh); the list then
 shows what the vendor does, nothing is judged."""
-import fnmatch, os, re, struct, sys, time
+import fnmatch, os, random, re, struct, sys, time
 from session import *
 
 SOC = {
@@ -188,8 +189,9 @@ def main():
     soc, d, binf = sys.argv[1:4]; stock = '--stock' in sys.argv; t = time.time(); bad = 0; ok = known(soc); used = set()
     h = lambda v: hex(v) if isinstance(v, int) else v and 'dma %#x+%#x' % v[1:]
     from picture import cam
-    for step in os.environ.get('STEPS', 'stop kill closed-first' + ' night night-again' * (soc not in ('t10', 't20')) + ' user' * (soc == 't41')).split():
+    for step in os.environ.get('STEPS', 'stop kill closed-first' + (' late-queue' if soc in ('t10', 't20') else ' night night-again') + ' user' * (soc == 't41')).split():
         s = cam(soc)(soc, d, binf, STOCK if stock else None, ports=False); s.start(); first = s.state()
+        if step == 'late-queue': s.frame(0, s.scene(random.Random(7), s.c['w'], s.c['h'], .05, 5000, *s.expo())[0])
         if step[:5] == 'night':
             s.night(1); night = s.state()[0]
             if soc in NIGHT_STAYS or step == 'night-again': first = (night, first[1])
@@ -202,7 +204,13 @@ def main():
         except Stopped as x:
             k = (step, 0); used.add(k)
             print('%s: %s, start: %s %s' % (soc, step, 'known (%s):' % ok[k] if k in ok else 'RED', x)); bad |= k not in ok; continue
-        now = s.state(); quiet = step == 'night-again' and not (now[0].get(0x13300040, 0) ^ first[0].get(0x13300040, 0)) == 0
+        now = s.state()
+        if hasattr(s, 'after'):
+            try: s.after()
+            except Stopped as x: s.k.bug(str(x))
+        if step == 'late-queue':         # pictures ran before the stop, so this start goes on from their exposure: only the faults count
+            print('%s: %s, start, %d pictures: %s' % (soc, step, 2 * s.BUFS, 'RED ' + s.k.fault if s.k.fault else 'no fault')); bad |= bool(s.k.fault); continue
+        quiet = step == 'night-again' and not (now[0].get(0x13300040, 0) ^ first[0].get(0x13300040, 0)) == 0
         if quiet and (step, 0) in ok:            # the request had no effect: everything still has its day value
             used.add((step, 0)); print('%s: %s, start: known (%s)' % (soc, step, ok[step, 0])); continue
         # not a setting: the acknowledge words of the last interrupt, the FIFO state of the model

@@ -111,7 +111,16 @@ dev_err dev_warn dev_info _dev_info jz_flush_cache_all __flush_cache_all flush_c
 mark_page_accessed autoremove_wake_function kernel_mxu_begin_partial kernel_mxu_end remap_pfn_range io_remap_pfn_range set_current_state trace_hardirqs_on trace_hardirqs_off'''.split()
 
 
+# functions that may sleep -> number of the argument with the allocation flags (then only with __GFP_WAIT, 0x10), or None
+SLEEPS = dict.fromkeys('''mutex_lock mutex_lock_nested mutex_lock_interruptible mutex_lock_killable msleep usleep_range schedule schedule_timeout down down_interruptible down_timeout
+down_read down_write wait_for_completion wait_for_completion_timeout wait_for_completion_interruptible_timeout vmalloc vzalloc kthread_stop free_irq synchronize_irq disable_irq
+cancel_work_sync flush_work request_firmware filp_open vfs_read vfs_write i2c_transfer'''.split())
+SLEEPS.update(__kmalloc=1, kmalloc_order=1, kmalloc_order_trace=1, __kmalloc_track_caller=1, kmem_cache_alloc=1, kmem_cache_alloc_trace=1, kmemdup=2, krealloc=2, __get_free_pages=0, get_zeroed_page=0)
+
+
 class Kernel:
+    STRICT = False          # True: a sleep with interrupts off or a spin lock held is a fault; freed memory is filled and stays unused for a while
+
     def __init__(self, path, offs, name='ours', max_insns=80_000_000, extra=None):
         if not os.path.isfile(path): raise Missing(path)
         self.o = offs; self.name = name; self.log = []; self.unknown = collections.Counter()
@@ -165,7 +174,8 @@ class Kernel:
     def alloc(self, n, kind='kmalloc', al=None):
         if n <= 0 or n > 0x2000000: return 0
         al = al or (4096 if n >= 4096 else 128)
-        a = self.freed[n].pop() if self.freed[n] else self.raw(n, al)
+        # STRICT: the last 8 freed blocks of a size are not used again, so a stale pointer finds the filling and not the next owner
+        q = self.freed[n]; a = (self.raw(n, al) if len(q) <= 8 else q.pop(0)) if self.STRICT else q.pop() if q else self.raw(n, al)
         self.e.write(a, bytes(n)); self.res[kind][a] = n; self.who[a] = self.e.get_reg(UC_MIPS_REG_RA)
         return a
 
@@ -173,7 +183,9 @@ class Kernel:
         if not a: return 0
         n = self.res[kind].pop(a, None)
         if n is None: self.bug('%s free of %#x, which is not allocated' % (kind, a))
-        else: self.freed[n].append(a)
+        else:
+            self.freed[n].append(a)
+            if self.STRICT and kind == 'kmalloc': self.e.write(a, b'\x6b' * n)
         return 0
 
     def tick(self, n):
@@ -197,7 +209,10 @@ class Kernel:
         """f(a0, a1, a2, a3) -> value; returning ('jump', pc, args...) continues in the module (a callback)"""
         e = self.e
 
+        sleeps, gfp = n in SLEEPS, SLEEPS.get(n)
+
         def h(emu):
+            if sleeps and self.STRICT and (gfp is None or emu.get_reg(ARGS[gfp]) & 0x10): self.atomic(n)
             r = f(*[emu.get_reg(x) for x in ARGS])
             if isinstance(r, tuple) and r and r[0] == 'jump':
                 for x, v in zip(ARGS, r[2:]): emu.uc.reg_write(x, v & M)
@@ -206,6 +221,11 @@ class Kernel:
             return ((r if isinstance(r, int) else 0) & M, emu.get_reg(UC_MIPS_REG_V1))
         e.hle[n] = h
         if n in e.symaddr: e.stubname[e.symaddr[n]] = n
+
+    def atomic(self, n):
+        """the kernel was built with CONFIG_PREEMPT: a spin lock counts in thread_info, spin_lock_irqsave clears the interrupt flag"""
+        c = self.r32(self.e.gp + self.o['thread_info.preempt_count']); on = self.e.uc.reg_read(UC_MIPS_REG_CP0_STATUS) & 1
+        if c or not on: self.bug('%s may sleep, called from %s with interrupts %s, preempt count %#x' % (n, self.where(self.e.get_reg(UC_MIPS_REG_RA)), 'on' if on else 'off', c))
 
     def _nomodel(self, n):
         def f(*a): self.unknown[n] += 1; return 0
@@ -278,6 +298,12 @@ class Kernel:
         for n in ('warn_slowpath_fmt', 'warn_slowpath_null', '__warn_printk'):
             T(n, lambda f, l, *_: self.bug('WARN at %s:%d from %s' % (self.cstr(f).split('/')[-1], l, self.where(self.e.get_reg(UC_MIPS_REG_RA)))))
         T('panic', lambda f, *_: self.bug('panic: ' + self.cstr(f)))
+        if self.STRICT:
+            def ie(on=None):
+                uc = self.e.uc; v = uc.reg_read(UC_MIPS_REG_CP0_STATUS)
+                if on is not None: uc.reg_write(UC_MIPS_REG_CP0_STATUS, v & ~1 | on)
+                return v
+            T('arch_local_irq_save', lambda *_: ie(0)); T('arch_local_irq_disable', lambda *_: ie(0) * 0); T('arch_local_irq_enable', lambda *_: ie(1) * 0); T('arch_local_irq_restore', lambda f, *_: ie(f & 1) * 0)
         # memory
         z = lambda n, *_: self.alloc(n)
         for n in ('__kmalloc', 'kmalloc', 'kmalloc_order', 'kmalloc_order_trace', 'kzalloc', '__kmalloc_track_caller'): T(n, z)

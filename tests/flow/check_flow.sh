@@ -5,13 +5,14 @@
 #   restart  restart.py: every later stream start sets the hardware like the first one
 #   calls    calls.py (T10, T20, T31): every call in every state of the stream, stock module against ours; a second program during a stop
 #   picture  picture.py: day, night, warm light, dark: the same registers and sensor writes as the stock module
+#   shipped  picture.py (T10, T20): the same with the white balance the image uses, judged by its result within the limits of cam20.py
 # Everything from outside the repository comes from one directory, <SOC>_FLOW_KIT (make_kit.sh).  Without it the test is red:
 # there is no SKIP, a run without its inputs has not tested anything.
 # --mutate: the faults of mutants.txt are planted one by one and each has to be noticed (own target, not part of the check).
 # FLOW_DIR = keep the builds there.  FLOW_MUTANTS = another list.
 set -u
 soc=${1:?soc}; shift; mut=; [ "${1:-}" = --mutate ] && { mut=1; shift; }; 
-case $soc in t23|t40|t41|t32|t33) all="load restart picture" ;; *) all="load restart calls picture" ;; esac
+case $soc in t23|t40|t41|t32|t33) all="load restart picture" ;; t10|t20) all="load restart calls picture shipped" ;; *) all="load restart calls picture" ;; esac
 parts=${*:-$all}; case $soc in t10|t20|t32|t33) frames="--frames 12" ;; t40) frames="--frames 14" ;; t23|t31) frames="--frames 20" ;; *) frames= ;; esac
 N=flow_$soc; H=$(cd "$(dirname "$0")" && pwd); D=${FLOW_DIR:-}; U=$(echo "$soc" | tr a-z A-Z)
 [ -n "$D" ] || { D=$(mktemp -d "${TMPDIR:-/tmp}/flow.XXXXXX") || exit 1; trap 'rm -rf "$D"' EXIT; }
@@ -43,6 +44,8 @@ part() {	# PART DIR
 	restart) python3 "$H/restart.py" "$soc" "$2" "$kit/sensor.bin" ;;
 	calls) python3 "$H/calls.py" "$soc" "$D/stock" "$2" "$kit/sensor.bin" ;;
 	picture) python3 "$H/picture.py" "$soc" "$D/stock" "$2" "$kit/sensor.bin" $frames ;;
+	shipped) python3 "$H/picture.py" "$soc" "$D/stock" "$2" "$kit/sensor.bin" --frames 30 --shipped &&
+		python3 "$H/picture.py" "$soc" "$D/stock" "$2" "$kit/sensor.bin" --frames 30 --source ;;
 	*) red "no part $1" ;;
 	esac
 }

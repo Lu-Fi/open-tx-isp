@@ -2,7 +2,7 @@
 are the kernel's own object files (kernel.o of the kit, linked behind the module); here is only what lies below them: devices,
 char devices, the platform bus, semaphores."""
 from cam31 import *
-from unicorn import UC_HOOK_CODE
+from unicorn import UC_HOOK_CODE, UC_HOOK_MEM_WRITE
 
 for _s, _n, _w, _h, _a, _c in (('t20', 'jxf23', 1920, 1080, 0x40, {0x0a: 0x0f, 0x0b: 0x23}), ('t10', 'jxh42', 1280, 720, 0x30, {0x0a: 0xa0, 0x0b: 0x42})):
     SOC[_s] = dict(io=T23, sensor=_n, w=_w, h=_h, chip=_c, addr=_a, regbytes=1, info=80)
@@ -121,13 +121,17 @@ class Dev20(V4l2, Dev31):
         self.fd[name] = (self.r32(f + o['file.f_op']), f, ino)
 
 
+class Strict20(Dev20): STRICT = True          # ours; the stock module does sleep in its interrupt handler
+
+
 # The tables of the tuning file follow each other without a gap, so a 16 or 32 bit table can sit at an odd address.  The kernel completes such
 # an access (do_ade), Unicorn cannot.  So a table with an odd length gets one byte more in the file, and when the firmware starts the
 # length is put right and every table moves to an aligned copy: the same content, for both modules.
-def even(b, odd):
+def even(b, odd, tune={}):          # tune: words (16 bit) of a table that get another value
     n = struct.unpack_from('<I', b, 16)[0]; o = 24; r = bytearray(b[:24]); k = c = 0; tab = (0, 0x77073096, 0xee0e612c, 0x990951ba, 0x076dc419, 0x706af48f, 0xe963a535, 0x9e6495a3)
     while o < 24 + n - 11:
         p, row, col, w, z = struct.unpack_from('<I4H', b, o); d = b[o + 12:o + 12 + row * col * w]; o += 12 + len(d)
+        for j, v in tune.get(k, {}).items(): d = d[:2 * j] + struct.pack('<H', v) + d[2 * j + 2:]
         if len(d) & 1:
             if (row, w) != (1, 1): raise Missing('table %d of the tuning file: %d x %d x %d' % (k, row, col, w))
             odd.add(k); col += 1; d += d[-1:]
@@ -151,13 +155,14 @@ def aligned(k, odd):
 
 class Cam20(Cam31):
     BUFS = 3
+    TUNE = {}
     last = None, None
     LIMIT = 60_000_000          # us for one call
 
     def __init__(self, soc, d, binf, extra=None, ports=True):
         self.stock = extra is not None; c = self.c = SOC[soc]; self.soc = soc; self.io = c['io']
         if not os.path.isfile(binf): raise Missing('tuning bin %s' % binf)
-        odd = set(); self.k = Dev20(d + '/all.o', offsets(d + '/offs.txt'), dict(chip=c['chip'], regbytes=1), name=soc, files={'%s.bin' % c['sensor']: even(open(binf, 'rb').read(), odd), 'cmdline': b'mem=64M@0x0 rmem=64M@0x4000000\n'}, extra=extra)
+        odd = set(); self.k = (Dev20 if self.stock else Strict20)(d + '/all.o', offsets(d + '/offs.txt'), dict(chip=c['chip'], regbytes=1), name=soc, files={'%s.bin' % c['sensor']: even(open(binf, 'rb').read(), odd, self.TUNE), 'cmdline': b'mem=64M@0x0 rmem=64M@0x4000000\n'}, extra=extra)
         k = self.k; a = k.e.symaddr['apical_init']; run = k.e.uc.emu_start
         deep = [0]
 
@@ -166,6 +171,7 @@ class Cam20(Cam31):
             try: return run(pc, end, timeout=0 if deep[0] > 1 else self.LIMIT)
             finally: deep[0] -= 1
         k.e.uc.emu_start = start
+        for x in self.TOP, self.TOP | 0xa0000000: k.e.uc.hook_add(UC_HOOK_MEM_WRITE, lambda *_: setattr(self, 'acked', 1), None, x + 4, x + 11)
         for x in a, a & 0x1fffffff: k.e.uc.hook_add(UC_HOOK_CODE, lambda *_: aligned(k, odd), None, x, x + 3)
         self.k.boot(); self.k.sleeper = lambda: self.slept and self.slept(); self.slept = None
         self.boot_ports(ports)
@@ -200,10 +206,17 @@ class Cam20(Cam31):
         """one interrupt: top status (bits 0..15 the core, from 16 on the VIC) and the events of the core"""
         k = self.k; n, (h, th, dev) = next(iter(k.res['irq'].items())); pc = k.e.gp + k.o['thread_info.preempt_count']
         if not struct.unpack('<I', k.e.uc.mem_read(self.TOP + 0x14, 4))[0] & top: return          # the source is switched off
+        self.acked = 0
         self.put(self.TOP + 0xc, top); self.put(self.CORE + 0xa0, sum(1 << e for e in events)); k.w32(pc, 0x10000)
         r = k.call(h, n, dev, irqs=0); k.w32(pc, 0); self.put(self.TOP + 0xc, 0); self.put(self.CORE + 0xa0, 0)
         if r == 2: k.call(th, n, dev)
         k.run_work(); self.threads()
+
+    def storm(self):
+        """a source that is switched off holds the line: nobody takes it back, so the handler must not say it was its own (openimp #1123)"""
+        k = self.k; n, (h, th, dev) = next(iter(k.res['irq'].items())); a = k.e.gp + k.o['thread_info.preempt_count']; self.acked = 0
+        on = struct.unpack('<I', k.e.uc.mem_read(self.TOP + 0x14, 4))[0]; off = ~on & 0x7fffff; self.put(self.TOP + 0xc, off); k.w32(a, 0x10000); r = k.call(h, n, dev, irqs=0); k.w32(a, 0); self.put(self.TOP + 0xc, 0)
+        if off and r and not self.acked: k.bug('interrupt storm: status %#x, enabled %#x, no acknowledge, handler returns %d' % (off, on, r))
 
     def tick(self, bits=0): self.irq(1, self.START); self.irq(1, self.END)
 
@@ -237,6 +250,22 @@ class Cam20(Cam31):
         for a in [a for a in r if 0x13388000 <= a < 0x13388e48 or 0x13390000 <= a < 0x13390400 or a in DMASTAT]: del r[a]
         r.update((a, self.addr(r[a])) for a in range(0x13380b00, 0x13380e00, 4) if a in r); self.last = d, dict(r); return r, list(self.k.swr)
 
+    def late_queue(self):
+        """a streamer with two threads ends: the sensor stream is off, one thread still gives a buffer back (openimp #406)"""
+        io = self.io
+        for x in ('loff', 'unlink', 'off'): self.io_('tx-isp', io[x], 0, 0)
+        r, d = self.k.ioctl('framechan0', FS20['dqbuf'], struct.pack('<17I', 0, 1, *[0] * 10, 2, *[0] * 4)); i = struct.unpack('<I', d[:4])[0]
+        q = self.buf(i); q[2] = q[14] = self.c['w'] * self.c['h'] * 2          # the stream-off set the format back to 16 bit
+        if r or self.k.ioctl('framechan0', FS20['qbuf'], struct.pack('<17I', *q))[0]: raise Stopped('late queue: no buffer came back or it was refused')
+        self.k.ioctl('framechan0', FS20['off'], struct.pack('<I', 1)); self.kill()
+
+    def after(self):
+        """pictures after a restart, and an interrupt of a source that is off"""
+        q = random.Random(7); self.storm()
+        for i in range(2 * self.BUFS):
+            if i == self.BUFS: self.setting('table 109 x 1.5'); self.night(1)          # the switch puts the strength into the night table, with interrupts off (openimp #1449)
+            self.frame(i, self.scene(q, self.c['w'], self.c['h'], .05, 5000, *self.expo())[0])
+
     def expo(self):
         g = lambda r: self.k.sreg.get(r, 0); return max(1, g(1) | g(2) << 8), (1 + (g(0) & 15) / 16) * (1 << (g(0) >> 4))
     def scene(self, *a): return scene20(*a)
@@ -246,6 +275,7 @@ def scene20(q, w, h, lux, ct, it, gain):
     """statistics of one frame: brightness histogram (12 bit number, 4 bit exponent), 15 x 15 zones with R/G and B/G (8 bit fraction) and a count"""
     Y = min(255.0, lux * it * gain); px = w * h // 4 // 225; hist = [0] * 256; awb = []; ae = []
     a, b = ((2800, .9 if w > 1280 else 1, 1.06), (5000, 1.1, .92)) if ct < 5000 else ((5000, 1.1, .92), (6500, 1.2, .84)); x = (ct - a[0]) / (b[0] - a[0]); rg, bg = (a[i] + (b[i] - a[i]) * x for i in (1, 2))      # inside the white area of both tuning files
+    if ct < 2000: rg, bg = (3.5, .25) if not ct else (1.83, .55)          # coloured light: far outside the white area, or near the light source of SOURCE_TUNE
     for i in range(225):
         l = max(0, min(255, int(Y * (.35 + 1.3 * (i * 37 % 225) / 225) * q.uniform(.96, 1.04)))); hist[l] += px * 4; p = [0] * 5; p[min(4, l // 52)] = 0xffff
         awb += [int(256 * rg * q.uniform(.97, 1.03)) & 0xfff | (int(256 * bg * q.uniform(.97, 1.03)) & 0xfff) << 16, px if 4 < l < 250 else px // 8]; ae += [p[0] | p[1] << 16, p[3] | p[4] << 16]
@@ -274,8 +304,57 @@ def _more(s):
     r = [('set ' + n, 'isp-m0', 0xc00c56c6, env(0, i, d)) for n, i, d in (('night', 0x80000e1, w(1)), ('day', 0x80000e1, w(0)), ('mode 7', 0x80000e1, w(7)), ('fps', 0x80000e0, w(15 << 16 | 1)), ('fps 0', 0x80000e0, w(0)))]
     r += [('get %#x' % i, 'isp-m0', 0xc00c56c6, env(1, i, b'')) for i in CTL if i != 0x8000162] + [('set %#x, %s' % (i, n), 'isp-m0', 0xc00c56c6, env(0, i, d)) for i in CTL if i < 0x80000e0 or i > 0x80000e1 for n, d in (('zeros', b''), ('ones', w(*[1] * 448)))]
     r += [('control %#x' % i, 'isp-m0', 0xc008561c, w(i, v)) for i, v in VAL] + [('read control %#x' % i, 'isp-m0', 0xc008561b, w(i, 0)) for i, _ in VAL]
-    return r + [('crop', 'framechan0', FS20['crop'], w(1, 64, 64, 640, 480)), ('crop outside', 'framechan0', FS20['crop'], w(1, 64, 64, 4000, 4000)), ('crop limits', 'framechan0', FS20['cropcap'], w(1).ljust(44, b'\0')), ('scaler limits', 'framechan1', FS20['cap'], w(0, 0)),
+    return r + [('crop', 'framechan0', FS20['crop'], w(1, 64, 64, 640, 480)), ('crop outside', 'framechan0', FS20['crop'], w(1, 64, 64, 4000, 4000)), ('crop without a size', 'framechan0', FS20['crop'], w(1, 64, 64, 0xffff, 0xffff)), ('crop limits', 'framechan0', FS20['cropcap'], w(1).ljust(44, b'\0')), ('scaler limits', 'framechan1', FS20['cap'], w(0, 0)),
                 ('scaler', 'framechan1', FS20['scaler'], w(640 | 360 << 16)), ('scaler too large', 'framechan1', FS20['scaler'], w(4000 | 4000 << 16)), ('try format', 'framechan1', FS20['try'], w(*s.fmt(640, 360))), ('format', 'framechan1', FS20['fmt'], w(*s.fmt(640, 360)))]
 
 
+# the firmware table of the settings (apical.h system_tab): name, bytes.  The control takes one flag per field, then the table
+STAB = [(n, 1) for n in 'freeze manual_exposure manual_ratio manual_time manual_again manual_dgain manual_ispgain manual_sharp manual_unsharp manual_iridix manual_sinter manual_temper manual_awb antiflicker slow_rate manual_saturation'.split()] + [
+    ('exposure', 4)] + [(n, 1) for n in 'dark_target bright_target ratio max_ratio'.split()] + [('time', 2), ('max_time', 2)] + [(n, 1) for n in '''again max_again dgain max_dgain ispgain max_ispgain sharp max_sharp min_sharp unsharp max_unsharp min_unsharp
+    iridix max_iridix min_iridix sinter max_sinter min_sinter temper max_temper min_temper red blue saturation flicker_hz compensation bad_pixels'''.split()] + [('dis_x', 2), ('dis_y', 2)]
+
+
+# The white balance we ship (t20_simple_awb=1, docs/BEYOND_VENDOR.md, openimp #1955) is judged by what it does, not by equal numbers.
+# Measured 2027-01-01: gains within 2 % of stock in every frame; the colour temperature differs by a few kelvin, and ours
+# goes to a new one at once: shading and colour matrix follow up to 20 frames (one second) earlier.
+GAINS, CCM, SHADE = range(0x13380300, 0x13380310, 4), range(0x13380480, 0x138004a4, 4), (0x13380394, 0x13380398)
+
+
+def near(r, a, b, f):
+    g = lambda x: x.get(r, 0); mix = lambda x: (x.get(SHADE[0], 0) & 7) * 255 + (x.get(SHADE[1], 0) & 255)          # table (0..2) and how much of the next one
+    if r in GAINS: return abs(g(b[f]) - g(a[f])) <= .03 * g(a[f])
+    if r in CCM: return g(b[f]) in map(g, a[max(0, f - 15):f + 16])
+    if r in SHADE: w = [mix(x) for x in a[max(0, f - 25):f + 26]]; return min(w) - 16 <= mix(b[f]) <= max(w) + 16          # ours takes a new temperature at once, stock walks there in about 20 frames
+
+
+Cam20.near = staticmethod(near)
+# long warm light: the colour matrix changes after 15 frames below the limit and then needs 35 steps
+Cam20.SHIPPED = ((.1, 2800, 0),) * 4 + ((.1, 0, 0),) * 2 + ((.1, 6500, 0),)
+# a light source of the tuning file outside the axes of the colour temperature table, as in the files of the gc2033, imx335, ov2735b and others (openimp #1954)
+Cam20.SOURCE = ((.1, 1000, 0),)
+Cam20.SOURCE_TUNE = {216: {2: 125, 3: 480}, 217: {2: 125, 3: 480}}
+
+
+def setting(s, what):
+    """'name=value ...': fields of the settings table; 'table 109 x 1.5': the first strength column of a noise table times a factor, as the library does it"""
+    k = s.k
+    if what[:5] == 'table':
+        _, i, _, f = what.split(); u = k.user + 0x200; get = lambda g, p: s.ctl(0x8000161, g, p)
+        r, d = get(1, struct.pack('<6I', int(i), 0, 0, 0, 1, 0)); n, rows, cols, w = struct.unpack('<4I', d[:16]); size = rows * cols * w
+        r2, d = k.ioctl('isp-m0', 0xc00c56c6, struct.pack('<3I', 1, 0x8000161, u - 0x100).ljust(0x100, b'\0') + struct.pack('<6I', n, rows, cols, w, 1, u).ljust(0x100 + size, b'\0'))
+        v = list(struct.unpack('<%dH' % (rows * cols), d[0x200:0x200 + size])); v[1::cols] = [int(x * float(f)) for x in v[1::cols]]
+        r3, _ = k.ioctl('isp-m0', 0xc00c56c6, struct.pack('<3I', 0, 0x8000161, u - 0x100).ljust(0x100, b'\0') + struct.pack('<6I', n, rows, cols, w, 0, u).ljust(0x100, b'\0') + struct.pack('<%dH' % len(v), *v))
+        if r or r2 or r3 or w != 2: raise Stopped('noise table: %d %d %d' % (r, r2, r3))
+        return
+    want = {a: int(b, 0) for a, b in (x.split('=') for x in what.split())}; flags = b''; tab = b''
+    for n, z in STAB: flags += bytes([n in want]); tab += bytes(len(tab) % z) + want.pop(n, 0).to_bytes(z, 'little')
+    if want: raise Missing('settings %s' % want)
+    r, _ = s.ctl(0x800002c, data=tab + flags)
+    if r: raise Stopped('settings return %d' % r)
+
+
+# an exposure by hand, far up and far down; gain limits in the dark; white balance, saturation and brightness by hand; a picture without any white
+Cam20.SETTINGS = ((.02, 5000, 0, 'manual_exposure=1 exposure=%d' % (1300 * 64)), (.02, 5000, 0, 'exposure=%d' % (8 * 64)), (1e-3, 5000, 0, 'manual_exposure=0 max_again=0 max_ispgain=0 manual_awb=1 red=150 blue=150'),
+    (1e-3, 5000, 0, 'max_again=64 max_ispgain=64 compensation=180 red=200 blue=90 manual_saturation=1 saturation=60'), (.1, 0, 0, 'manual_awb=0 manual_saturation=0 compensation=128'))
+Cam20.setting = setting
 Cam20.more_calls = _more

@@ -274,7 +274,7 @@ def close(v, l, d):
     return isinstance(v, int) and any(isinstance(x, int) and any(all(abs((v >> i & (1 << w) - 1) - (x >> i & (1 << w) - 1)) <= d for i in range(0, 32, w)) for w in (12, 16)) for x in l)
 
 
-def judge(a, b, n, before=BEFORE, after=AFTER, mid=None, near={}):
+def judge(a, b, n, before=BEFORE, after=AFTER, mid=None, near={}, right=None):
     # near = {register: how far each field may be away}
     """a, b = lists of {key: value} per frame, n = frames per scene.  -> {key: (kind, frame, stock, ours)}"""
     out = {}
@@ -285,7 +285,7 @@ def judge(a, b, n, before=BEFORE, after=AFTER, mid=None, near={}):
         for p in range(0, len(va), n):
             k = 0; last = p + n - after          # the frames behind it have no complete window
             for f in range(p, last):
-                l = va[max(p - before, f - before, 0):f + after + 1]; k = 0 if vb[f] in l or mid is not None and between(vb[f], l, d) or r in near and close(vb[f], l, near[r]) else k + 1
+                l = va[max(p - before, f - before, 0):f + after + 1]; k = 0 if vb[f] in l or mid is not None and between(vb[f], l, d) or right and right(r, a, b, f) or r in near and close(vb[f], l, near[r]) else k + 1
                 if k and f == last - 1 and k >= min(END, n - after): out[r] = ('settled', f, va[f], vb[f])
                 elif k == STREAK: out.setdefault(r, ('change', f - k + 1, va[f - k + 1], vb[f - k + 1]))
     return out
@@ -346,19 +346,23 @@ def main():
     soc, sd, d, binf = sys.argv[1:5]; arg = lambda k, dv: type(dv)(sys.argv[sys.argv.index(k) + 1]) if k in sys.argv else dv
     n = arg('--frames', 16); t = time.time(); C = picture_cam(soc); c = SOC[soc]; bad = 0
     if n < AFTER + 2 * END: print('%s: RED %d frames per scene are too few' % (soc, n)); return 1
+    source = '--source' in sys.argv; ship = source or '--shipped' in sys.argv          # with our own switches, judged by the result (T10, T20: Cam20.near); source: with the other tuning file
+    if source: C.TUNE = C.SOURCE_TUNE
     V = C(soc, sd, binf, STOCK); O = C(soc, d, binf); f = swr = dn = 0; hist = [[], []]; mem = [[], []]; exps = []
-    for n_, v in VENDOR_MODE.get(soc, {}).items(): O.poke(n_, v)
+    for n_, v in VENDOR_MODE.get(soc, {}).items() if not ship else (): O.poke(n_, v)
     for x in filter(None, os.environ.get('POKE', '').split(',')): O.poke(x.split('=')[0], int(x.split('=')[1], 0))
     for s in (V, O): s.start(); s.k.run_work()
     h = lambda v: hex(v) if isinstance(v, int) else 'dma%#x+%#x' % v[1:]
-    scenes = eval(os.environ['PHASES']) if os.environ.get('PHASES') else SCENES.get(soc, PHASES)
+    scenes = eval(os.environ['PHASES']) if os.environ.get('PHASES') else C.SOURCE if source else C.SHIPPED if ship else SCENES.get(soc, PHASES) + getattr(C, 'SETTINGS', ())
     wn, lux, ct = WARMUP.get(soc, (0, 0, 0))
     start = [x[1:] for x in START.get(soc, ((wn, lux, ct),)) for _ in range(x[0])]; wn = len(start)
     for i, (l, t_) in enumerate(start):
         if soc == 't40' and i == 2: V.flicker(0); O.flicker(0)
         for s in (V, O): it, g = s.expo(); s.frame(i, s.scene(random.Random(7), c['w'], c['h'], l, t_, it, g)[0])
     if wn: print('%s: exposure after the first %d frames: stock %d x %.2f, ours %d x %.2f' % ((soc, wn) + V.expo() + O.expo()), flush=True)
-    for lux, ct, night in scenes:
+    for lux, ct, night, *do in scenes:
+        for what in do:          # user settings in front of the scene
+            for s in (V, O): s.setting(what)
         if night != dn: dn = night; V.night(dn); O.night(dn)
         for i in range(n):
             if i == n // 2 and C.NO_TIMEOUT:          # T32, T33: the same tuning bin again (openimp #2704); in the last scene one with a wrong checksum (#2701)
@@ -368,15 +372,15 @@ def main():
             for w, s in enumerate((V, O)):       # each side sees the brightness its own exposure makes: a closed loop
                 it, g = ex[w]; st, Y = s.scene(random.Random(7), c['w'], c['h'], lux, ct, it, g); s.k.swr = []; s.frame(f, st); s.done(); hist[w].append(visible(s.state()[0], soc)); mem[w].append(block_state(s, soc))
             f += 1; swr += not near if soc in TIE else V.k.swr != O.k.swr; exps.append((V.expo(), O.expo()))
-        print('%s: light %g, %d K, %s: brightness %.0f, exposure %d lines gain %.2f' % (soc, lux, ct, 'night' if night else 'day', Y, it, g), flush=True)
+        print('%s: light %g, %d K, %s: brightness %.0f, exposure %d lines gain %.2f' % (soc, lux, ct, 'night' if night else 'day', Y, it, g), *do, flush=True)
     if '--save' in sys.argv: import pickle; pickle.dump(hist + [exps, mem], open(arg('--save', ''), 'wb'))
     # the picture must have moved, or equal means nothing
     moved = len({r for x in hist[0] for r in x if x[r] != hist[0][0].get(r)}); gains = len({e[0] for e in exps})
-    if moved < (50 if soc == 't33' else 100) or gains < 10: print('%s: RED the scenes moved only %d stock registers and %d exposures' % (soc, moved, gains)); bad = 1
+    if moved < (10 if source else 30 if ship else 50 if soc == 't33' else 100) or gains < (3 if ship else 10): print('%s: RED the scenes moved only %d stock registers and %d exposures' % (soc, moved, gains)); bad = 1
     free = sum(int(l.split()[2]) for l in open(KNOWN) if l.startswith(soc + ' exposure '))      # frames that may differ
     if swr > free or free and not swr: print('%s: RED exposure sent to the sensor differs in %d of %d frames, listed %d' % (soc, swr, f, free)); bad = 1
     win = WINDOW.get(soc, (BEFORE, AFTER)); ok = known(soc); used = set(); new = []
-    near = {ISP + r: (int(k[2][5:]), k) for k in ok if k[2][:5] == 'near:' for r in range(k[0], k[1] + 1, 4)}; exact = judge(*hist, n, *win); res = judge(*hist, n, *win, near={r: v[0] for r, v in near.items()})
+    near = {ISP + r: (int(k[2][5:]), k) for k in ok if k[2][:5] == 'near:' for r in range(k[0], k[1] + 1, 4)}; exact = judge(*hist, n, *win); res = judge(*hist, n, *win, near={r: v[0] for r, v in near.items()}, right=C.near if ship else None)
     used |= {near[r][1] for r in exact if r in near and r not in res}
     for name in mem[0][0]:
         res.update({k: v for k, v in judge(*words(*mem, name), n, *win).items() if v[0] == 'settled'})

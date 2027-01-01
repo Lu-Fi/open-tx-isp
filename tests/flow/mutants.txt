@@ -93,3 +93,9 @@ t20 calls|a mode that does not exist is taken|sdk/source/apical-isp/tx-isp-core-
 t20 calls|the input ioctl reads a list without an entry (openimp #1950)|sdk/source/tx-isp-video-in.c|if (!vi->active)|if (0)|RED .*get input
 t20 picture|the brightness histogram is read wrong|tx_isp_t20_firmware.c|uint32_t exponent = (word >> 12) & 15;|uint32_t exponent = (word >> 12) & 1;|RED
 t20 picture|the white balance gains of red and blue are swapped|tx_isp_t20_firmware.c|awb->red_gain = (uint16_t)awb->rg_avg;|awb->red_gain = (uint16_t)awb->bg_avg;|RED
+t10 restart|memory is asked for with interrupts off (openimp #1449)|sdk/source/apical-isp/tx-isp-core-tuning.c|apical_isp_nr_reapply(table, GFP_ATOMIC);|apical_isp_nr_reapply(table, GFP_KERNEL);|may sleep
+t10 restart|an interrupt nobody acknowledged counts as handled (openimp #1123)|sdk/source/tx-isp-interrupt.c|return IRQ_NONE;|return IRQ_HANDLED;|interrupt storm
+t10 shipped|the colour matrix does not follow the light (openimp #246)|tx_isp_t20_firmware.c|	awb_process_light_source(awb_fsm);|	(void)awb_fsm;|RED 804
+t20 restart|memory is asked for with interrupts off (openimp #1449)|sdk/source/apical-isp/tx-isp-core-tuning.c|apical_isp_nr_reapply(table, GFP_ATOMIC);|apical_isp_nr_reapply(table, GFP_KERNEL);|may sleep
+t20 restart|an interrupt nobody acknowledged counts as handled (openimp #1123)|sdk/source/tx-isp-interrupt.c|return IRQ_NONE;|return IRQ_HANDLED;|interrupt storm
+t20 shipped|the colour matrix does not follow the light (openimp #246)|tx_isp_t20_firmware.c|	awb_process_light_source(awb_fsm);|	(void)awb_fsm;|RED 804

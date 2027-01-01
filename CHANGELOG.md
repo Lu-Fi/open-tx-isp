@@ -4,6 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2027-01-01: T10, T20: the flow tests notice more real faults (openimp #2682)
+
+- Tests only. Earlier faults of the driver were put back one at a time to see whether the flow tests notice them. What was missing is added:
+- a call that may sleep with interrupts off or a spin lock held, freed memory that is still used, an interrupt that nobody acknowledged;
+- a buffer that comes back after the sensor stream is off, and pictures after every restart;
+- settings by hand in the picture part (exposure, gain limits, white balance, saturation, brightness) and a picture without any white;
+- new part `shipped`: the white balance the image uses (`t20_simple_awb=1`), judged by its result: gains within 3 % of stock in every frame,
+  colour matrix the same, shading and matrix up to about a second earlier (limits and reasons in `tests/flow/cam20.py`).
+
 ## 2027-01-01: T23, T31, T40: picture flow test against the stock module, three T40 faults fixed (openimp #2682, #2735, #2736, #2737)
 
 - `t23_flow_check`, `t31_flow_check` and `t40_flow_check` now also run 70 to 100 frames through the stock module and ours: day, night, warm light,
