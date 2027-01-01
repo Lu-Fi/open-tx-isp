@@ -29,6 +29,9 @@ uint32_t ae_comp_default;
 uint8_t ae_comp_x;
 uint32_t IspAeFlag, data_a0de4, data_a0de8, data_a0df0, data_a0df4, data_a0df8, data_a0dfc, data_a0e04, data_a0e08;
 uint32_t bo_flags[11];		/* vendor IspAeFlag[0..10] */
+/* openimp #2739: the kept integration time limit is not in stock; it has its own test (t31_dn_it_limit_check) */
+static uint32_t tisp_ae_ctrls[16], t31_ae_bin_it;
+static void t31_ae_keep_it_limit(uint32_t limit) { (void)limit; }
 #include "t31_extract.h"
 int bo_dn_refresh(void)
 {
