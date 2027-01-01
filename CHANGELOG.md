@@ -16,6 +16,9 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   the host-only half of the `REGTRACE_KERNEL_TREE_BUILD` blocks, unused compatibility macros, 236 prototypes of functions that are
   not in this file, unused tables, and the last eight functions without a caller (no caller in the stock modules either).
 - The kernel headers of the file are in `tx_isp_t20_kernel.h`; the host test `tests/t20_fw` brings its own small set of types.
+- The six bring-up switches in the interrupt and state machine path are gone from the trace build too, and the four `T20STREAM`
+  log lines per stream start and a lock call without effect (ioctl number outside its range). Release build: only the two functions
+  with the log lines and the lock call change.
 
 ## 2027-01-01: T10, T20: the ISP module loads again (openimp #2744)
 

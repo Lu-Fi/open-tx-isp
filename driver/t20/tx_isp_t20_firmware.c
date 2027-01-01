@@ -28,30 +28,6 @@ MODULE_PARM_DESC(t20_trace_events, "trace T20 firmware event dispatch");
 /* T20FW bring-up progress lines (stream start, mesh/WDR reload): the vendor
  * prints none; compiled out with TX_ISP_NO_TRACE, else behind t20_trace_events. */
 #define t20fw_trace(...) do { if (t20_trace_events) printk(KERN_INFO __VA_ARGS__); } while (0)
-#ifdef TX_ISP_NO_TRACE
-#define t20_fsm_irq_allow_mask 0xffU	/* bring-up switch, a parameter only with TX_ISP_TRACE=y */
-#else
-static unsigned int t20_fsm_irq_allow_mask = 0xff;
-module_param(t20_fsm_irq_allow_mask, uint, 0644);
-MODULE_PARM_DESC(t20_fsm_irq_allow_mask,
-	"temporary T20 bring-up mask for firmware IRQ consumers");
-#endif
-#ifdef TX_ISP_NO_TRACE
-#define t20_fsm_event_allow_mask 0x3fffU	/* bring-up switch, a parameter only with TX_ISP_TRACE=y */
-#else
-static unsigned int t20_fsm_event_allow_mask = 0x3fff;
-module_param(t20_fsm_event_allow_mask, uint, 0644);
-MODULE_PARM_DESC(t20_fsm_event_allow_mask,
-	"temporary T20 bring-up mask for queued firmware event consumers");
-#endif
-#ifdef TX_ISP_NO_TRACE
-#define t20_cmos_irq_stage 9U	/* bring-up switch, a parameter only with TX_ISP_TRACE=y */
-#else
-static unsigned int t20_cmos_irq_stage = 9;
-module_param(t20_cmos_irq_stage, uint, 0644);
-MODULE_PARM_DESC(t20_cmos_irq_stage,
-	"temporary T20 bring-up limit for the CMOS frame-start path");
-#endif
 static unsigned int t20_cmos_trace_count;
 /*
  * t20_simple_ae / t20_simple_awb / t20_park_fw_after_first_pass are load-time
@@ -120,14 +96,6 @@ bool tx_isp_t20_fw_may_park(void)
 	return t20_simple_ae && t20_simple_awb;
 }
 
-#ifdef TX_ISP_NO_TRACE
-#define t20_simple_awb_static_only false	/* bring-up switch, a parameter only with TX_ISP_TRACE=y */
-#else
-static bool t20_simple_awb_static_only;
-module_param(t20_simple_awb_static_only, bool, 0644);
-MODULE_PARM_DESC(t20_simple_awb_static_only,
-	"hold the four active IQ static-WB gains for bounded AWB diagnostics");
-#endif
 /* Read-only controller telemetry for bounded device-side AE experiments. */
 static unsigned int t20_ae_last_mean;
 module_param(t20_ae_last_mean, uint, 0444);
@@ -7274,8 +7242,6 @@ uint32_t cmos_fsm_process_interrupt(int32_t *fsm_ptr, char irq)
 
 	if (interrupt != 7)
 		return result;
-	if (t20_cmos_irq_stage == 0)
-		return result;
 
 	cmos_move_exposure_history((uint32_t *)cmos);
 	/*
@@ -7287,7 +7253,7 @@ uint32_t cmos_fsm_process_interrupt(int32_t *fsm_ptr, char irq)
 	 * it needs the firmware thread running, see tx_isp_t20_fw_may_park()
 	 * (openimp #609).
 	 */
-	if (t20_simple_ae || t20_cmos_irq_stage == 1)
+	if (t20_simple_ae)
 		return result;
 	{
 		struct t20_sensor_control *sensor = &isp->sensor.ctrl;
@@ -7345,32 +7311,18 @@ uint32_t cmos_fsm_process_interrupt(int32_t *fsm_ptr, char irq)
 			};
 			memcpy(&cmos->frame_update, update, sizeof(update));
 		}
-		if (t20_cmos_irq_stage == 2)
-			return result;
 
 		sensor->start_changes(bus, &sensor->param.sensor_ctx);
-		if (t20_cmos_irq_stage == 3)
-			return result;
 		sensor->set_integration_time(bus, (uint16_t)exposure,
 			&sensor->param);
-		if (t20_cmos_irq_stage == 4)
-			return result;
 		sensor->set_analog_gain(bus, analog_gain,
 			&sensor->param.sensor_ctx);
-		if (t20_cmos_irq_stage == 5)
-			return result;
 		isp->sensor.black_again_log2 = cmos->sensor_again_log2 >> 12;
 		isp->sensor.black_again_reg = analog_gain;
 		sensor_update_black((int32_t *)&isp->sensor);
-		if (t20_cmos_irq_stage == 6)
-			return result;
 		sensor->set_digital_gain(bus, digital_gain,
 			&sensor->param.sensor_ctx);
-		if (t20_cmos_irq_stage == 7)
-			return result;
 		sensor->end_changes(bus, &sensor->param.sensor_ctx);
-		if (t20_cmos_irq_stage == 8)
-			return result;
 	}
 
 	result = (uint32_t)stab.global_anti_flicker_frequency << 8;
@@ -10590,18 +10542,6 @@ int32_t apical_isp_init(uintptr_t ctx_addr)
 	return 0;
 }
 
-/* Dispatch slots in t20_fsm_irq_allow_mask, in handler order. */
-enum t20_irq_fsm {
-	T20_IRQ_FSM_CMOS = 0,
-	T20_IRQ_FSM_AE,
-	T20_IRQ_FSM_AWB,
-	T20_IRQ_FSM_COLOR_MATRIX,
-	T20_IRQ_FSM_IRIDIX,
-	T20_IRQ_FSM_CROP,
-	T20_IRQ_FSM_GENERAL,
-	T20_IRQ_FSM_DIS,
-};
-
 enum t20_irq_event {
 	T20_IRQ_EVENT_MASK = 0x1f,	/* event number is 5 bits */
 	T20_IRQ_TRACE_LIMIT = 16,
@@ -10620,8 +10560,8 @@ int32_t apical_isp_process_interrupt(void *ctx, char event)
 	int32_t v;
 
 	if (t20_trace_events && trace_count++ < T20_IRQ_TRACE_LIMIT)
-		printk(KERN_INFO "T20FSMIRQ event=%u allow=0x%x status=%08x/%08x/%08x/%08x/%08x/%08x/%08x/%08x\n",
-		       bit, t20_fsm_irq_allow_mask,
+		printk(KERN_INFO "T20FSMIRQ event=%u status=%08x/%08x/%08x/%08x/%08x/%08x/%08x/%08x\n",
+		       bit,
 		       (uint32_t)isp->cmos.hdr.pending_irq,
 		       (uint32_t)isp->ae.hdr.pending_irq,
 		       (uint32_t)isp->awb.hdr.pending_irq,
@@ -10641,8 +10581,6 @@ int32_t apical_isp_process_interrupt(void *ctx, char event)
 
 	/* cmos: status 0x108, pending 0x10c, handler arg 0x100 */
 	v = IRQ_STATUS(cmos) & mask;
-	if (!(t20_fsm_irq_allow_mask & (1u << T20_IRQ_FSM_CMOS)))
-		v = 0;
 	if (v) {
 		IRQ_STATUS(cmos) = (~v | IRQ_MASK(cmos)) & IRQ_STATUS(cmos);
 		cmos_fsm_process_interrupt((int32_t *)&isp->cmos, (char)bit);
@@ -10650,8 +10588,6 @@ int32_t apical_isp_process_interrupt(void *ctx, char event)
 
 	/* AE: status 0x310, pending 0x314, handler arg 0x308 */
 	v = IRQ_STATUS(ae) & mask;
-	if (!(t20_fsm_irq_allow_mask & (1u << T20_IRQ_FSM_AE)))
-		v = 0;
 	if (v) {
 		static unsigned int ae_dispatch_trace_count;
 		int trace_ae = t20_trace_events &&
@@ -10670,8 +10606,6 @@ int32_t apical_isp_process_interrupt(void *ctx, char event)
 
 	/* AWB: status 0x750, pending 0x754, handler arg 0x748 */
 	v = IRQ_STATUS(awb) & mask;
-	if (!(t20_fsm_irq_allow_mask & (1u << T20_IRQ_FSM_AWB)))
-		v = 0;
 	if (v) {
 		IRQ_STATUS(awb) = (~v | IRQ_MASK(awb)) & IRQ_STATUS(awb);
 		AWB_fsm_process_interrupt((int32_t *)&isp->awb, (char)bit);
@@ -10679,8 +10613,6 @@ int32_t apical_isp_process_interrupt(void *ctx, char event)
 
 	/* color_matrix: status 0xef0, pending 0xef4, handler arg 0xee8 */
 	v = IRQ_STATUS(color_matrix) & mask;
-	if (!(t20_fsm_irq_allow_mask & (1u << T20_IRQ_FSM_COLOR_MATRIX)))
-		v = 0;
 	if (v) {
 		IRQ_STATUS(color_matrix) = (~v | IRQ_MASK(color_matrix)) & IRQ_STATUS(color_matrix);
 		color_matrix_fsm_process_interrupt();
@@ -10688,8 +10620,6 @@ int32_t apical_isp_process_interrupt(void *ctx, char event)
 
 	/* iridix: status 0xfdc, pending 0xfe0, handler arg 0xfd4 */
 	v = IRQ_STATUS(iridix) & mask;
-	if (!(t20_fsm_irq_allow_mask & (1u << T20_IRQ_FSM_IRIDIX)))
-		v = 0;
 	if (v) {
 		IRQ_STATUS(iridix) = (~v | IRQ_MASK(iridix)) & IRQ_STATUS(iridix);
 		iridix_fsm_process_interrupt(&isp->iridix, (char)bit);
@@ -10697,8 +10627,6 @@ int32_t apical_isp_process_interrupt(void *ctx, char event)
 
 	/* crop: status 0x14a8, pending 0x14ac, handler arg 0x14a0 */
 	v = IRQ_STATUS(crop) & mask;
-	if (!(t20_fsm_irq_allow_mask & (1u << T20_IRQ_FSM_CROP)))
-		v = 0;
 	if (v) {
 		IRQ_STATUS(crop) = (~v | IRQ_MASK(crop)) & IRQ_STATUS(crop);
 		crop_fsm_process_interrupt((int32_t *)&isp->crop, (char)bit);
@@ -10706,8 +10634,6 @@ int32_t apical_isp_process_interrupt(void *ctx, char event)
 
 	/* general: status 0x14f0, pending 0x14f4, handler arg 0x14e8 */
 	v = IRQ_STATUS(general) & mask;
-	if (!(t20_fsm_irq_allow_mask & (1u << T20_IRQ_FSM_GENERAL)))
-		v = 0;
 	if (v) {
 		IRQ_STATUS(general) = (~v | IRQ_MASK(general)) & IRQ_STATUS(general);
 		general_fsm_process_interrupt((int32_t *)&isp->general, (char)bit);
@@ -10715,8 +10641,6 @@ int32_t apical_isp_process_interrupt(void *ctx, char event)
 
 	/* dis: status 0x1534, pending 0x1538, handler arg 0x152c */
 	v = IRQ_STATUS(dis) & mask;
-	if (!(t20_fsm_irq_allow_mask & (1u << T20_IRQ_FSM_DIS)))
-		v = 0;
 	if (v) {
 		IRQ_STATUS(dis) = (~v | IRQ_MASK(dis)) & IRQ_STATUS(dis);
 		return dis_fsm_process_interrupt((int32_t *)&isp->dis, (char)bit);
@@ -10755,63 +10679,22 @@ int32_t apical_isp_process_events(void *ctx, int32_t max_events)
 			return result;
 
 		trace = t20_trace_events && trace_count++ < 64;
+		if (trace) printk(KERN_INFO "T20EV event=%d\n", event);
 		acc = 0;
-		if (t20_fsm_event_allow_mask & (1u << 0)) {
-			if (trace) printk(KERN_INFO "T20EV event=%d fsm=sensor\n", event);
-			acc |= sensor_fsm_process_event((int32_t *)t20_member_ptr(isp, sensor), event);
-		}
-		if (t20_fsm_event_allow_mask & (1u << 1)) {
-			if (trace) printk(KERN_INFO "T20EV event=%d fsm=cmos\n", event);
-			acc |= cmos_fsm_process_event((int32_t *)t20_member_ptr(isp, cmos), event);
-		}
-		if (t20_fsm_event_allow_mask & (1u << 2)) {
-			if (trace) printk(KERN_INFO "T20EV event=%d fsm=defect_pixel\n", event);
-			acc |= defect_pixel_fsm_process_event((int32_t *)t20_member_ptr(isp, defect_pixel), event);
-		}
-		if (t20_fsm_event_allow_mask & (1u << 3)) {
-			if (trace) printk(KERN_INFO "T20EV event=%d fsm=ae\n", event);
-			acc |= AE_fsm_process_event((int32_t *)t20_member_ptr(isp, ae), event);
-		}
-		if (t20_fsm_event_allow_mask & (1u << 4)) {
-			if (trace) printk(KERN_INFO "T20EV event=%d fsm=awb\n", event);
-			acc |= AWB_fsm_process_event((int32_t *)t20_member_ptr(isp, awb), event);
-		}
-		if (t20_fsm_event_allow_mask & (1u << 5)) {
-			if (trace) printk(KERN_INFO "T20EV event=%d fsm=color_matrix\n", event);
-			acc |= color_matrix_fsm_process_event((int32_t *)t20_member_ptr(isp, color_matrix), event);
-		}
-		if (t20_fsm_event_allow_mask & (1u << 6)) {
-			if (trace) printk(KERN_INFO "T20EV event=%d fsm=iridix\n", event);
-			acc |= iridix_fsm_process_event((int32_t *)t20_member_ptr(isp, iridix), event);
-		}
-		if (t20_fsm_event_allow_mask & (1u << 7)) {
-			if (trace) printk(KERN_INFO "T20EV event=%d fsm=noise_reduction\n", event);
-			acc |= noise_reduction_fsm_process_event((int32_t *)t20_member_ptr(isp, noise_reduction), event);
-		}
-		if (t20_fsm_event_allow_mask & (1u << 8)) {
-			if (trace) printk(KERN_INFO "T20EV event=%d fsm=sharpening\n", event);
-			acc |= sharpening_fsm_process_event((int32_t *)t20_member_ptr(isp, sharpening), event);
-		}
-		if (t20_fsm_event_allow_mask & (1u << 9)) {
-			if (trace) printk(KERN_INFO "T20EV event=%d fsm=flash\n", event);
-			acc |= flash_fsm_process_event((int32_t *)t20_member_ptr(isp, flash), event);
-		}
-		if (t20_fsm_event_allow_mask & (1u << 10)) {
-			if (trace) printk(KERN_INFO "T20EV event=%d fsm=crop\n", event);
-			acc |= crop_fsm_process_event((int32_t *)t20_member_ptr(isp, crop), event);
-		}
-		if (t20_fsm_event_allow_mask & (1u << 11)) {
-			if (trace) printk(KERN_INFO "T20EV event=%d fsm=general\n", event);
-			acc |= general_fsm_process_event((int32_t *)t20_member_ptr(isp, general), event);
-		}
-		if (t20_fsm_event_allow_mask & (1u << 12)) {
-			if (trace) printk(KERN_INFO "T20EV event=%d fsm=dis\n", event);
-			acc |= dis_fsm_process_event((int32_t *)t20_member_ptr(isp, dis), event);
-		}
-		if (t20_fsm_event_allow_mask & (1u << 13)) {
-			if (trace) printk(KERN_INFO "T20EV event=%d fsm=matrix_yuv\n", event);
-			acc |= matrix_yuv_fsm_process_event((int32_t *)t20_member_ptr(isp, matrix_yuv), event);
-		}
+		acc |= sensor_fsm_process_event((int32_t *)t20_member_ptr(isp, sensor), event);
+		acc |= cmos_fsm_process_event((int32_t *)t20_member_ptr(isp, cmos), event);
+		acc |= defect_pixel_fsm_process_event((int32_t *)t20_member_ptr(isp, defect_pixel), event);
+		acc |= AE_fsm_process_event((int32_t *)t20_member_ptr(isp, ae), event);
+		acc |= AWB_fsm_process_event((int32_t *)t20_member_ptr(isp, awb), event);
+		acc |= color_matrix_fsm_process_event((int32_t *)t20_member_ptr(isp, color_matrix), event);
+		acc |= iridix_fsm_process_event((int32_t *)t20_member_ptr(isp, iridix), event);
+		acc |= noise_reduction_fsm_process_event((int32_t *)t20_member_ptr(isp, noise_reduction), event);
+		acc |= sharpening_fsm_process_event((int32_t *)t20_member_ptr(isp, sharpening), event);
+		acc |= flash_fsm_process_event((int32_t *)t20_member_ptr(isp, flash), event);
+		acc |= crop_fsm_process_event((int32_t *)t20_member_ptr(isp, crop), event);
+		acc |= general_fsm_process_event((int32_t *)t20_member_ptr(isp, general), event);
+		acc |= dis_fsm_process_event((int32_t *)t20_member_ptr(isp, dis), event);
+		acc |= matrix_yuv_fsm_process_event((int32_t *)t20_member_ptr(isp, matrix_yuv), event);
 		if (trace) printk(KERN_INFO "T20EV event=%d done acc=%d\n", event, acc);
 
 		/* OEM 0x2679c..0x26964: the handler results are or-ed as a
@@ -14718,8 +14601,6 @@ static void tx_isp_t20_simple_awb_update(int32_t *awb_fsm, const u32 *zone_stats
 	static_ok = tx_isp_t20_awb_apply_static_gains();
 	local_irq_restore(irq_flags);
 	if (!static_ok)
-		return;
-	if (t20_simple_awb_static_only)
 		return;
 	/*
 	 * Manual white balance and the presets (awb_mode, SYSTEM_AWB_RED/

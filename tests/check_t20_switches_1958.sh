@@ -1,6 +1,6 @@
 #!/bin/sh
-# openimp #1958: the T10/T20 bring-up switches are constants in a release build (parameters only with TX_ISP_TRACE=y),
-# and no lifted text sits under "#if 0".  --mutate: every switch turned back into a plain parameter must be found.
+# openimp #1958: no module parameter of the T10/T20 driver is named in the interrupt or state machine dispatch as a mask or
+# stage limit (the bring-up switches are gone), and no lifted text sits under "#if 0".  --mutate: one put back must be found.
 # Per-file flags of the objects in sdk/: 3.10 kbuild finds them by the base name, 7.x by the path below $(obj); a line
 # with the base name alone does nothing on 7.x (T10 and T20 Kbuild).
 set -e
@@ -16,19 +16,17 @@ def kbuild(s):
     return bad + ([] if len(path) > 20 else ['Kbuild: no object list'])
 kb = [open(f).read() for f in sys.argv[3:5]]
 fw, core = open(sys.argv[1]).read(), open(sys.argv[2]).read()
-SW = {'t20_irq_allow_mask': '0xffffU', 't20_frame_end_stage': '9U', 't20_fsm_irq_allow_mask': '0xffU',
-      't20_fsm_event_allow_mask': '0x3fffU', 't20_cmos_irq_stage': '9U', 't20_simple_awb_static_only': 'false'}
+SW = ('t20_irq_allow_mask', 't20_frame_end_stage', 't20_fsm_irq_allow_mask',
+      't20_fsm_event_allow_mask', 't20_cmos_irq_stage', 't20_simple_awb_static_only')
 def check(s):
-    bad = ['%s is writable in a release build' % n for n, v in SW.items()
-           if not re.search(r'#ifdef TX_ISP_NO_TRACE\n#define %s %s\b[^\n]*\n#else\n[^#]*module_param\(%s,[^#]*#endif\n' % (n, v, n), s)
-           or len(re.findall(r'module_param\(%s,' % n, s)) != 1]
+    bad = ['bring-up switch ' + n for n in re.findall(r'^module_param\((\w+_(?:allow_mask|stage|static_only)),', s, re.M)]
     if re.search(r'^#\s*if\s+0\b', fw, re.M): bad.append('#if 0 block in the firmware file')
     return bad
 b = check(fw + core) + [x for k in kb for x in kbuild(k)]
 if b: print('check_t20_switches_1958: ' + '; '.join(b)); sys.exit(1)
 if sys.argv[5:] == ['--mutate']:
-    for n, v in SW.items():
-        if not check((fw + core).replace('#define %s %s' % (n, v), '#define %s_x %s' % (n, v))): print('mutant survived: ' + n); sys.exit(1)
+    for n in SW:
+        if not check(fw + core + '\nmodule_param(%s, uint, 0644);\n' % n): print('mutant survived: ' + n); sys.exit(1)
     keys = [(k, l) for k in kb for l in re.findall(r'^CFLAGS_sdk/(?!platform)\S+ \+= .*\n', k, re.M)]
     for k, l in keys:
         if not kbuild(k.replace(l, '')): print('mutant survived: ' + l); sys.exit(1)

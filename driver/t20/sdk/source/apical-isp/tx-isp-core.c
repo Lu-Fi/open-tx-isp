@@ -133,22 +133,6 @@ extern int isp_runtime_trace;
 #endif
 static unsigned int t20_irq_trace_count;
 static unsigned int t20_irq_context_guard_count;
-#ifdef TX_ISP_NO_TRACE
-#define t20_irq_allow_mask 0xffffU	/* bring-up switch, a parameter only with TX_ISP_TRACE=y */
-#else
-static unsigned int t20_irq_allow_mask = 0xffff;
-module_param(t20_irq_allow_mask, uint, 0644);
-MODULE_PARM_DESC(t20_irq_allow_mask,
-	"temporary T20 bring-up mask for ISP-core interrupt dispatch");
-#endif
-#ifdef TX_ISP_NO_TRACE
-#define t20_frame_end_stage 9U	/* bring-up switch, a parameter only with TX_ISP_TRACE=y */
-#else
-static unsigned int t20_frame_end_stage = 9;
-module_param(t20_frame_end_stage, uint, 0644);
-MODULE_PARM_DESC(t20_frame_end_stage,
-	"temporary T20 bring-up stage gate for frame-end IRQ processing");
-#endif
 //static int interrupt_line[APICAL_IRQ_COUNT] = {0};
 static struct v4l2_subdev *use_to_intc_sd = NULL;
 
@@ -620,7 +604,6 @@ static int isp_core_interrupt_service_routine(struct v4l2_subdev *sd, u32 status
 		tx_ls_isr(&ls_status, 1);
 		apical_isp_interrupts_interrupt_clear_write(0);
 		apical_isp_interrupts_interrupt_clear_write(isp_irq_status);
-		isp_irq_status &= t20_irq_allow_mask;
 		/* printk("0xb00 = 0x%0x state = 0x%x\n", APICAL_READ_32(0xb00), isp_irq_status); */
 		for (i = 0; i < APICAL_IRQ_COUNT; i++) {
 			if (isp_irq_status & (1 << i)) {
@@ -663,8 +646,6 @@ static int isp_core_interrupt_service_routine(struct v4l2_subdev *sd, u32 status
 						#endif
 						break;
 					case APICAL_IRQ_FRAME_END:
-						if (t20_frame_end_stage == 0)
-							break;
 						if (core->hflip_state == apical_isp_top_bypass_mirror_read()) {
 							if (core->hflip_state) {
 								color ^= 1;
@@ -679,37 +660,24 @@ static int isp_core_interrupt_service_routine(struct v4l2_subdev *sd, u32 status
 							apical_isp_top_bypass_mirror_write(core->hflip_state ?0:1);
 							spin_unlock(&t20_isp_top_lock);
 						}
-						if (t20_frame_end_stage == 1)
-							break;
 						/* APICAL_WRITE_32(0x18,2);  */
 						core->frame_state = 0;
-						if (t20_frame_end_stage == 2)
-							break;
 						isp_configure_base_addr(core);
-						if (t20_frame_end_stage == 3)
-							break;
 						#if TX_ISP_EXIST_FR_CHANNEL
 						chan = &core->chans[ISP_FR_VIDEO_CHANNEL];
 						isp_modify_dma_direction(chan);
-						if (t20_frame_end_stage == 4)
-							break;
 						if (chan->dma_state != 1) {
 							isp_enable_channel(chan);
 						}
 						#endif
-						if (t20_frame_end_stage == 5)
-							break;
 
 						isp_frame_done_wakeup();
-						if (t20_frame_end_stage == 6)
-							break;
 
 						if (1 == core->isp_daynight_switch) {
 							core->isp_daynight_switch = 0;
 							schedule_work(&core->daynight_work);
 						}
-						if (t20_frame_end_stage == 7)
-							break;
+						/* fall through */
 					case APICAL_IRQ_AE_STATS:
 					case APICAL_IRQ_AWB_STATS:
 					case APICAL_IRQ_AF_STATS:
@@ -2386,11 +2354,7 @@ static int inline isp_core_video_streamon(struct tx_isp_core_device *core)
 	api.id = ISP_SYSTEM_STATE;
 	api.dir = COMMAND_SET;
 	api.value = PAUSE;
-	printk(KERN_INFO "T20STREAM pause begin hw=%u\n",
-		APICAL_READ_32(0x130) & 7);
 	status = apical_command(api.type, api.id, api.value, api.dir, &ret);
-	printk(KERN_INFO "T20STREAM pause end status=%u reason=%d hw=%u\n",
-		status, ret, APICAL_READ_32(0x130) & 7);
 
 	/* 2-->module config updates during local vertical blanking */
 	apical_isp_top_config_buffer_mode_write(2);
@@ -2421,12 +2385,7 @@ static int inline isp_core_video_streamon(struct tx_isp_core_device *core)
 	api.id = ISP_SYSTEM_STATE;
 	api.dir = COMMAND_SET;
 	api.value = RUN;
-	printk(KERN_INFO "T20STREAM run begin hw=%u irq_enable=0x%x irq_mask=0x%x\n",
-		APICAL_READ_32(0x130) & 7,
-		APICAL_READ_32(0x14), APICAL_READ_32(0x1c));
 	status = apical_command(api.type, api.id, api.value, api.dir, &reason);
-	printk(KERN_INFO "T20STREAM run end status=%u reason=%u hw=%u\n",
-		status, reason, APICAL_READ_32(0x130) & 7);
 	if (status == ISP_SUCCESS) {
 		atomic_set(&core->state, TX_ISP_STATE_RUN);
 	} else {

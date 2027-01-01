@@ -1307,11 +1307,6 @@ int tx_isp_frame_channel_device_register(frame_chan_vdev_t *vdev)
 
 	vdev->video = vfd;
 
-#ifndef TX_ISP_T20_K7
-	/* #1091: QBUF/DQBUF keep the ioctl lock (see frame_channel_vb2_lock) */
-	v4l2_disable_ioctl_locking(vfd, VIDIOC_DEFAULT_CMD_LISTEN_BUF);
-#endif
-
 	/* open() can run as soon as the node is registered. */
 	vdev->interrupt_service_routine = frame_channel_video_irq_notify;
 	video_set_drvdata(vfd, vdev);
