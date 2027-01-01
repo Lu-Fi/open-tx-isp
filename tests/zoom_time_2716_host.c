@@ -25,7 +25,8 @@ struct tx_isp_frame_format_wire { u32 fcrop_enable, fcrop_height, scaler_enable,
 #define T41_MSCA_OUTPUTS 3U
 #define T41_MSCA_DESC_STRIDE 26U
 static u8 msca[78], t41_msca_zoom_req[60], attr_[200];
-static u32 t41_msca_clk_mhz, tisp_par_info_storage[16];
+static u32 t41_msca_clk_mhz(void) { return mhz_isps; }
+static u32 tisp_par_info_storage[16];
 static u8 core_[400];
 static u32 t41_msca_rd16(const u8 *p) { return p[0] | p[1] << 8; }
 static int t41_msca_zoom_field(const u8 *r, unsigned f, unsigned c) { return (int)rd32(r, (f * 3 + c) * 4); }
@@ -39,7 +40,7 @@ static void set(int ch, u32 ow, u32 oh, bool run)
 }
 static void sensor(void)
 {
-	tisp_par_info_storage[0] = in_w; tisp_par_info_storage[1] = in_h; t41_msca_clk_mhz = mhz_isps;
+	tisp_par_info_storage[0] = in_w; tisp_par_info_storage[1] = in_h;
 	memcpy(core_ + 376, &fps, 4); attr_[182] = vts; attr_[183] = vts >> 8;
 }
 static bool req_ok(void) { sensor(); return t41_msca_zooms_ok((const u8 *)zoom, 0, NULL); }
