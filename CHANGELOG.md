@@ -4,6 +4,14 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2027-01-01: T40: the OIMP Plus code fits the memory limit (openimp #2505 #1127 #1161)
+
+- With `ae_speed=4`, `ae_speed_tone` and the flicker detector the module took 773,155 bytes, stock 759,977. Now 745,887.
+- `oimp_flicker_plus` (`ae_flicker_detect`, `antiflicker_auto`) is a build option, default off: `TX_ISP_T40_FLICKER_PLUS=y`, 18,892 bytes.
+  It has not been proven on a flickering lamp yet.
+- `ae_speed=4`: the stock step and the aim were inlined at every call, 8,376 bytes. Now one copy each; same result in 4 million
+  random AE runs against the old code.
+
 ## 2026-12-31: tests: the defog cost test plants its third mutant again (openimp #2692)
 
 - `t33_defogcost_host` stopped with "mutation text not found" after the filter loops were changed for #1322. The same mutant (a range check in

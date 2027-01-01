@@ -205,6 +205,7 @@ static unsigned int t40_ae_speed_tone T40AES;
 module_param_named(ae_speed_tone, t40_ae_speed_tone, uint, 0644);
 MODULE_PARM_DESC(ae_speed_tone, "ae_speed=4: tone curves follow a large light change at once, 1 = ADR, 2 = LCE, 3 = both, 0 = stock rate (default)");
 
+#ifdef TX_ISP_T40_FLICKER_PLUS
 /* openimp #1161 oimp_flicker_plus: state and code at the end of the file, sections of their own like ae_speed */
 #define T40FLK __attribute__((section(".t40flk")))
 static int t40_flk_detect T40FLK;
@@ -229,6 +230,7 @@ module_param_named(antiflicker_auto_hz, t40_flk_out[4], uint, 0444);
 MODULE_PARM_DESC(antiflicker_auto_hz, "oimp_flicker_plus: mains chosen instead of the application's, 0 = the application's (read-only)");
 module_param_named(antiflicker_auto_short, t40_flk_out[5], uint, 0444);
 MODULE_PARM_DESC(antiflicker_auto_short, "oimp_flicker_plus: 1 = integration time below one mains period allowed now (read-only)");
+#endif
 
 static int isp_ch0_pre_dequeue_time;
 module_param(isp_ch0_pre_dequeue_time, int, 0444);
@@ -49458,9 +49460,11 @@ static int t40_f3a_bank_parse(void)
 static noinline void t40_ae_speed_update(struct t40_aet_bank *b);	/* end of file (T40-LAYOUT) */
 static noinline uint32_t t40_ae_speed_step(const struct t40_aet_bank *b, const uint32_t *evl, const uint32_t *tgl,
 					   struct t40_aet_tune *st, uint32_t ev, uint32_t luma, const uint32_t *band);
+#ifdef TX_ISP_T40_FLICKER_PLUS
 static noinline void t40_flk_frame(const uint32_t *s0, const uint32_t *s1, const uint32_t *s2, const uint16_t *rowh,
 				   const uint16_t *colw, uint32_t rows, uint32_t cols);	/* openimp #1161 */
 static noinline uint32_t t40_flk_af_step(uint32_t step, bool *normal);
+#endif
 static bool t40_ae_af_enable T40C2 = true;     /* antiflicker in the frame AE (SetAntiFlickerAttr) */
 module_param_named(t40_ae_af_enable, t40_ae_af_enable, bool, 0644);
 
@@ -49818,8 +49822,10 @@ ae_meter:
                 spin_unlock_irqrestore(&t40_ae_hw_lock, iflags);
                 for (z = 0; z < T40_AE_ZONES; z++)
                     wz[z] = t40_ae_weight_on ? f3a_weight[z] : b->w[z];
+#ifdef TX_ISP_T40_FLICKER_PLUS
                 if (READ_ONCE(t40_flk_detect) || READ_ONCE(t40_flk_auto))   /* openimp #1161, default off */
                     t40_flk_frame(s[0], s[1], s[2], rowh, colw, rows, cols);
+#endif
             } else {
             for (k = 0; k < T40_AE_ZONE_N; k++) {
                 rowh[k] = (uint16_t)rh;
@@ -49916,8 +49922,10 @@ ae_meter:
         ag_fixed = ex.again_manual != 0;
         dg_fixed = ex.ispdgain_manual != 0;
         af_step = regtrace_t40_ae_af_step(&af_normal);
+#ifdef TX_ISP_T40_FLICKER_PLUS
         if (READ_ONCE(t40_flk_auto))
             af_step = t40_flk_af_step(af_step, &af_normal);   /* openimp #1161, default off */
+#endif
         if (af_step > max_it)
             af_step = 0;
         /* #84: OEM ceiling = highest rung <= max_it + 20, clamped to max_it (Eufy 50 Hz: 2241, legacy 1800) */
@@ -66576,6 +66584,7 @@ static noinline __attribute__((noclone)) uint32_t t40_ae_speed_step(const struct
 	return ev;
 }
 
+#ifdef TX_ISP_T40_FLICKER_PLUS
 /* openimp #1161 oimp_flicker_plus: the stock detector (linked but never called in the stock module) and the band detector */
 #include "../common/tx_isp_flicker.h"
 #include "tx_isp_t40_band.h"
@@ -66645,6 +66654,7 @@ static noinline __attribute__((noclone)) uint32_t t40_flk_af_step(uint32_t step,
 		*normal = false;
 	return step;
 }
+#endif
 
 
 MODULE_LICENSE("GPL");

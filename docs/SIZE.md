@@ -104,7 +104,9 @@ Stripped module 1557 -> 1445 KB, xz 431 -> 404 KB (.text 1023 -> 987 KB,
 The zeroed 16 KB and 64 KB .bss stand-ins are gone since 2026-12-27
 (openimp #2505): .bss 393,840 -> 62,064, loaded module 1,086,819 -> 742,155
 bytes, stock 759,977. `tests/check_t40_ram_budget.sh` (run by
-`build_local.sh`) keeps a default build at or below stock. The 60 KB
+`build_local.sh`) keeps a default build at or below stock. OIMP Plus (2027-01-01): 745,887 bytes with
+`ae_speed=4` and `ae_speed_tone` (5.8 KB); `TX_ISP_T40_FLICKER_PLUS=y` adds 18.9 KB (off by default, it would be
+4,770 bytes over stock). The 60 KB
 `stMainAwbInterOri` table stays, stock has it too (twice). Already `-Os`, `--gc-sections`,
 section anchors on.
 

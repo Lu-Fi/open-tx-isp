@@ -44,8 +44,15 @@ struct t40_ae_fast {
 	uint32_t pin;			/* exposure that did not follow (its limit) */
 };
 
+/* out of line, called from several places: inlined, each copy takes 2-3 KB (openimp #2505) */
+static __attribute__((__noinline__)) uint32_t t40_aef_stock(const struct t40_aet_bank *p, const uint32_t *evl, const uint32_t *tgl,
+							struct t40_aet_tune *st, uint32_t ev, uint32_t luma, const uint32_t *band)
+{
+	return t40_aet_tune2(p, evl, tgl, st, ev, luma, band);
+}
+
 /* exposure (Q10) at which the frame taken with eff would have the luma of the target; *tgt = that target */
-static inline uint32_t t40_aef_aim(const uint32_t *evl, const uint32_t *tgl, uint32_t eff, uint32_t luma, uint32_t *tgt)
+static __attribute__((__noinline__)) uint32_t t40_aef_aim(const uint32_t *evl, const uint32_t *tgl, uint32_t eff, uint32_t luma, uint32_t *tgt)
 {
 	uint32_t t = t40_ae_long_target(eff, evl, tgl, T40_AET_Q) & 0xffffU, i;
 	uint64_t aim = eff;
@@ -103,7 +110,7 @@ static inline uint32_t t40_ae_fast_step(struct t40_ae_fast *f, const struct t40_
 	if (st->refresh == 1U || first + T40_AEF_SPAN >= f->n || !luma || ev < 1024U) {
 		f->run = 0;	/* new bank / target, or no history: stock run */
 		f->conf = 0;
-		return t40_aet_tune2(p, evl, tgl, st, ev, luma, band);
+		return t40_aef_stock(p, evl, tgl, st, ev, luma, band);
 	}
 	if (f->run)
 		for (i = 0; i < T40_AEF_SPAN; i++) {
@@ -138,7 +145,7 @@ static inline uint32_t t40_ae_fast_step(struct t40_ae_fast *f, const struct t40_
 			f->pin = 0;
 		f->conf = !f->pin && d > (aim > ev ? aim : ev) / 4U ? f->conf + 1U : 0;
 		if (f->conf < 2U || f->used > T40_AEF_BUDGET - T40_AEF_COST)
-			return t40_aet_tune2(p, evl, tgl, st, ev, luma, band);
+			return t40_aef_stock(p, evl, tgl, st, ev, luma, band);
 		f->used += T40_AEF_COST;
 		f->conf = 0;
 		f->attacks++;
@@ -149,11 +156,11 @@ static inline uint32_t t40_ae_fast_step(struct t40_ae_fast *f, const struct t40_
 		f->pin = ev;	/* the exposure is at its limit: not an attack, and none until it moves */
 		f->used -= f->used < T40_AEF_COST ? f->used : T40_AEF_COST;
 		f->run = 0;
-		return t40_aet_tune2(p, evl, tgl, st, ev, luma, band);
+		return t40_aef_stock(p, evl, tgl, st, ev, luma, band);
 	}
 	if (++f->run > T40_AEF_MAX) {
 		f->run = 0;
-		return t40_aet_tune2(p, evl, tgl, st, ev, luma, band);
+		return t40_aef_stock(p, evl, tgl, st, ev, luma, band);
 	}
 	f->want = ev;
 	for (i = 0; i < 14U; i++)
