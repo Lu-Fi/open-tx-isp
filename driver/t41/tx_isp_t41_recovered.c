@@ -33538,6 +33538,9 @@ int32_t tisp_bcsh_deinit(uint32_t channel)
     if (channel == 0 && bcsh_info) {
         private_kfree((void *)(uintptr_t)bcsh_info);
         bcsh_info = 0;
+        /* stock keeps the user values in bcsh_info: gone with it (openimp #2705) */
+        memset(t41_bcsh_api, 128, sizeof(t41_bcsh_api));
+        t41_bcsh_ccm_manual = 0;
     }
     pm_hooks->get_regsize = NULL;
     pm_hooks->suspend = NULL;
@@ -35279,6 +35282,8 @@ int32_t tisp_ccm_deinit(uint32_t vinum)
     if (info) {
         private_kfree(info);
         ccm_info = 0;
+        memset(&t41_ccm_man, 0, sizeof(t41_ccm_man));	/* stock: in ccm_info (openimp #2705) */
+        memset(t41_ccm_attr_raw, 0, sizeof(t41_ccm_attr_raw));
     }
     ((uint32_t *)(void *)tpm_cb_storage)[240 / sizeof(uint32_t)] = 0;
     ((uint32_t *)(void *)tpm_cb_storage)[244 / sizeof(uint32_t)] = 0;
