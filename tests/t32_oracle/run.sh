@@ -40,6 +40,10 @@ one() {	# $1 = index, $2 = sed expression; writes $M/$1.msg on failure
 if [ "$1" = --mut ]; then	# worker of the mutation check below: run.sh --mut <oracle> <index>, objs / T from the environment
 	NAME=$2; M=$O/mut/$NAME
 	. "$H/$NAME.conf"
+	# a mutant needs one mismatch: the oracle stops at the first one (T32O_FIRST) and may run fewer random cases (MUT_NRAND),
+	# chosen so that every mutant of the list still dies (openimp #2730)
+	export T32O_FIRST=1
+	[ -z "$MUT_NRAND" ] || export T32O_NRAND=$MUT_NRAND
 	one "$3" "$(echo "$MUTATIONS" | grep . | sed -n "$3p")"
 	exit 0
 fi

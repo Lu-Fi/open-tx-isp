@@ -553,6 +553,10 @@ static int run_case(const char *what, const u8 *sec)
 			if (vst[i] != ost[i]) { printf("  st+%u vendor %02x ours %02x\n", i, vst[i], ost[i]); break; }
 		printf("  out vendor %08x %08x ours %08x %08x\n", vout[0], vout[1], oout[0], oout[1]);
 	}
+	if (getenv("T32O_FIRST")) {	/* mutant run: the first mismatch is the verdict (openimp #2730) */
+		printf("first mismatch at case %u (%s)\n", cases, what);
+		exit(1);
+	}
 	return 1;
 }
 
