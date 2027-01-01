@@ -86,3 +86,8 @@ void sema_init(struct semaphore *sem, int val);
 	static void *__t20fw_param_##pname __attribute__((used)) = (void *)&(value)
 #define module_param_array_named(pname, array, type, nump, perm) \
 	static void *__t20fw_param_##pname __attribute__((used)) = (void *)&(array)
+/* the names of the stock module, by which vdiff pairs the functions */
+int32_t ae_roi_part_1(void *arg1, int32_t arg2, int32_t *arg3) __asm__("ae_roi.part.1");
+int32_t apical_program_interrupt_event_part_0(int32_t arg1, int32_t arg2) __asm__("apical_program_interrupt_event.part.0");
+int32_t awb_roi_part_2(void *arg1, int32_t arg2, int32_t *arg3) __asm__("awb_roi.part.2");
+int32_t AWB_mesh_isra_1(uint32_t arg1, uint32_t arg2, int16_t *arg3, int16_t *arg4, void *arg5) __asm__("AWB_mesh.isra.1");
