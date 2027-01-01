@@ -142,7 +142,7 @@ t40 load|a /proc node is registered twice|+|proc_create_data||is registered twic
 t41 load|a parameter is registered twice (openimp #2744)|tx_isp_t41_recovered.c|<end>|static int flow_twice; static const char flow_name[] = "isp_clk"; static const struct kernel_param flow_kp __used __attribute__((section("__param"), aligned(4))) = { .name = flow_name, .ops = &param_ops_int, .perm = 0444, .arg = &flow_twice };|parameter isp_clk is registered twice
 t41 load|a misc device is registered twice|+|misc_register||is registered twice, the kernel returns
 t41 load|a platform device is registered twice|+|platform_device_register||is registered twice, the kernel returns
-t41 load|a platform driver is registered twice|+|__platform_driver_register||is registered twice, the kernel returns
+t41 load|a platform driver is registered twice|+|__platform_driver_register||platform driver (.* is registered twice|not given back)
 t41 load|a /proc node is registered twice|+|proc_create_data||is registered twice, the kernel returns
 t23 restart|memory is asked for in an interrupt (openimp #1449)|tx_isp_t23_core.c|            writel(pending0, base + T23_IRQ_VIC_CLEAR0);|            writel(pending0, base + T23_IRQ_VIC_CLEAR0); kfree(kmalloc(64, GFP_KERNEL));|may sleep
 t23 restart|freed memory is written in an interrupt (openimp #406)|tx_isp_t23_core.c|            writel(pending0, base + T23_IRQ_VIC_CLEAR0);|            writel(pending0, base + T23_IRQ_VIC_CLEAR0); { unsigned int *flow_p = kmalloc(64, GFP_ATOMIC); kfree(flow_p); *(volatile unsigned int *)&flow_p[3] = 1; }|write of freed memory

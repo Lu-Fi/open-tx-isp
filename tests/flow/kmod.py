@@ -128,7 +128,7 @@ class Kernel:
 
     def __init__(self, path, offs, name='ours', max_insns=80_000_000, extra=None, strict=None):
         if strict is not None: self.STRICT = strict
-        self.WAITS = 0x400000 if name in ('t32', 't33', 't40', 't41') else 0x10          # __GFP_DIRECT_RECLAIM of kernel 4.4, __GFP_WAIT of 3.10
+        self.WAITS = 0x400000 if name in ('t40', 't41') else 0x10          # __GFP_DIRECT_RECLAIM of kernel 4.4, __GFP_WAIT of 3.10
         if not os.path.isfile(path): raise Missing(path)
         self.o = offs; self.name = name; self.log = []; self.unknown = collections.Counter()
         self.e = e = Kseg0(path, max_insns=max_insns, count_insns=False)
@@ -549,7 +549,7 @@ class Kernel:
         def proc(name, par, fops=0, data=0):
             nm = self.cstr(name)
             # the sensor driver of the T41 kit makes /proc/jz/sensor itself: the kernel refuses that one, and its files go into ours (openimp #2753)
-            if nm != 'jz/sensor' and self.twice('/proc node', nm, [v[0] for v in self.res['proc node'].values() if v[1] == par]) and self.name in ('t32', 't33', 't40', 't41'): return 0          # 3.10 warns and goes on
+            if nm != 'jz/sensor' and self.twice('/proc node', nm, [v[0] for v in self.res['proc node'].values() if v[1] == par]) and self.name in ('t40', 't41'): return 0          # 3.10 warns and goes on
             a = self.raw(256); self.take('proc node', a, (nm, par, fops, data)); return a
         T('proc_mkdir', lambda n, p, *_: proc(n, p)); T('proc_mkdir_data', lambda n, m, p, d: proc(n, p, 0, d)); T('jz_proc_mkdir', lambda n, *_: proc(n, 0))
         T('proc_create_data', lambda n, m, p, f: proc(n, p, f, self.stk(1)[0])); T('proc_create', lambda n, m, p, f: proc(n, p, f))
