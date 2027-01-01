@@ -1,6 +1,6 @@
 obj-m += tx-isp-t10.o
 # the Apical firmware, one unit per theme (docs/DRIVER_LAYOUT.md)
-TX_ISP_T20_FW := af color debug firmware lsc osdep raw sharp util
+TX_ISP_T20_FW := ae af awb color debug firmware lsc noise osdep raw sharp tone util wdr
 tx-isp-t10-objs := \
 	sdk/tx-isp-vic.o \
 	sdk/tx-isp-videobuf.o \

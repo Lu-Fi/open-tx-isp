@@ -22,6 +22,8 @@ extern int t20_trace_events;
 /* T20FW bring-up progress lines (stream start, mesh/WDR reload): the vendor
  * prints none; compiled out with TX_ISP_NO_TRACE, else behind t20_trace_events. */
 #define t20fw_trace(...) do { if (t20_trace_events) printk(KERN_INFO __VA_ARGS__); } while (0)
+/* oimp_gamma_plus on the Apical gamma LUT (openimp #1337, beyond vendor, default = vendor LUT; T10 builds this file too) */
+#include "../common/tx_isp_gamma_plus_apical.h"
 /* The GPL T20 core owns the canonical system table consumed by libimp,
  * tuning ioctls, and /proc/jz/isp/isp_info.  The recovered firmware had
  * accidentally emitted a second private copy, disconnecting every firmware
@@ -85,6 +87,60 @@ typedef struct _sytem_tab {
 _Static_assert(sizeof(system_tab) == 60, "system_tab layout (SDK apical.h)");
 _Static_assert(__builtin_offsetof(system_tab, global_integration_time) == 24, "system_tab layout");
 _Static_assert(__builtin_offsetof(system_tab, global_dis_y) == 58, "system_tab layout");
+/*
+ * APICAL firmware ABI views.  These offsets are shared with the proven
+ * T30/T31 implementations; all tuning values remain owned by the active IQ
+ * calibration tables and the canonical system table above.
+ */
+struct tx_isp_t20_nr_state {
+	void *isp;
+	s32 state;
+	u8 reserved08[8];
+	u16 temper_long;
+	u16 temper_short;
+	s16 sinter_long;
+	s16 sinter_short;
+	u8 temper_ratio;
+	u8 temper_scaled;
+	u8 temper_factor;
+	u8 sinter_log_offset;
+	u8 sinter_strength;
+	u8 reserved1d;
+	u16 temper_strength;
+	u16 sinter_strength_base;
+	u8 update_sinter;
+	u8 update_temper;
+};
+enum tx_isp_t20_calibration_abi {
+	T20_CAL_AE_CORRECTION_START = 41,
+	T20_CAL_SINTER_STRENGTH_START = 46,
+	T20_CAL_SINTER_STRENGTH1_START = 51,
+	T20_CAL_SINTER_THRESH1_START = 56,
+	T20_CAL_SINTER_THRESH4_START = 61,
+	T20_CAL_NOISE_PROFILE_START = 81,
+	T20_CAL_DP_SLOPE_START = 0x88,
+	T20_CAL_DP_THRESHOLD_START = 0x8d,
+	T20_CAL_AE_BALANCED_START = 0x92,
+	T20_CAL_AE_EXPOSURE_CORRECTION = 206,
+	T20_CAL_MESH_COLOR_TEMPERATURE = 214,
+	T20_CAL_MESH_LS_WEIGHT = 217,
+	T20_CAL_RG_POS = 226,
+	T20_CAL_STATIC_WB = 233,
+	T20_CAL_MESH_RGBG_WEIGHT = 238,
+	T20_CAL_LIGHT_SRC = 239,
+	T20_CAL_BG_POS = 251,
+	T20_CAL_AWB_AVG_COEF = 262,
+	T20_CAL_CCM_ONE_GAIN_THRESHOLD = 265,
+	T20_CAL_FLASH_RG = 0x10d,
+	T20_CAL_FLASH_BG = 0x10e,
+	T20_CAL_IRIDIX_EV_LIM_NO_STR_LINEAR = 0x24,
+	T20_CAL_IRIDIX_STRENGTH_MAXIMUM = 0x5b,
+	T20_CAL_IRIDIX_RGB2REC709 = 0xcb,
+	T20_CAL_IRIDIX_REC709TORGB = 0xcc,
+	T20_CAL_TEMPER_STRENGTH = 0xcd,
+	T20_CAL_TEMPER_RECURSION_LIMIT = 0x10a,
+	T20_CAL_SINTER_WDR_OFFSET = 0x113,
+};
 struct apical_sbus_dev {
     volatile uint32_t flags;
     uint32_t pad[4];
@@ -118,12 +174,105 @@ struct t20_awb_point {
 	int32_t value;
 };
 
+/* tx_isp_t20_ae.c */
+extern unsigned int t20_awb_ev[20], t20_awb_irq4, t20_awb_switch[12];
+extern bool t20_simple_ae;
+extern unsigned int t20_ccm_awb_updates;
+extern bool t20_simple_awb_initialized;
+extern unsigned int t20_awb_stable_ae_frames;
+extern uintptr_t apical_api_buffer_data_size;
+extern unsigned char __attribute__((aligned(4))) exposure_partitions_balanced[66];
+extern int32_t apical_interrupt_ae_stats(int32_t *fsm_ptr);
+extern int32_t ae_roi_part_1(void *ctx_ptr, int32_t roi, int32_t *ret);
+extern int32_t system_manual_exposure(int32_t unused, char value, char direction, int32_t *ret_value);
+extern int32_t system_manual_exposure_ratio(int32_t unused, char value, char direction, int32_t *ret_value);
+extern int32_t system_manual_integration_time(int32_t unused, char value, char direction, int32_t *ret_value);
+extern int32_t system_manual_sensor_analog_gain(int32_t unused, char value, char direction, int32_t *ret_value);
+extern int32_t system_manual_sensor_digital_gain(int32_t unused, char value, char direction, int32_t *ret_value);
+extern int32_t system_manual_isp_digital_gain(int32_t unused, char value, char direction, int32_t *ret_value);
+extern int32_t system_manual_exposure_time(int32_t unused, int32_t value, char direction, int32_t *ret_value);
+extern int32_t system_exposure_dark_target(int32_t unused, char value, char direction, int32_t *ret_value);
+extern int32_t system_exposure_bright_target(int32_t unused, char value, char direction, int32_t *ret_value);
+extern int32_t system_exposure_ratio(int32_t unused, char value, char direction, int32_t *ret_value);
+extern int32_t system_max_exposure_ratio(int32_t unused, char value, char direction, int32_t *ret_value);
+extern int32_t system_integration_time(int32_t unused, int16_t value, char direction, int32_t *ret_value);
+extern int32_t system_max_integration_time(int32_t unused, int16_t value, char direction, int32_t *ret_value);
+extern int32_t system_sensor_analog_gain(int32_t unused, char value, char direction, int32_t *ret_value);
+extern int system_max_sensor_analog_gain(int unused, char value, char direction, int *ret_value);
+extern int32_t system_sensor_digital_gain(int32_t unused, char value, char direction, int32_t *ret_value);
+extern int32_t system_max_sensor_digital_gain(int32_t unused, char value, char direction, int32_t *ret_value);
+extern int32_t system_isp_digital_gain(int32_t unused, char value, char direction, int32_t *ret_value);
+extern int32_t system_max_isp_digital_gain(int32_t unused, char value, char direction, int32_t *ret_value);
+extern int32_t system_anti_flicker_frequency(int32_t unused, char value, char direction, int32_t *ret_value);
+extern int32_t system_ae_compensation(int32_t unused, char value, char direction, int32_t *ret_value);
+extern int32_t histogram_lum(uintptr_t ctx_addr, uint32_t value, uint32_t direction, uintptr_t ret_addr);
+extern int32_t ae_mode(void *ctx, int32_t value, char direction, int32_t *result);
+extern int32_t ae_split_preset(void *ctx, int32_t value, char direction, int32_t *result);
+extern int32_t ae_gain(void *ctx, int32_t value, char direction, int32_t *result);
+extern int32_t ae_exposure(void *ctx, int32_t value, char direction, int32_t *result);
+extern int32_t ae_roi(uintptr_t ctx_addr, uint32_t roi, uint32_t direction, uintptr_t ret_addr);
+extern int32_t ae_compensation(int32_t unused_ctx, int32_t value, char direction, int32_t *result);
+extern int32_t ae_freeze(int32_t unused_ctx, int32_t value, char direction, uint32_t *result);
+extern int32_t ae_integrator_set(void *ctx, int32_t value, char direction, int32_t *result);
+extern int32_t antiflicker_mode(int32_t unused_ctx, int32_t value, char direction, int32_t *result);
+extern int32_t exposure_log2(uintptr_t ctx_addr, uint32_t value, uint32_t direction, uintptr_t ret_addr);
+extern int32_t gain_log2(uintptr_t ctx_addr, uint32_t unused_value, uint32_t direction, uintptr_t result_addr);
+extern uint32_t cmos_get_fps(void *cmos);
+extern int32_t cmos_update_exposure_partitioning_lut(int32_t *cmos_words);
+extern void *cmos_get_frame_exposure_set(void *cmos, int32_t frame);
+extern uint32_t cmos_fsm_process_interrupt(int32_t *fsm_ptr, char irq);
+extern int32_t cmos_set_exposure_target(void *cmos_ptr, int32_t target, int32_t ratio);
+extern int32_t adjust_exposure(struct t20_fw_outer *fw, int32_t correction);
+extern T20_NO_STORE_MERGE void* cmos_fsm_clear(struct t20_fsm_cmos *fsm);
+extern int cmos_fsm_switch_state(int32_t *fsm, int32_t new_state);
+extern int32_t cmos_fsm_process_state(int32_t *fsm_ptr);
+extern int32_t cmos_fsm_process_event(int32_t *fsm_ptr, int32_t event);
+extern int32_t AE_fsm_clear(void *fsm_ptr);
+extern int32_t AE_fsm_switch_state(int32_t *fsm, int32_t new_state);
+extern int32_t AE_fsm_process_state(int32_t *fsm);
+extern int32_t AE_fsm_process_event(int32_t *fsm_ptr, int32_t event);
+extern void t20_compact_ae_reset(void);
+extern int32_t AE_fsm_process_interrupt(int32_t *fsm_ptr, char irq);
+extern int32_t au_read_histogram(int32_t *fsm);
+
 /* tx_isp_t20_af.c */
 extern int32_t af_mode(uint32_t cmd, uint32_t param, uint32_t flags, uintptr_t ret_ptr);
 extern int32_t af_range_low(uint32_t cmd, uint32_t param, uint32_t flags, uintptr_t ret_ptr);
 extern int32_t af_range_high(uint32_t cmd, uint32_t param, uint32_t flags, uintptr_t ret_ptr);
 extern int64_t af_roi(uint32_t ctx_addr, uint32_t roi, uint32_t direction, uintptr_t ret_addr);
 extern int32_t af_status(uint32_t cmd, uint32_t param, uint32_t flags, uintptr_t ret_ptr);
+
+/* tx_isp_t20_awb.c */
+extern bool t20_simple_awb;
+extern u32 t20_simple_awb_red_q8;
+extern u32 t20_simple_awb_blue_q8;
+extern u16 t20_simple_awb_gain_00;
+extern u16 t20_simple_awb_gain_01;
+extern u16 t20_simple_awb_gain_10;
+extern u16 t20_simple_awb_gain_11;
+extern u32 t20_simple_awb_red_target_sum;
+extern u32 t20_simple_awb_blue_target_sum;
+extern bool t20_simple_awb_manual_applied;
+extern bool t20_awb_feedback_ready;
+extern int32_t apical_interrupt_awb_stats(int32_t *fsm_ptr);
+extern int32_t awb_roi_part_2(void *ctx_ptr, int32_t roi, int32_t *ret);
+extern int32_t system_manual_awb(int32_t unused, char value, char direction, int32_t *ret_value);
+extern int32_t system_awb_red_gain(int32_t unused, char value, char direction, int32_t *ret_value);
+extern int32_t system_awb_blue_gain(int32_t unused, char value, char direction, int32_t *ret_value);
+extern int32_t awb_mode(void *ctx, int32_t value, char direction, int32_t *result);
+extern int32_t awb_red_gain(void *ctx, int32_t value, char direction, int32_t *result);
+extern int32_t awb_blue_gain(void *ctx, int32_t value, char direction, int32_t *result);
+extern int32_t awb_temperature(void *ctx, int32_t unused_value, char direction, int32_t *result);
+extern int32_t awb_roi(uintptr_t ctx_addr, uint32_t roi, uint32_t direction, uintptr_t ret_addr);
+extern int awb_range_low(void *api, int color_temp, char direction, int32_t *result_out);
+extern int awb_range_high(void *api, int value, char direction, int32_t *result_out);
+extern int32_t awb_freeze(int32_t unused_ctx, int32_t value, char direction, uint32_t *result);
+extern int32_t AWB_fsm_clear(uintptr_t fsm_addr);
+extern int32_t AWB_request_interrupt(int32_t *fsm, int32_t mask);
+extern int32_t AWB_fsm_switch_state(int32_t *fsm, int32_t new_state);
+extern int32_t AWB_fsm_process_state(int32_t *fsm_ptr);
+extern int32_t AWB_fsm_process_event(int32_t *fsm_ptr, int32_t event);
+extern int32_t AWB_fsm_process_interrupt(int32_t *fsm_ptr, char irq);
 
 /* tx_isp_t20_color.c */
 extern unsigned char __attribute__((aligned(4))) v_filter[1312];
@@ -159,21 +308,47 @@ extern int32_t test_pattern_enable(int32_t unused_ctx, int32_t value, char direc
 extern int32_t test_pattern(int32_t unused_ctx, int32_t value, char direction, int32_t *result);
 
 /* tx_isp_t20_firmware.c */
+extern bool tx_isp_t20_fw_may_park(void);
 extern uint32_t fifo_rg_avg;
 extern uint32_t fifo_gb_avg;
-extern unsigned char __attribute__((aligned(4))) exposure_partitions_balanced[66];
+extern unsigned char __fw[12240];
+extern char *load_isp_sequence(char sequence_idx);
+extern uint32_t apical_fw_raise_event(void *fw, int32_t event);
 extern uint32_t apical_isp_raise_event(void *isp, int32_t event);
+extern int32_t get_apical_api_buffer(void);
 extern int32_t t20_api_stab_u8(uint32_t val, uint32_t dir, int32_t *ret, uint32_t off);
-extern int32_t cmos_set_exposure_target(void *cmos_ptr, int32_t target, int32_t ratio);
+extern int32_t t20_api_stab_u16(uint32_t val, uint32_t dir, int32_t *ret, uint32_t off);
+extern int32_t t20_api_stab_u32(uint32_t val, uint32_t dir, int32_t *ret, uint32_t off);
+extern void t20_wait_isp_state_clear(uint32_t reg);
 extern uint16_t t20_api2frm_idx[140];
 extern int32_t apical_command(uint32_t cmd, uint32_t sub, uint32_t val, uint32_t type, uint32_t *data);
-extern uint32_t histogramspace_to_gamma_space(int32_t value);
-extern int32_t au_read_histogram(int32_t *fsm);
+extern int32_t apical_isp_process_interrupt(void *ctx, char event);
+extern uint32_t fifo_push(uint32_t rg_in, uint32_t bg_in);
 
 /* tx_isp_t20_lsc.c */
 extern int32_t mesh_shading_modulate_strength(int32_t *fsm_ptr);
 extern int32_t shading_mesh_load(int32_t mode);
 extern void t20_mesh_scale_hw_apply(void);
+
+/* tx_isp_t20_noise.c */
+extern int32_t system_manual_sinter(int32_t unused, char value, char direction, int32_t *ret_value);
+extern int32_t system_manual_temper(int32_t unused, char value, char direction, int32_t *ret_value);
+extern int32_t system_sinter_threshold_target(int32_t unused, char value, char direction, int32_t *ret_value);
+extern int32_t system_maximum_sinter_strength(int32_t unused, char value, char direction, int32_t *ret_value);
+extern int32_t system_minimum_sinter_strength(int32_t unused, char value, char direction, int32_t *ret_value);
+extern int32_t system_temper_threshold_target(int32_t unused, char value, char direction, int32_t *ret_value);
+extern int32_t system_maximum_temper_strength(int32_t unused, char value, char direction, int32_t *ret_value);
+extern int32_t system_minimum_temper_strength(int32_t unused, char value, char direction, int32_t *ret_value);
+extern int32_t sinter(int32_t unused_ctx, int32_t value, char direction, int32_t *result);
+extern int32_t sinter_strength(int32_t unused_ctx, int32_t value, char direction, int32_t *result);
+extern int32_t temper(int32_t unused_ctx, int32_t value, char direction, int32_t *result);
+extern int32_t temper_strength(int32_t unused_ctx, int32_t value, char direction, int32_t *result);
+extern int32_t noise_reduction_fsm_clear(void *fsm);
+extern int32_t noise_reduction_fsm_switch_state(void *fsm_ptr, int32_t new_state);
+extern int32_t noise_reduction_fsm_process_state(void *fsm_ptr);
+extern int32_t noise_reduction_fsm_process_event(uintptr_t fsm_addr, uint32_t event);
+extern int32_t noise_reduction_initialize(void *fsm);
+extern int32_t noise_reduction_update(struct tx_isp_t20_nr_state *state);
 
 /* tx_isp_t20_osdep.c */
 extern int32_t apical_sbus_isp_init(void *bus_ptr);
@@ -220,6 +395,30 @@ extern int32_t sharpening_fsm_process_event(int32_t *fsm_ptr, int32_t event);
 extern uint32_t sharpening_initialize(struct t20_fsm_sharpening *sharp);
 extern int32_t sharpening_update(int32_t *fsm);
 
+/* tx_isp_t20_tone.c */
+extern struct tx_isp_gamma_plus t20_gamma_plus_st;
+extern int32_t system_manual_iridix(int32_t unused, char value, char direction, int32_t *ret_value);
+extern int32_t system_iridix_strength_target(int32_t unused, char value, char direction, int32_t *ret_value);
+extern int32_t system_maximum_iridix_strength(int32_t unused, char value, char direction, int32_t *ret_value);
+extern int32_t system_minimum_iridix_strength(int32_t unused, char value, char direction, int32_t *ret_value);
+extern int32_t iridix(void *api, int32_t value, char direction, int32_t *result_out);
+extern int32_t iridix_strength(int32_t unused_ctx, int32_t value, char direction, int32_t *result);
+extern int32_t contrast_strength(void *ctx, int32_t value, char direction, int32_t *result);
+extern int32_t antifog_mode(int32_t ctx, int32_t value, char direction, int32_t *result);
+extern int32_t antifog_set_preset(void *ctx, int32_t value, char direction, int32_t *result);
+extern void iridix_fsm_process_interrupt(struct t20_fsm_iridix *fsm, char irq);
+extern int32_t iridix_initialize(int32_t *fsm);
+extern int32_t iridix_update(int32_t *fsm);
+extern uint32_t calc_fe_lut_output(int32_t *fsm, int16_t value);
+extern uint32_t iridix_fsm_clear(void *fsm_ptr);
+extern void iridix_fsm_switch_state(int32_t *fsm_ptr, int32_t new_state);
+extern void iridix_fsm_process_state(int32_t *fsm);
+extern int32_t iridix_fsm_process_event(int32_t *fsm_ptr, int32_t event);
+extern void t20_gamma_plus_hook(int32_t exposure_log2, uint32_t wdr_mode);
+extern uint32_t luts_fetch(uint32_t pos, uint32_t start, uint32_t end, uint32_t step, uint16_t *lut, uint16_t count);
+extern void t20_antifog_hw_apply(void);
+extern uint32_t histogramspace_to_gamma_space(int32_t value);
+
 /* tx_isp_t20_util.c */
 extern uint32_t calc_modulation_u16(uint16_t val, uint16_t *table, int32_t count);
 extern uint32_t calc_adjust_modulation_u16(uint32_t x, uint32_t target_min,
@@ -239,16 +438,32 @@ extern int32_t get_index(int32_t value, void *axis_ptr);
 extern struct t20_awb_point *init_interp_2d_point_LUT(struct t20_awb_point *point, int32_t x_idx, int32_t y_idx, int32_t x_start, int16_t x_end, int16_t x_step, int16_t y_start, int16_t y_end, int16_t y_step, void *table);
 extern int32_t compute_weight(int32_t ratio, int32_t offset, void *valid_flags, int32_t *weights, void *factors, void *fsm);
 
+/* tx_isp_t20_wdr.c */
+extern int32_t apical_interrupt_fpga_frame_wdr(int32_t *fsm_ptr);
+extern int32_t wdr_mode(void *ctx, int32_t value, char direction, int32_t *result);
+extern int32_t cmos_update_wdr_mode(void);
+extern int32_t apical_switch_wdr_mode(uint32_t wdr_mode);
+extern int32_t general_set_wdr_mode(int32_t *fsm);
+extern uint32_t stitching_error_calculate(int32_t *fsm);
+extern int32_t apical_wdr_fs_isp_setup(int32_t black_level);
+
 /* SDK sources (sdk/), other units */
+extern bool tx_isp_t20_fw_parked(void);
 extern system_tab stab;
 int32_t system_hw_interrupts_enable(void);
 int32_t system_hw_interrupts_disable(void);
+int32_t _GET_LUT_PTR(uint32_t a0);
 int32_t _GET_UCHAR_PTR(int32_t arg1);
 int32_t _GET_USHORT_PTR(int32_t arg1);
+int32_t _GET_UINT_PTR(int32_t arg1);
 int32_t _GET_MOD_ENTRY16_PTR(int32_t arg1);
 uint32_t _GET_ROWS(int32_t arg1);
+uint32_t _GET_COLS(int32_t arg1);
 int32_t _GET_LEN(int32_t arg1);
+uint32_t _GET_WIDTH(int32_t arg1);
 int32_t _GET_HDR_TABLE_INDEX(int32_t arg1, int32_t arg2);
+int32_t raise_semaphore(uintptr_t a0);
+int32_t log2_fixed_to_fixed(uint32_t arg1, int32_t arg2, char arg3);
 
 static inline uint32_t apical_byte_swap16(uint32_t x)
 {

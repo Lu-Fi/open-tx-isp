@@ -14,7 +14,7 @@ chk $T20 'tx_isp_gamma_plus_apical_lut(&t20_gamma_plus_st, lut_ptr, lut_len, mod
 chk $T20 't20_gamma_plus_hook(exposure_log2, isp->general.wdr_mode);'
 chk $T20 'tx_isp_gamma_plus_fix(&t20_gamma_plus_st);'
 chk driver/t20/sdk/source/apical-isp/tx-isp-core-tuning.c 't20_gamma_plus_fix();'
-chk driver/t10/tx_isp_t10_firmware.c '#include "../t20/tx_isp_t20_firmware.c"'
+chk driver/t10/tx_isp_t10_tone.c '#include "../t20/tx_isp_t20_tone.c"'
 chk $U30 'static unsigned int t30_gamma_ev_str\[TX_ISP_GAMMA_PLUS_KNOTS\] = TX_ISP_GAMMA_PLUS_STR_INIT;'
 chk $U30 'tx_isp_gamma_plus_fix(&t30_gamma_plus_st);'
 chk $T30 't30_gamma_plus_lut(gamma, len, mode, gamma_plus);'
