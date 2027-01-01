@@ -5,15 +5,17 @@
 #   restart  restart.py: every later stream start sets the hardware like the first one
 #   calls    calls.py (T10, T20, T31): every call in every state of the stream, stock module against ours; a second program during a stop
 #   picture  picture.py: day, night, warm light, dark: the same registers and sensor writes as the stock module
-#   shipped  picture.py (T10, T20): the same with the white balance the image uses, judged by its result within the limits of cam20.py
+#   settings picture.py: the same while exposure, gain limits, white balance and picture controls are set by hand (T10, T20: inside picture)
+#   shipped  picture.py: the same with the module parameters and switches of the image.  Judged by the values that are reached; T10, T20 within
+#            the limits of cam20.py
 # Everything from outside the repository comes from one directory, <SOC>_FLOW_KIT (make_kit.sh).  Without it the test is red:
-# there is no SKIP, a run without its inputs has not tested anything.
+# There is no SKIP, a run without its inputs has not tested anything.
 # --mutate: the faults of mutants.txt are planted one by one and each has to be noticed (own target, not part of the check).
 # FLOW_DIR = keep the builds there.  FLOW_MUTANTS = another list.
 set -u
 soc=${1:?soc}; shift; mut=; [ "${1:-}" = --mutate ] && { mut=1; shift; }; 
-case $soc in t23|t40|t41|t32|t33) all="load restart picture" ;; t10|t20) all="load restart calls picture shipped" ;; *) all="load restart calls picture" ;; esac
-parts=${*:-$all}; case $soc in t10|t20|t32|t33) frames="--frames 12" ;; t40) frames="--frames 14" ;; t23|t31) frames="--frames 20" ;; *) frames= ;; esac
+case $soc in t23|t40|t41|t32|t33) all="load restart picture settings shipped" ;; t31) all="load restart calls picture settings shipped" ;; *) all="load restart calls picture shipped" ;; esac
+parts=${*:-$all}; case $soc in t10|t20|t32|t33) frames="--frames 12" ;; t40) frames="--frames 14" ;; t23|t31) frames="--frames 20" ;; *) frames= ;; esac; long=30; case $soc in t23|t31) long=60 ;; t41) long=40 ;; t33) long=20 ;; esac
 N=flow_$soc; H=$(cd "$(dirname "$0")" && pwd); D=${FLOW_DIR:-}; U=$(echo "$soc" | tr a-z A-Z)
 [ -n "$D" ] || { D=$(mktemp -d "${TMPDIR:-/tmp}/flow.XXXXXX") || exit 1; trap 'rm -rf "$D"' EXIT; }
 red() { echo "$N: RED: $*"; exit 1; }
@@ -44,8 +46,10 @@ part() {	# PART DIR
 	restart) python3 "$H/restart.py" "$soc" "$2" "$kit/sensor.bin" ;;
 	calls) python3 "$H/calls.py" "$soc" "$D/stock" "$2" "$kit/sensor.bin" ;;
 	picture) python3 "$H/picture.py" "$soc" "$D/stock" "$2" "$kit/sensor.bin" $frames ;;
-	shipped) python3 "$H/picture.py" "$soc" "$D/stock" "$2" "$kit/sensor.bin" --frames 30 --shipped &&
-		python3 "$H/picture.py" "$soc" "$D/stock" "$2" "$kit/sensor.bin" --frames 30 --source ;;
+	settings) python3 "$H/picture.py" "$soc" "$D/stock" "$2" "$kit/sensor.bin" $frames --settings ;;
+	shipped)	# T33: without direct mode, the encoder side of it is not modelled (ioctls that hand over its memory)
+		FLOW_FW=$(echo "$fw" | sed 's/direct_mode=1 ivdc_mem_line=[0-9]* ivdc_threshold_line=[0-9]*//') python3 "$H/picture.py" "$soc" "$D/stock" "$2" "$kit/sensor.bin" --frames $long --shipped || return 1
+		case $soc in t10|t20) python3 "$H/picture.py" "$soc" "$D/stock" "$2" "$kit/sensor.bin" --frames 30 --source ;; esac ;;
 	*) red "no part $1" ;;
 	esac
 }
@@ -56,22 +60,20 @@ mkdir -p "$D/stock" && cp "$kit/stock.ko" "$D/stock/tx-isp.o" && cp "$D/k/cross"
 	sh "$H/link_sensor.sh" "$D/stock" "$sen" "$kobj" || red "the stock module does not link with the sensor driver"
 if [ -z "$mut" ]; then
 	bad=
-	case $soc in
-	t10|t20)	# side by side: the longest part decides the time
-		for p in $parts; do { part "$p" "$D/k"; echo $? > "$D/$p.rc"; } > "$D/$p.log" 2>&1 & done; wait
-		for p in $parts; do cat "$D/$p.log"; [ "$(cat "$D/$p.rc")" = 0 ] || bad="$bad $p"; done ;;
-	*) for p in $parts; do part "$p" "$D/k" || bad="$bad $p"; done ;;
-	esac
+	# side by side: the longest part decides the time
+	for p in $parts; do { part "$p" "$D/k"; echo $? > "$D/$p.rc"; } > "$D/$p.log" 2>&1 & done; wait
+	for p in $parts; do cat "$D/$p.log"; [ "$(cat "$D/$p.rc")" = 0 ] || bad="$bad $p"; done
 	[ -z "$bad" ] || red "$bad"
 	echo "$N: ok ($parts)"; exit 0
 fi
 k=0; src=$soc; case $soc in t33) src=t32 ;; t10) src=t20 ;; esac	# built from the driver of the other chip
-# columns of mutants.txt: SOC PART | what | file, or - for a kernel call that gets no effect | text | its replacement | what the red line must name
+# columns of mutants.txt: SOC PART | what | file, or - for a kernel call that gets no effect, + for one that is made twice | text | its replacement | what the red line must name
 while IFS='|' read -r who what file find put want; do
 	who="${who% } "; [ "${who%% *}" = "$soc" ] || continue
 	p=${who#* }; p=${p% }; case " $parts " in *" $p "*) ;; *) continue ;; esac
-	if [ "$file" = - ]; then
-		python3 "$H/load.py" "$soc" "$D/k" "$H/params_$soc.txt" --drop "$find" > "$D/m.log" 2>&1 && red "mutant survived: $what"
+	if [ "$file" = - ] || [ "$file" = + ]; then
+		how=--drop; [ "$file" = - ] || how=--twice
+		python3 "$H/load.py" "$soc" "$D/k" "$H/params_$soc.txt" $how "$find" > "$D/m.log" 2>&1 && red "mutant survived: $what"
 	else
 		rm -rf "$D/drv"; cp -r "$H/../../driver" "$D/drv"
 		python3 "$H/plant.py" "$D/drv/$src/$file" "$find" "$put" || red "mutant does not apply: $what"

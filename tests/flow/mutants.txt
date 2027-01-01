@@ -1,5 +1,5 @@
 # check_flow.sh SOC --mutate: the faults these tests exist for, planted one by one.  Each has to be noticed for its own reason.
-# SOC PART | what | file of the driver, or - for a kernel call without effect | text | its replacement | what the red line names
+# SOC PART | what | file of the driver, or - for a kernel call without effect, + for one made twice | text | its replacement | what the red line names
 t23 load|an exported function without a body (openimp #1166, #1600, #1601)|tx_isp_t23_core.c|<end>|extern void flow_gone(void); void *flow_ref(void) { return flow_gone; } EXPORT_SYMBOL(flow_ref);|unresolved
 t23 load|an interrupt is not given back|-|free_irq||RED load
 t23 load|memory is not given back|-|kfree||RED load
@@ -101,3 +101,80 @@ t10 shipped|the colour matrix does not follow the light (openimp #246)|tx_isp_t2
 t20 restart|memory is asked for with interrupts off (openimp #1449)|tx_isp_t20_core_iqbin.c|apical_isp_nr_reapply(table, GFP_ATOMIC);|apical_isp_nr_reapply(table, GFP_KERNEL);|may sleep
 t20 restart|an interrupt nobody acknowledged counts as handled (openimp #1123)|sdk/source/tx-isp-interrupt.c|return IRQ_NONE;|return IRQ_HANDLED;|interrupt storm
 t20 shipped|the colour matrix does not follow the light (openimp #246)|tx_isp_t20_awb.c|	awb_process_light_source(awb_fsm);|	(void)awb_fsm;|RED 804
+t10 load|a parameter is registered twice (openimp #2744)|sdk/source/tx-isp-device.c|<end>|static int flow_twice; static const char flow_name[] = "isp_clk"; static const struct kernel_param flow_kp __used __attribute__((section("__param"), aligned(4))) = { .name = flow_name, .ops = &param_ops_int, .perm = 0444, { .arg = &flow_twice } };|parameter isp_clk is registered twice
+t10 load|a misc device is registered twice|+|misc_register||is registered twice, the kernel returns
+t10 load|a /proc node is registered twice|+|proc_create_data||is registered twice, the kernel returns
+t10 load|a /proc directory is registered twice|+|proc_mkdir||is registered twice, the kernel returns
+t10 load|a platform driver is registered twice|+|platform_driver_register||is registered twice, the kernel returns
+t10 load|a /dev node is registered twice|+|device_register||is registered twice, the kernel returns
+t20 load|a parameter is registered twice (openimp #2744)|sdk/source/tx-isp-device.c|<end>|static int flow_twice; static const char flow_name[] = "isp_clk"; static const struct kernel_param flow_kp __used __attribute__((section("__param"), aligned(4))) = { .name = flow_name, .ops = &param_ops_int, .perm = 0444, { .arg = &flow_twice } };|parameter isp_clk is registered twice
+t20 load|a misc device is registered twice|+|misc_register||is registered twice, the kernel returns
+t20 load|a /proc node is registered twice|+|proc_create_data||is registered twice, the kernel returns
+t20 load|a /proc directory is registered twice|+|proc_mkdir||is registered twice, the kernel returns
+t20 load|a platform driver is registered twice|+|platform_driver_register||is registered twice, the kernel returns
+t20 load|a /dev node is registered twice|+|device_register||is registered twice, the kernel returns
+t23 load|a parameter is registered twice (openimp #2744)|tx_isp_t23_core.c|<end>|static int flow_twice; static const char flow_name[] = "print_level"; static const struct kernel_param flow_kp __used __attribute__((section("__param"), aligned(4))) = { .name = flow_name, .ops = &param_ops_int, .perm = 0444, { .arg = &flow_twice } };|parameter print_level is registered twice
+t23 load|a misc device is registered twice|+|misc_register||is registered twice, the kernel returns
+t23 load|a platform device is registered twice|+|platform_device_register||is registered twice, the kernel returns
+t23 load|a platform driver is registered twice|+|platform_driver_register||is registered twice, the kernel returns
+t23 load|a /proc node is registered twice|+|proc_create_data||is registered twice, the kernel returns
+t23 load|a /proc directory is registered twice|+|proc_mkdir||is registered twice, the kernel returns
+t31 load|a parameter is registered twice (openimp #2744)|tx_isp_module.c|<end>|static int flow_twice; static const char flow_name[] = "isp_clk"; static const struct kernel_param flow_kp __used __attribute__((section("__param"), aligned(4))) = { .name = flow_name, .ops = &param_ops_int, .perm = 0444, { .arg = &flow_twice } };|parameter isp_clk is registered twice
+t31 load|a misc device is registered twice|+|misc_register||is registered twice, the kernel returns
+t31 load|a platform device is registered twice|+|platform_device_register||is registered twice, the kernel returns
+t31 load|a platform driver is registered twice|+|platform_driver_register||is registered twice, the kernel returns
+t31 load|a /proc node is registered twice|+|proc_create_data||is registered twice, the kernel returns
+t31 load|a /proc directory is registered twice|+|proc_mkdir||is registered twice, the kernel returns
+t31 load|a class is registered twice|+|__class_create||is registered twice, the kernel returns
+t31 load|a class device is registered twice|+|device_create||is registered twice, the kernel returns
+t32 load|a parameter is registered twice (openimp #2744)|tx_isp_t32_core.c|<end>|static int flow_twice; static const char flow_name[] = "print_level"; static const struct kernel_param flow_kp __used __attribute__((section("__param"), aligned(4))) = { .name = flow_name, .ops = &param_ops_int, .perm = 0444, { .arg = &flow_twice } };|parameter print_level is registered twice
+t32 load|a misc device is registered twice|+|misc_register||is registered twice, the kernel returns
+t32 load|a /proc node is registered twice|+|proc_create_data||is registered twice, the kernel returns
+t32 load|a /proc directory is registered twice|+|proc_mkdir||is registered twice, the kernel returns
+t33 load|a parameter is registered twice (openimp #2744)|tx_isp_t32_core.c|<end>|static int flow_twice; static const char flow_name[] = "print_level"; static const struct kernel_param flow_kp __used __attribute__((section("__param"), aligned(4))) = { .name = flow_name, .ops = &param_ops_int, .perm = 0444, { .arg = &flow_twice } };|parameter print_level is registered twice
+t33 load|a misc device is registered twice|+|misc_register||is registered twice, the kernel returns
+t33 load|a /proc node is registered twice|+|proc_create_data||is registered twice, the kernel returns
+t33 load|a /proc directory is registered twice|+|proc_mkdir||is registered twice, the kernel returns
+t40 load|a parameter is registered twice (openimp #2744)|tx_isp_t40_recovered.c|<end>|static int flow_twice; static const char flow_name[] = "isp_clk"; static const struct kernel_param flow_kp __used __attribute__((section("__param"), aligned(4))) = { .name = flow_name, .ops = &param_ops_int, .perm = 0444, { .arg = &flow_twice } };|parameter isp_clk is registered twice
+t40 load|a misc device is registered twice|+|misc_register||is registered twice, the kernel returns
+t40 load|a platform device is registered twice|+|platform_device_register||is registered twice, the kernel returns
+t40 load|a platform driver is registered twice|+|__platform_driver_register||is registered twice, the kernel returns
+t40 load|a /proc node is registered twice|+|proc_create_data||is registered twice, the kernel returns
+t40 load|a /proc directory is registered twice|+|proc_mkdir||is registered twice, the kernel returns
+t40 load|a class is registered twice|+|__class_create||is registered twice, the kernel returns
+t40 load|a class device is registered twice|+|device_create||is registered twice, the kernel returns
+t41 load|a parameter is registered twice (openimp #2744)|tx_isp_t41_recovered.c|<end>|static int flow_twice; static const char flow_name[] = "isp_clk"; static const struct kernel_param flow_kp __used __attribute__((section("__param"), aligned(4))) = { .name = flow_name, .ops = &param_ops_int, .perm = 0444, { .arg = &flow_twice } };|parameter isp_clk is registered twice
+t41 load|a misc device is registered twice|+|misc_register||is registered twice, the kernel returns
+t41 load|a platform device is registered twice|+|platform_device_register||is registered twice, the kernel returns
+t41 load|a platform driver is registered twice|+|__platform_driver_register||is registered twice, the kernel returns
+t41 load|a /proc node is registered twice|+|proc_create_data||is registered twice, the kernel returns
+t41 load|a /proc directory is registered twice|+|proc_mkdir||is registered twice, the kernel returns
+t23 restart|memory is asked for in an interrupt (openimp #1449)|tx_isp_t23_core.c|        regtrace_t23_ivdc_count(status0);|        regtrace_t23_ivdc_count(status0); kfree(kmalloc(64, GFP_KERNEL));|may sleep
+t23 restart|freed memory is written in an interrupt (openimp #406)|tx_isp_t23_core.c|        regtrace_t23_ivdc_count(status0);|        regtrace_t23_ivdc_count(status0); { unsigned int *flow_p = kmalloc(64, GFP_ATOMIC); kfree(flow_p); *(volatile unsigned int *)&flow_p[3] = 1; }|write of freed memory
+t23 restart|an interrupt nobody took back counts as handled (openimp #1123, #2747)|tx_isp_t23_core.c|            return regtrace_t23_irq_none("IVDC", irq);|            return IRQ_HANDLED;|interrupt storm
+t23 settings|white balance by hand waits for a bright picture (openimp #2748)|tx_isp_t23_core.c|if (ACCESS_ONCE(regtrace_t23_source_wb_mode) - 1U < 8U)|if (0)|RED 01804
+t23 shipped|saturation does not follow the exposure|tx_isp_t23_ae_oem_glue.inc|tisp_bcsh_ev_update(t23_aelift_ev_q10,|tisp_bcsh_ev_update(1000,|RED 080
+t31 restart|memory is asked for in an interrupt (openimp #1449)|tx_isp_module.c|    writel(pend1, vic_regs + VIC_IRQ_CLEAR1);|    writel(pend1, vic_regs + VIC_IRQ_CLEAR1); kfree(kmalloc(64, GFP_KERNEL));|may sleep
+t31 restart|freed memory is written in an interrupt (openimp #406)|tx_isp_module.c|    writel(pend1, vic_regs + VIC_IRQ_CLEAR1);|    writel(pend1, vic_regs + VIC_IRQ_CLEAR1); { unsigned int *flow_p = kmalloc(64, GFP_ATOMIC); kfree(flow_p); *(volatile unsigned int *)&flow_p[3] = 1; }|write of freed memory
+t31 restart|an interrupt nobody took back counts as handled (openimp #1123, #2747)|tx_isp_module.c|    if (!(pend1 |    if (0 && !(pend1 |interrupt storm
+t31 settings|saturation by hand is lost|tx_isp_tuning.c|ret = tisp_set_saturation((uint8_t)ctrl->value);|ret = 0;|RED 080
+t31 shipped|sharpening does not follow the gain|tx_isp_tuning.c|    tisp_sharpen_refresh(gain);|    tisp_sharpen_refresh(0);|RED [0-9a-f]* settled
+t32 restart|memory is asked for in an interrupt (openimp #1449)|tx_isp_t32_hw.c|	isp_wr(T32_INT_CLR, sta);|	isp_wr(T32_INT_CLR, sta); kfree(kmalloc(64, GFP_KERNEL));|may sleep
+t32 restart|freed memory is written in an interrupt (openimp #406)|tx_isp_t32_hw.c|	isp_wr(T32_INT_CLR, sta);|	isp_wr(T32_INT_CLR, sta); { unsigned int *flow_p = kmalloc(64, GFP_ATOMIC); kfree(flow_p); *(volatile unsigned int *)&flow_p[3] = 1; }|write of freed memory
+t32 restart|an interrupt nobody took back counts as handled (openimp #1123, #2747)|tx_isp_t32_hw.c|	isp_wr(T32_CHDONE_CLR, done);|	;|interrupt storm
+t32 settings|red gain by hand takes the value of blue|tx_isp_t32_awb.h|		r = st->man_r;|		r = st->man_b;|RED 06040
+t32 shipped|white balance gets no exposure|tx_isp_t32_ctup.c|t32_awbc_ev((u32)ev)|t32_awbc_ev(0)|RED 06040
+t33 restart|memory is asked for in an interrupt (openimp #1449)|tx_isp_t32_hw.c|	isp_wr(T32_INT_CLR, sta);|	isp_wr(T32_INT_CLR, sta); kfree(kmalloc(64, GFP_KERNEL));|may sleep
+t33 restart|freed memory is written in an interrupt (openimp #406)|tx_isp_t32_hw.c|	isp_wr(T32_INT_CLR, sta);|	isp_wr(T32_INT_CLR, sta); { unsigned int *flow_p = kmalloc(64, GFP_ATOMIC); kfree(flow_p); *(volatile unsigned int *)&flow_p[3] = 1; }|write of freed memory
+t33 restart|an interrupt nobody took back counts as handled (openimp #1123, #2747)|tx_isp_t32_hw.c|	isp_wr(T32_CHDONE_CLR, done);|	;|interrupt storm
+t33 settings|lens shading strength does not follow the gain|tx_isp_t32_hw.c|if (fanout && !(byp & 8))|if (0)|RED 05050
+t33 shipped|lens shading strength does not follow the gain|tx_isp_t32_hw.c|if (fanout && !(byp & 8))|if (0)|RED 05050
+t40 restart|memory is asked for in an interrupt (openimp #1449)|tx_isp_t40_recovered.c|    pending0 = status0 & ~mask0;|    pending0 = status0 & ~mask0; kfree(kmalloc(64, GFP_KERNEL));|may sleep
+t40 restart|freed memory is written in an interrupt (openimp #406)|tx_isp_t40_recovered.c|    pending0 = status0 & ~mask0;|    pending0 = status0 & ~mask0; { unsigned int *flow_p = kmalloc(64, GFP_ATOMIC); kfree(flow_p); *(volatile unsigned int *)&flow_p[3] = 1; }|write of freed memory
+t40 restart|an interrupt nobody took back counts as handled (openimp #1123, #2747)|tx_isp_t40_recovered.c|    return pending0 |    return 1 + 0 * pending0 |interrupt storm
+t40 settings|the limit of the sensor gain by hand is lost|tx_isp_t40_recovered.c|regtrace_ae_user_max_again_x1024 = e.max_again_mode ? e.max_again : 0;|regtrace_ae_user_max_again_x1024 = 0;|RED
+t40 shipped|noise reduction and sharpening do not follow the gain|tx_isp_t40_recovered.c|    regtrace_dns_gain_ev = total;|    regtrace_dns_gain_ev = 0;|RED 0f1
+t41 restart|memory is asked for in an interrupt (openimp #1449)|tx_isp_t41_recovered.c|    writel(active0, regs + 0x1f0);|    writel(active0, regs + 0x1f0); kfree(kmalloc(64, GFP_KERNEL));|may sleep
+t41 restart|freed memory is written in an interrupt (openimp #406)|tx_isp_t41_recovered.c|    writel(active0, regs + 0x1f0);|    writel(active0, regs + 0x1f0); { unsigned int *flow_p = kmalloc(64, GFP_ATOMIC); kfree(flow_p); *(volatile unsigned int *)&flow_p[3] = 1; }|write of freed memory
+t41 restart|an interrupt nobody took back counts as handled (openimp #1123, #2747)|tx_isp_t41_recovered.c|    return active0 |    return 1 + 0 * active0 |interrupt storm
+t41 settings|white balance gets the shifted exposure (openimp #2669)|tx_isp_t41_recovered.c|t41_native_awb_exposure(gain, ev_plain)|t41_native_awb_exposure(gain, (uint32_t)min_t(uint64_t, exposure, UINT_MAX))|RED state awb

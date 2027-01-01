@@ -41,7 +41,7 @@ class Dev31(Dev):
         T('netlink_kernel_create', nl); T('sock_release', lambda *_: self.res['netlink socket'].clear() or 0)
         fops = {}; self.cnode = {}          # the tuning node of ours is a char device, of stock a misc device
         T('cdev_init', lambda c, f, *_: fops.__setitem__(c, f) or 0); add = lambda c, v, *_: (self.take('cdev', c), self.cnode.__setitem__(v, (fops[c], c)), 0)[2]; T('cdev_add', add)
-        def create(c, p, v, d): self.take('class device', (c, v)); self.cnode[self.fmt(self.stk(1)[0], self.stk(8, 20))] = self.cnode.get(v, (0, 0)); return self.raw(1024)
+        def create(c, p, v, d): n = self.fmt(self.stk(1)[0], self.stk(8, 20)); self.twice('class device', n, self.res['class device'].values()); self.take('class device', (c, v), n); self.cnode[n] = self.cnode.get(v, (0, 0)); return self.raw(1024)
         T('device_create', create)
         T('vfs_write', lambda f, b, n, p: n); T('vfs_llseek', self.seek)
         T('seq_printf', lambda m, f, a, b: self.seqs.setdefault(m, []).append(self.fmt(f, [a, b] + self.stk(24))) or 0)
@@ -58,7 +58,7 @@ class Dev31(Dev):
         h[1] = {0: 0, 1: h[1], 2: len(h[0])}[self.stk(1)[0]] + s32(lo); self.e.uc.reg_write(UC_MIPS_REG_V1, 0); return h[1]
 
     # ---- one state, many calls ----
-    PY = 'ptr freed res who pending threads clock seq fault bound clkname clkref rates clk_on pde drvdata fd seqs single cnode sreg swr nchr i2cdrv client'.split()
+    PY = 'ptr freed quar res who pending threads clock seq fault bound clkname clkref rates clk_on pde drvdata fd seqs single cnode sreg swr nchr i2cdrv client'.split()
     IO = ((0x10000000, 0x80000), (ISPPHYS, ISPSZ))
 
     def snap(self):
@@ -69,7 +69,7 @@ class Dev31(Dev):
         m = self.e.uc.mem_write; m(ARENA & 0x1fffffff, bytes(max(0, self.ptr - ARENA)))
         for a, d in s[0]: m(a, d)
         for n, v in s[1].items(): setattr(self, n, copy.deepcopy(v))
-        self.unknown.clear(); self.log = []
+        self.unknown.clear(); self.log = []; self.guard()
 
     def outcome(self, f, *a):
         """a call that may sleep (a signal ends the sleep) or fail -> value, or the text of an oops"""
@@ -108,7 +108,7 @@ class Cam31(Cam):
     def __init__(self, soc, d, binf, extra=None, ports=True):
         self.stock = extra is not None; c = self.c = SOC[soc]; self.soc = soc; self.io = c['io']
         if not os.path.isfile(binf): raise Missing('tuning bin %s' % binf)
-        self.k = Dev31(d + '/all.o', offsets(d + '/offs.txt'), dict(chip=c['chip']), name=soc, files={'%s-%s.bin' % (c['sensor'], soc): open(binf, 'rb').read(), 'cmdline': b'mem=64M@0x0 rmem=64M@0x4000000\n'}, extra=extra)
+        self.k = Dev31(d + '/all.o', offsets(d + '/offs.txt'), dict(chip=c['chip']), name=soc, files={'%s-%s.bin' % (c['sensor'], soc): open(binf, 'rb').read(), 'cmdline': b'mem=64M@0x0 rmem=64M@0x4000000\n'}, extra=extra, strict=strict(extra))
         self.k.boot(); self.boot_ports(ports)
 
     def info(self):
@@ -152,6 +152,8 @@ class Cam31(Cam):
     # scaler channel n at 0x9900 + 0x100 * n: +0x6c takes the address of a free buffer, +0x74 gives the address of a finished
     # one, +0x7c bit 0: no finished frame left (the interrupt handler reads until then)
     STATUS, VIC, IRQ = 0xb4, 0x133e0000, 37
+    LINES = {37: [(0xb4, 0xb8)], 38: [(0xe01e0, 0xe01f0), (0xe01e4, 0xe01f4)]}
+    def enabled(self, s): return self.rr(0xb0) if s == 0xb4 else super().enabled(s)
     FIFO = 0x996c, 0x9974, 0x997c
 
     def boot_ports(self, on):
@@ -185,12 +187,28 @@ class Cam31(Cam):
         if r: raise Stopped('day / night control returns %d' % r)
         self.k.run_work(); self.tick(1 << 12); self.tick(1)          # applied by the next frame
 
+    # the library sends one value, or a pointer to the exposure {by hand, unit, lines} and the white balance {by hand, red, blue}
+    VALUE = dict(bright=0x980900, contrast=0x980901, sat=0x980902, sharp=0x98091b, comp=0x8000023, max_again=0x8000028, max_dgain=0x8000029, temper=0x8000085, sinter=0x8000086, drc=0x80000a2)
+
+    SETTINGS = ((.02, 5000, 0, 'it=1,0,300'), (.02, 5000, 0, 'it=1,0,40'), (1e-3, 5000, 0, 'it=0,0,0 max_again=0 max_dgain=0 wb=1,400,300'),
+        (1e-3, 5000, 0, 'max_again=160 max_dgain=32 comp=180 wb=1,200,500 sat=60 bright=170 contrast=150 sharp=180'), (.02, 0, 0, 'wb=0,0,0 sat=128 comp=128 bright=128 contrast=128 sharp=128 temper=200 sinter=60'))
+
+    SHIPPED = ((.004, 5000, 0), (.004, 2800, 1), (.02, 5000, 0))          # 60 pictures each: the exposure of stock needs that long
+
+    def setting(self, what):
+        for n, v in (x.split('=') for x in what.split()):
+            i, d = {'it': (0x8000025, '<2IH'), 'wb': (0x8000004, '<I2H')}.get(n, (self.VALUE.get(n), None)); v = [int(x, 0) for x in v.split(',')]
+            if not i: raise Missing('setting ' + n)
+            cmd, a = self.mode(0); a = bytearray(a); struct.pack_into('<2I', a, 4, i, self.k.user + 0x100 if d else v[0]); r, _ = self.k.ioctl('isp-m0', cmd, bytes(a).ljust(0x100, b'\0') + (struct.pack(d, *v) if d else b''))
+            if r: raise Stopped('setting %s returns %d' % (n, r))
+        self.k.run_work(); self.threads()
+
     def scene(self, *a): return scene31(*a)
 
 
 def scene31(q, w, h, lux, ct, it, gain):
     """statistics of one frame: 15 x 15 zones with a fixed relief, colour temperature ct"""
-    Y = min(255.0, lux * it * gain); px = w * h // 4 // 225; x = (min(max(ct, 2000), 9000) - 2000) / 7000; r0, b0 = .92 - .5 * x, .32 + .5 * x
+    Y = min(255.0, lux * it * gain); px = w * h // 4 // 225; x = (min(max(ct, 2000), 9000) - 2000) / 7000; r0, b0 = (.92 - .5 * x, .32 + .5 * x) if ct else (.2, 2.5)          # no light: coloured, far outside the white area
     lim = lambda v, m: max(0, min(m, int(v))); ae = bytearray(4096); awb = bytearray(4096); hist = [0] * 512; zl = []
     for i in range(225):
         l = lim(Y * (.35 + 1.3 * (i * 37 % 225) / 225) * q.uniform(.96, 1.04), 255); zl.append(l); g = px * l

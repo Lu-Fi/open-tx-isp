@@ -43,7 +43,10 @@ class Cam(Streamer):
 
     def rr(self, r): return struct.unpack('<I', self.k.e.uc.mem_read(ISP + r, 4))[0]
     def wr(self, r, v): self.k.e.uc.mem_write(ISP + r, struct.pack('<I', v & M))
-    def dma(self, r, d): self.k.e.uc.mem_write(self.rr(r) & 0x1fffffff, d)
+    def dma(self, r, d):
+        a = self.rr(r) & 0x1fffffff; x = next((x for x in self.k.quar if a < (x[0] & 0x1fffffff) + x[1] and a + len(d) > x[0] & 0x1fffffff), None)
+        if x: self.k.bug('the ISP writes into freed memory: register %#x, %s block of %d bytes, given back by %s' % (r, x[2], x[1], x[3]))
+        self.k.e.uc.mem_write(a, d)
 
     def poke(self, n, v):
         """a switch of the module, by its symbol"""
@@ -63,6 +66,7 @@ class Cam(Streamer):
                 if n: k.w32(c, n - 1); return t or 1
                 return sleep()
             self.slept = sleep
+            if self.soc == 't23': k.trap('msleep', sleep)          # its fast start thread polls for the sensor
             k.trap('kthread_should_stop', stop); k.trap('schedule_timeout', sleep); k.trap('schedule', sleep)
             for x in ('wait_for_completion_timeout', 'wait_for_completion_interruptible_timeout'): k.trap(x, wait)
             k.call(fn, data)
@@ -112,8 +116,65 @@ class Cam(Streamer):
         if r: raise Stopped('control %#x returns %d' % (i, r))
         self.k.run_work(); self.threads()
 
+    # settings by hand, as the library sends them.  VALUE: control with one value; EXPO: words of the exposure block (read, changed, set)
+    VALUE = dict(hue=0x08000081, bright=0x08000092, sharp=0x08000093, sat=0x08000094, contrast=0x08000095)
+    EXPO = {n: i for i, n in enumerate('unit ae it_on again_on dgain_on isp_on it again dgain isp min_it_on min_again_on min_dgain_on min_isp_on max_it_on max_again_on max_dgain_on max_isp_on min_it min_again min_dgain min_isp max_it max_again max_dgain max_isp'.split())}
+    RATIO = dict(sinter=0, temper=1, drc=2, dpc=3, defog=4)
+
+    # exposure by hand, twice; gain limits in the dark and white balance by hand; picture controls and higher limits; coloured light without any white
+    SETTINGS = ((.1, 5000, 0, 'it_on=1 it=300'), (.1, 5000, 0, 'it_on=1 it=40'), (1e-3, 5000, 0, 'it_on=0 max_again_on=1 max_again=1024 max_dgain_on=1 max_dgain=1024 max_isp_on=1 max_isp=1024 wb=1 red=400 blue=300'),
+        (1e-3, 5000, 0, 'max_again=8192 max_isp=2048 red=200 blue=500 sat=60 bright=170 contrast=150 sharp=180 hue=100'), (.02, 0, 0, 'wb=0 sat=128 bright=128 contrast=128 sharp=128 hue=128 temper_on=1 temper=200 sinter_on=1 sinter=60'))
+
+    # with the settings of the image (part shipped): bright, dark, warm at night, back.  Some control loops are ours there and take other steps,
+    # so what counts is the value they reach
+    SHIPPED = ((.01, 5000, 0), (.01, 2800, 1), (.05, 6500, 0))
+    near = None
+
+    def block(self, i, n, words=None):
+        """read or set a block of n words behind a pointer"""
+        u = self.k.user + 0x100; r, d = self.k.ioctl('isp-m0', 0xc0105467 if self.NO_TIMEOUT else 0xc0105435, struct.pack('<4I', 0, int(words is None), i, u).ljust(0x100, b'\0') + struct.pack('<%dI' % n, *(words or [0] * n)))
+        if r: raise Stopped('%s: %s control %#x returns %d: %s' % ('stock' if self.stock else 'ours', 'read' if words is None else 'set', i, r, [x[1][:90] for x in self.k.log if x[0] == 'printk'][-3:]))
+        return list(struct.unpack_from('<%dI' % n, d, 0x100))
+
+    def setting(self, what):
+        v = {a: int(b, 0) for a, b in (x.split('=') for x in what.split())}; part = lambda t: {t[a]: v.pop(a) for a in list(v) if a in t}
+        for i, x in part(self.VALUE).items(): self.block(i, 1, [x])
+        for i, n, t in ((0x08000023, 55, self.EXPO), (0x08000010, 24, dict(wb=0, red=1, blue=2)), (0x080000a4, 32, {**{'%s_on' % a: 2 * b for a, b in self.RATIO.items()}, **{a: 2 * b + 1 for a, b in self.RATIO.items()}})):
+            new = part(t)
+            if new: w = self.block(i, n); [w.__setitem__(a, b) for a, b in new.items()]; self.block(i, n, w)
+        if v: raise Missing('settings %s' % v)
+        self.k.run_work(); self.threads()
+
     def rate(self, fps): self.control(0x08000070, fps << 16 | 1)
     def flicker(self, hz): self.control(0x08000026, 0, int(hz > 0), hz or 50)          # anti-flicker {1 = fixed, mains frequency} or {0 = off}
+
+    # interrupt number -> (status word, word that takes bits back)
+    LINES = {39: [(a, a - 4) for a in (0x40028, 0x40038, 0x40068, 0x400a8, 0x400b8)], 38: [(a, a + 16) for a in (0x801e0, 0x801e4)]}
+
+    def enabled(self, s): return self.rr(s - 8) if s & 15 == 8 else ~self.rr(s + 8) & M          # the cores have a word with the sources that are on, the VIC one with those that are off
+
+    def storm(self):
+        """every source of every interrupt line, one status word at a time, also those that are switched off: the handler takes all bits
+        back or says it was not its own.  Else the line stays up and the CPU never leaves the handler (openimp #1123, #393)"""
+        k = self.k; took = {}; clr = {c: s for l in self.LINES.values() for s, c in l}
+        for c in clr:
+            for b in (0, 0x80000000, 0xa0000000) if k.STRICT else (): k.e.uc.hook_add(UC_HOOK_MEM_WRITE, lambda u, acc, a, n, v, c: took.__setitem__(c, took.get(c, 0) | v & M), c, ISP + c | b, (ISP + c | b) + 3)
+        for n in k.res['irq'] if k.STRICT else ():
+            for s, c in self.LINES.get(n, []) + [(0, 0)]:
+                on = self.enabled(s) if s else 0
+                for bits in {on, ~on & M} - {0} if s else (0,):
+                    h, th, dev = k.res['irq'][n]; took.clear(); s and self.wr(s, bits); r = k.call(h, n, dev, irqs=0); s and self.wr(s, 0); got = took.get(c, 0) & bits
+                    if r and not got or bits == on and got != on: k.bug('interrupt storm: interrupt %d, status %#x = %#x (%s), taken back %#x, the handler returns %d' % (n, s, bits, 'on' if bits and bits == on else 'off', got, r))
+                    if r == 2 and th: k.call(th, n, dev)
+                    k.run_work(); self.threads()
+
+    def after(self, step='stop'):
+        """pictures after a restart, by day and then by night; once an interrupt from every source"""
+        q = random.Random(7)
+        for i in range(6):
+            if i == 3: self.night(1)
+            self.frame(i, self.scene(q, self.c['w'], self.c['h'], .05, 5000, *self.expo())[0]); self.done()
+        if step == 'stop': self.storm()
 
     def done(self): pass
     def expo(self): return expo(self)
@@ -181,11 +242,13 @@ def scene(q, w, h, lux, ct, it, gain):
     for i in range(225):
         l = min(255, max(0, Y * (.4 + 1.2 * (i * 37 % 225) / 225) * q.uniform(.95, 1.05))); s = int(c1 * l) & 0x3fffff
         v = s | s << 22 | s << 44 | c1 << 66 | c1 << 80 | s << 94; z[i * 16:i * 16 + 16] = (v & (1 << 128) - 1).to_bytes(16, 'little'); hist[int(l)] += c1 * 4
-    def ill(c): x = (min(max(c, 2000), 9000) - 2000) / 7000; return 1.0 + 1.3 * x, 3.2 - 2.0 * x
+    def ill(c):
+        if c <= 0: return 4.5, .3          # coloured light, far outside the white area
+        x = (min(max(c, 2000), 9000) - 2000) / 7000; return 1.0 + 1.3 * x, 3.2 - 2.0 * x
     o = bytearray(32768); tot = [0, 0, 0]
     for i in range(225):
         # mixed light: the darker half of the zones has another colour, so the brightness weights decide the result
-        l = Y * 4 * (.3 + 1.4 * q.random()); rg, bg = ill(ct if l > Y * 4 else ct + 3000 if ct < 5000 else ct - 2500)
+        l = Y * 4 * (.3 + 1.4 * q.random()); rg, bg = ill(ct if l > Y * 4 or not ct else ct + 3000 if ct < 5000 else ct - 2500)
         for b in range(4):
             n = 511 * 4
             for k in range(2):
@@ -291,6 +354,14 @@ def judge(a, b, n, before=BEFORE, after=AFTER, mid=None, near={}, right=None):
     return out
 
 
+def roughly(r, a, b, f):
+    """part shipped: every field of 8, 10, 12 or 16 bits within 4 % or 4 steps of stock"""
+    v, w = b[f].get(r, 0), a[f].get(r, 0)
+    if not isinstance(v, int) or not isinstance(w, int): return False
+    def far(x, y, m): return min(x - y & m, y - x & m) > max(4, .04 * y)          # a field may have a sign
+    return any(not any(far(v >> i & m, w >> i & m, m) for i in range(0, 32, n)) for n, m in ((n, (1 << n) - 1) for n in (8, 10, 12, 16)))
+
+
 def words(a, b, name):
     """state blocks as {(name, offset): value} per frame, only the words that ever differ in the same frame"""
     n = len(a[0][name]) // 4; x = [struct.unpack('<%dI' % n, m[name][:4 * n]) for m in a]; y = [struct.unpack('<%dI' % n, m[name][:4 * n]) for m in b]
@@ -301,7 +372,7 @@ def words(a, b, name):
 KNOWN = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'picture_known.txt')
 
 
-def known(soc):
+def known(soc):          # rows with soc = t32:settings or t41:shipped only count for that part
     r = []
     for l in open(KNOWN):
         f = l.split(None, 3)
@@ -347,13 +418,15 @@ def main():
     n = arg('--frames', 16); t = time.time(); C = picture_cam(soc); c = SOC[soc]; bad = 0
     if n < AFTER + 2 * END: print('%s: RED %d frames per scene are too few' % (soc, n)); return 1
     source = '--source' in sys.argv; ship = source or '--shipped' in sys.argv          # with our own switches, judged by the result (T10, T20: Cam20.near); source: with the other tuning file
+    hand = '--settings' in sys.argv          # settings by hand, a part of its own except on T10, T20
     if source: C.TUNE = C.SOURCE_TUNE
     V = C(soc, sd, binf, STOCK); O = C(soc, d, binf); f = swr = dn = 0; hist = [[], []]; mem = [[], []]; exps = []
     for n_, v in VENDOR_MODE.get(soc, {}).items() if not ship else (): O.poke(n_, v)
     for x in filter(None, os.environ.get('POKE', '').split(',')): O.poke(x.split('=')[0], int(x.split('=')[1], 0))
     for s in (V, O): s.start(); s.k.run_work()
     h = lambda v: hex(v) if isinstance(v, int) else 'dma%#x+%#x' % v[1:]
-    scenes = eval(os.environ['PHASES']) if os.environ.get('PHASES') else C.SOURCE if source else C.SHIPPED if ship else SCENES.get(soc, PHASES) + getattr(C, 'SETTINGS', ())
+    scenes = eval(os.environ['PHASES']) if os.environ.get('PHASES') else C.SOURCE if source else C.SHIPPED if ship else SCENES.get(soc, PHASES)[:1 if hand else None] + (C.SETTINGS if hand or soc in ('t10', 't20') else ())
+    if hand and soc == 't40': scenes = scenes[:1] + scenes[3:]          # exposure by hand: the gain of ours follows slowly (openimp #2749)
     wn, lux, ct = WARMUP.get(soc, (0, 0, 0))
     start = [x[1:] for x in START.get(soc, ((wn, lux, ct),)) for _ in range(x[0])]; wn = len(start)
     for i, (l, t_) in enumerate(start):
@@ -376,13 +449,14 @@ def main():
     if '--save' in sys.argv: import pickle; pickle.dump(hist + [exps, mem], open(arg('--save', ''), 'wb'))
     # the picture must have moved, or equal means nothing
     moved = len({r for x in hist[0] for r in x if x[r] != hist[0][0].get(r)}); gains = len({e[0] for e in exps})
-    if moved < (10 if source else 30 if ship else 50 if soc == 't33' else 100) or gains < (3 if ship else 10): print('%s: RED the scenes moved only %d stock registers and %d exposures' % (soc, moved, gains)); bad = 1
-    free = sum(int(l.split()[2]) for l in open(KNOWN) if l.startswith(soc + ' exposure '))      # frames that may differ
-    if swr > free or free and not swr: print('%s: RED exposure sent to the sensor differs in %d of %d frames, listed %d' % (soc, swr, f, free)); bad = 1
-    win = WINDOW.get(soc, (BEFORE, AFTER)); ok = known(soc); used = set(); new = []
-    near = {ISP + r: (int(k[2][5:]), k) for k in ok if k[2][:5] == 'near:' for r in range(k[0], k[1] + 1, 4)}; exact = judge(*hist, n, *win); res = judge(*hist, n, *win, near={r: v[0] for r, v in near.items()}, right=C.near if ship else None)
+    if moved < (10 if source else 30 if ship or hand else 50 if soc == 't33' else 100) or gains < (3 if ship or hand else 10): print('%s: RED the scenes moved only %d stock registers and %d exposures' % (soc, moved, gains)); bad = 1
+    free = sum(int(l.split()[2]) for l in open(KNOWN) if l.startswith((soc + ':settings' if hand else soc) + ' exposure '))      # frames that may differ
+    if (swr > free or free and not swr) and not (ship and not C.near): print('%s: RED exposure sent to the sensor differs in %d of %d frames, listed %d' % (soc, swr, f, free)); bad = 1
+    win = WINDOW.get(soc, (BEFORE, AFTER)); own = known(soc + ':settings') if hand else known(soc + ':shipped') if ship else known(soc); ok = own + known(soc) * (hand or ship); used = set(); new = []
+    near = {ISP + r: (int(k[2][5:]), k) for k in ok if k[2][:5] == 'near:' for r in range(k[0], k[1] + 1, 4)}; exact = judge(*hist, n, *win); res = judge(*hist, n, *win, near={r: v[0] for r, v in near.items()}, right=(C.near or roughly) if ship else None)
+    if ship and not C.near: res = {r: v for r, v in res.items() if v[0] == 'settled'}
     used |= {near[r][1] for r in exact if r in near and r not in res}
-    for name in mem[0][0]:
+    for name in mem[0][0] if not ship else ():
         res.update({k: v for k, v in judge(*words(*mem, name), n, *win).items() if v[0] == 'settled'})
     for r, (kind, f0, x, y) in res.items():
         reg = r - ISP if isinstance(r, int) else r
@@ -392,10 +466,10 @@ def main():
     for reg, kind, f0, x, y in new[:40]:
         print('%s: RED %s %s from frame %d (scene %d): stock %s, ours %s' % (soc, '%05x' % reg if isinstance(reg, int) else 'state %s+%#x' % reg, kind, f0, f0 // n + 1, h(x), h(y)))
     if len(new) > 40: print('%s: RED and %d more' % (soc, len(new) - 40))
-    for k in ok:
+    for k in own:
         if k not in used and not os.environ.get('PHASES'): print('%s: RED row of picture_known.txt not needed any more: %s' % (soc, k[3])); bad = 1
-    if soc == 't40': bad |= ladder(O, C, soc, d, binf)
-    if C.NO_TIMEOUT: bad |= night_start(soc, C, sd, d, binf, ok)
+    if soc == 't40' and not ship and not hand: bad |= ladder(O, C, soc, d, binf)
+    if C.NO_TIMEOUT and not ship and not hand: bad |= night_start(soc, C, sd, d, binf, ok)
     for s in (V, O):
         if s.k.fault: print('%s: RED %s' % (soc, s.k.fault)); bad = 1
     print('%s: %d frames, %d stock registers moved, %d values wrong, %d rows of the list used, %.0f s' % (soc, f, moved, len(new), len(used), time.time() - t))

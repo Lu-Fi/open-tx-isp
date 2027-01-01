@@ -78,5 +78,5 @@ void hook(uc *u, uint64_t addr, uint32_t size, struct mod *m)
 	}
 }
 
-/* the start of the last block (cam32.py, unaligned()) */
+/* the address of the last instruction (cam32.py, unaligned()) */
 void block(uc *u, uint64_t addr, uint32_t size, uint32_t *last) { (void)u; (void)size; *last = (uint32_t)addr; }

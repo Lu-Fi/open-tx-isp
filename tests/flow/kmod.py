@@ -10,7 +10,7 @@ import collections, os, re, struct, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ko_emu'))
 import ko_emu
 from ko_emu import KoEmu, HEAP
-from unicorn import UC_HOOK_MEM_READ
+from unicorn import UC_HOOK_MEM_READ, UC_HOOK_MEM_WRITE
 from unicorn.mips_const import *
 M = 0xffffffff
 KSEG0 = 0x80000000
@@ -114,14 +114,20 @@ mark_page_accessed autoremove_wake_function kernel_mxu_begin_partial kernel_mxu_
 # functions that may sleep -> number of the argument with the allocation flags (then only with __GFP_WAIT, 0x10), or None
 SLEEPS = dict.fromkeys('''mutex_lock mutex_lock_nested mutex_lock_interruptible mutex_lock_killable msleep usleep_range schedule schedule_timeout down down_interruptible down_timeout
 down_read down_write wait_for_completion wait_for_completion_timeout wait_for_completion_interruptible_timeout vmalloc vzalloc kthread_stop free_irq synchronize_irq disable_irq
-cancel_work_sync flush_work request_firmware filp_open vfs_read vfs_write i2c_transfer'''.split())
-SLEEPS.update(__kmalloc=1, kmalloc_order=1, kmalloc_order_trace=1, __kmalloc_track_caller=1, kmem_cache_alloc=1, kmem_cache_alloc_trace=1, kmemdup=2, krealloc=2, __get_free_pages=0, get_zeroed_page=0)
+cancel_work_sync flush_work request_firmware filp_open vfs_read vfs_write i2c_transfer cancel_delayed_work_sync flush_delayed_work flush_workqueue destroy_workqueue
+__might_sleep _cond_resched msleep_interruptible schedule_hrtimeout schedule_hrtimeout_range wait_for_completion_interruptible wait_for_completion_killable_timeout clk_prepare clk_set_rate
+request_threaded_irq misc_register misc_deregister kthread_create_on_node i2c_new_device i2c_unregister_device kernel_read filp_close del_timer_sync'''.split())
+SLEEPS.update(__kmalloc=1, kmalloc_order=1, kmalloc_order_trace=1, __kmalloc_track_caller=1, kmem_cache_alloc=1, kmem_cache_alloc_trace=1, kmemdup=2, krealloc=2, __get_free_pages=0, get_zeroed_page=0, dma_alloc_coherent=3, dma_alloc_noncoherent=3)
 
 
 class Kernel:
-    STRICT = False          # True: a sleep with interrupts off or a spin lock held is a fault; freed memory is filled and stays unused for a while
+    # STRICT (ours; the stock modules break these rules themselves): a sleep with interrupts off or a spin lock held, a lock taken twice, a call that
+    # returns with a lock held, and every access to memory after it was given back is a fault.  Freed memory is filled and stays unused for a while
+    STRICT = False
+    QUAR = 8, 0x600000          # so many blocks of a size and so many bytes in all wait before they are used again
 
-    def __init__(self, path, offs, name='ours', max_insns=80_000_000, extra=None):
+    def __init__(self, path, offs, name='ours', max_insns=80_000_000, extra=None, strict=None):
+        if strict is not None: self.STRICT = strict
         if not os.path.isfile(path): raise Missing(path)
         self.o = offs; self.name = name; self.log = []; self.unknown = collections.Counter()
         self.e = e = Kseg0(path, max_insns=max_insns, count_insns=False)
@@ -129,9 +135,13 @@ class Kernel:
         for a, n in ((ARENA & 0x1fffffff, ARENA_SZ), (IOPHYS, IOSZ), (0x0e000000, 0x300000), (RMEM, RMEMSZ)): uc.mem_map(a, n)
         if e.native: e.write(NATIVE, e.code)
         for n, t in e.tramp.items(): a = e._stub(n); e.write(t, struct.pack('<4I', 0x3c190000 | a >> 16, 0x37390000 | a & 65535, 0x03200008, 0))      # lui, ori, jr t9
+        self.guards = {}
+        if self.STRICT: uc.hook_add(UC_HOOK_MEM_WRITE, lambda *_: None, None, 4, 4)          # so that the code is made with the checks a later hook needs
         self.img = [(b, bytes(uc.mem_read(b, e.elf.get_section(i)['sh_size']))) for i, b in e.secbase.items()
                     if e.elf.get_section(i)['sh_flags'] & 1 and e.elf.get_section(i)['sh_size']]
         self._models()
+        if self.STRICT:
+            user = e.hle['__copy_user']; e.hle['__copy_user'] = lambda x: (self.atomic('__copy_user'), user(x))[1]          # user memory that is not there yet makes the CPU wait
         for n, f in (extra or {}).items(): self.trap(n, f)
         for n in list(e.stubs):
             if n not in e.hle: self.trap(n, self._nomodel(n))
@@ -142,9 +152,9 @@ class Kernel:
         for b, d in self.img: self.e.uc.mem_write(b, d)
         self.e.write(ARENA, bytes(ARENA_SZ)); self.e.uc.mem_write(IOPHYS, bytes(IOSZ)); self.hwinit()
         for n, a in getattr(self.e, 'kdata', {}).items(): self.e.write(a, KDATA[n].ljust(0x400, b'\0'))
-        self.ptr = ARENA + 0x10000; self.freed = collections.defaultdict(list); self.res = collections.defaultdict(dict)
+        self.ptr = ARENA + 0x10000; self.freed = collections.defaultdict(list); self.quar = []; self.guard(); self.res = collections.defaultdict(dict)
         self.who = {}; self.pending = collections.OrderedDict(); self.threads = []; self.log = []; self.clock = 1_000_000_000; self.seq = 0
-        self.e.gp = self.raw(8192, 8192); self.user = self.raw(0x40000, 4096); self.desc = self.raw(1024); self.common = self.raw(1024); self.w32(self.common, self.e.stubs.get('printk', 0)); self.fault = None
+        self.e.gp = self.raw(8192, 8192); self.user = self.raw(0x40000, 4096); self.desc = self.raw(1024); self.common = self.raw(1024); [self.w32(self.common + x, self.e.stubs.get('printk', 0)) for x in (0, 360)]; self.fault = None
         # thread_info.task -> a zeroed task; addr_limit 0x7fffffff at the usual place is not needed: copies are modelled
         self.task = self.raw(0x2000, 64); self.w32(self.e.gp, self.task); self.w32(self.task + 4, self.e.gp)
 
@@ -174,25 +184,48 @@ class Kernel:
     def alloc(self, n, kind='kmalloc', al=None):
         if n <= 0 or n > 0x2000000: return 0
         al = al or (4096 if n >= 4096 else 128)
-        # STRICT: the last 8 freed blocks of a size are not used again, so a stale pointer finds the filling and not the next owner
-        q = self.freed[n]; a = (self.raw(n, al) if len(q) <= 8 else q.pop(0)) if self.STRICT else q.pop() if q else self.raw(n, al)
+        q = self.freed[n]; a = q.pop() if q else self.raw(n, al)
         self.e.write(a, bytes(n)); self.res[kind][a] = n; self.who[a] = self.e.get_reg(UC_MIPS_REG_RA)
         return a
 
     def free(self, kind, a):
         if not a: return 0
         n = self.res[kind].pop(a, None)
-        if n is None: self.bug('%s free of %#x, which is not allocated' % (kind, a))
+        if n is None: self.bug('%s free of %#x, which is not allocated%s' % (kind, a, ' any more' * any(x[0] == a for x in self.quar)))
+        elif not self.STRICT: self.freed[n].append(a)
         else:
-            self.freed[n].append(a)
-            if self.STRICT and kind == 'kmalloc': self.e.write(a, b'\x6b' * n)
+            self.e.write(a, b'\x6b' * n); self.quar.append((a, n, kind, self.where(self.e.get_reg(UC_MIPS_REG_RA)))); q = self.quar
+            while sum(x[1] for x in q) > self.QUAR[1] or sum(x[1] == n for x in q) > self.QUAR[0]:
+                x = next(x for x in q if x[1] == n) if sum(x[1] for x in q) <= self.QUAR[1] else q[0]; self.untouched(x); q.remove(x); self.freed[x[1]].append(x[0])
+            self.guard()
         return 0
+
+    def guard(self):
+        """a hook on every block that was given back"""
+        uc = self.e.uc; now = {x[0]: x for x in self.quar}
+        for a in [a for a, (x, _) in self.guards.items() if now.get(a) is not x]: [uc.hook_del(h) for h in self.guards.pop(a)[1]]
+        for a, x in now.items():
+            if a not in self.guards: self.guards[a] = x, [uc.hook_add(t, self.stale, x, b, b + x[1] - 1) for t in (UC_HOOK_MEM_READ, UC_HOOK_MEM_WRITE) for b in (a & 0x1fffffff, a, a | 0x20000000)]
+
+    def stale(self, u, acc, a, n, v, x):
+        self.bug('%s of freed memory at %s: +%#x of %s block of %d bytes, given back by %s' % ('read' if acc == 16 else 'write', self.where(self.e.uc.reg_read(UC_MIPS_REG_PC)), (a & 0x1fffffff) - (x[0] & 0x1fffffff), x[2], x[1], x[3]))
+
+    def untouched(self, x):
+        """what the kernel or the hardware wrote into a block after it was given back"""
+        d = self.e.read(x[0], x[1])
+        if d != b'\x6b' * x[1]: self.bug('written after it was freed: +%#x of a %s block of %d bytes, given back by %s' % (len(d) - len(d.lstrip(b'\x6b')), x[2], x[1], x[3]))
 
     def tick(self, n):
         """n jiffies (10 ms) have passed"""
         self.clock += n * 10_000_000
         for a in (v for k, v in getattr(self.e, 'kdata', {}).items() if k in ('jiffies', 'jiffies_64')): self.w32(a, self.r32(a) + n)
 
+    def twice(self, what, name, among, r=-17):
+        """a name that is taken: the kernel refuses it (sysfs, -EEXIST) and the caller gets the error; the module under test never does that"""
+        if name not in among: return 0
+        self.bug('%s %s is registered twice, the kernel returns %d' % (what, name, r)); return r & M
+
+    def faults(self): return list(dict.fromkeys(x[1] for x in self.log if x[0] == 'BUG'))[:12] or [self.fault]
     def bug(self, t): self.log.append(('BUG', t)); self.fault = self.fault or t; return 0
     def r32(self, a): return struct.unpack('<I', self.e.read(a, 4))[0]
     def w32(self, a, v): self.e.write(a, struct.pack('<I', v & M))
@@ -237,12 +270,15 @@ class Kernel:
             uc = self.e.uc; now = uc.context_save(); self._ctx = [self.e._ctx0]; uc.context_restore(self.e._ctx0)
             uc.reg_write(UC_MIPS_REG_CP0_STATUS, uc.reg_read(UC_MIPS_REG_CP0_STATUS) | 1); self._ctx.append(uc.context_save()); uc.context_restore(now)
         self.e._ctx0 = self._ctx[irqs]
+        pc = self.e.gp + self.o.get('thread_info.preempt_count', 0); c0 = self.r32(pc)
         r = self.e.call(f, *a, stack_args=stack); e = self.e
         if r.stop or e.uc.reg_read(UC_MIPS_REG_PC) != ko_emu.STUB:
             pc, ra = (self.where(e.uc.reg_read(x)) for x in (UC_MIPS_REG_PC, UC_MIPS_REG_RA))
             raise Stopped('%s: %s stopped: %s at %s, called from %s' % (self.name, f if isinstance(f, str) else self.where(f),
                                                                        r.stop or 'does not end', pc, ra))
         if self.unknown: raise Missing('no kernel model for %s: add it to tests/flow/kmod.py' % ' '.join(sorted(self.unknown)))
+        if self.STRICT and (self.r32(pc) != c0 or irqs and not e.uc.reg_read(UC_MIPS_REG_CP0_STATUS) & 1):
+            self.bug('%s returns with %s' % (f if isinstance(f, str) else self.where(f), 'interrupts off' if self.r32(pc) == c0 else 'preempt count %#x instead of %#x' % (self.r32(pc), c0))); self.w32(pc, c0); self.held = []
         return r.v0
 
     def where(self, a):
@@ -303,6 +339,22 @@ class Kernel:
                 uc = self.e.uc; v = uc.reg_read(UC_MIPS_REG_CP0_STATUS)
                 if on is not None: uc.reg_write(UC_MIPS_REG_CP0_STATUS, v & ~1 | on)
                 return v
+            pc = lambda: self.e.gp + o['thread_info.preempt_count']
+            def lock(l, save=None, d=1):          # out of line on a kernel for two CPUs, the others count in the module itself
+                r = ie(save) if save is not None and d > 0 else 0; h = self.held
+                if d > 0:
+                    if l in h: self.bug('spin lock %#x taken twice, again by %s' % (l, self.where(self.e.get_reg(UC_MIPS_REG_RA))))
+                    h.append(l)
+                elif l in h: h.remove(l)
+                else: self.bug('spin lock %#x released but not held' % l)
+                self.w32(pc(), self.r32(pc()) + d)
+                if d < 0 and save is not None: ie(save & 1)
+                return r
+            self.held = []
+            for n in ('_raw_spin_lock', '_raw_spin_lock_bh'): T(n, lambda l, *_: lock(l))
+            for n in ('_raw_spin_lock_irqsave', '_raw_spin_lock_irq'): T(n, lambda l, *_: lock(l, 0))
+            for n in ('_raw_spin_unlock', '_raw_spin_unlock_bh'): T(n, lambda l, *_: lock(l, None, -1) * 0)
+            T('_raw_spin_unlock_irqrestore', lambda l, f, *_: lock(l, f & 1, -1) * 0); T('_raw_spin_unlock_irq', lambda l, *_: lock(l, 1, -1) * 0)
             T('arch_local_irq_save', lambda *_: ie(0)); T('arch_local_irq_disable', lambda *_: ie(0) * 0); T('arch_local_irq_enable', lambda *_: ie(1) * 0); T('arch_local_irq_restore', lambda f, *_: ie(f & 1) * 0)
         # memory
         z = lambda n, *_: self.alloc(n)
@@ -390,10 +442,15 @@ class Kernel:
             return ('jump', pr, p) if pr else 0
 
         def devreg(p, *_):
+            i = s32(self.r32(p + o['platform_device.id'])) if 'platform_device.id' in o else -1; n = key(p) + ('' if i == -1 else '.%d' % i); self.pdevname = {x: v for x, v in getattr(self, 'pdevname', {}).items() if x in self.res['platform device']}
+            r = self.twice('platform device', n, self.pdevname.values()); self.pdevname[p] = n
+            if r: return r
             if 'device.kobj.name' in o: self.w32(p + o['platform_device.dev'] + o['device.kobj.name'], self.r32(p + o['platform_device.name']))      # dev_name()
             self.take('platform device', p, key(p)); return bind(p)
 
         def drvreg(d, *_):
+            r = self.twice('platform driver', self.cstr(self.r32(d + o['platform_driver.driver'] + o['device_driver.name'])), [self.cstr(self.r32(x + o['platform_driver.driver'] + o['device_driver.name'])) for x in self.res['platform driver']], -16)
+            if r: return r
             self.take('platform driver', d, 1); n = self.cstr(self.r32(d + o['platform_driver.driver'] + o['device_driver.name']))
             p = next((x for x, v in self.res['platform device'].items() if v == n and x not in self.bound), None)
             r = bind(p) if p else 0
@@ -469,6 +526,8 @@ class Kernel:
         T('free_irq', lambda n, d, *_: self.give('irq', n))
         # char / misc / proc nodes
         def misc(p, *_):
+            r = self.twice('misc device', self.cstr(self.r32(p + o['miscdevice.name'])), self.res['misc device'].values())
+            if r: return r
             if 'miscdevice.this_device' in o: self.w32(p + o['miscdevice.this_device'], self.raw(1024))
             self.take('misc device', p, self.cstr(self.r32(p + o['miscdevice.name']))); return 0
         T('misc_register', misc); T('misc_deregister', lambda p, *_: self.give('misc device', p))
@@ -478,12 +537,19 @@ class Kernel:
         T('alloc_chrdev_region', chrdev); T('register_chrdev_region', lambda v, *_: self.take('chrdev region', v)); T('unregister_chrdev_region', lambda v, *_: self.give('chrdev region', v))
         T('cdev_init', lambda *_: 0); T('cdev_add', lambda c, *_: self.take('cdev', c)); T('cdev_del', lambda c, *_: self.give('cdev', c))
 
-        def klass(o_, nm, *_): a = self.raw(256); self.take('class', a, self.cstr(nm)); return a
+        def klass(o_, nm, *_): a = self.twice('class', self.cstr(nm), self.res['class'].values()) or self.raw(256); a < M - 4096 and self.take('class', a, self.cstr(nm)); return a
         T('__class_create', klass); T('class_destroy', lambda a, *_: self.give('class', a))
-        T('device_create', lambda c, p, v, d: self.take('class device', (c, v)) or self.raw(1024)); T('device_destroy', lambda c, v, *_: self.give('class device', (c, v)))
+
+        def create(c, p, v, d):
+            n = self.fmt(self.stk(1)[0], self.stk(8, 20)); r = self.twice('class device', n, self.res['class device'].values())
+            return r or self.take('class device', (c, v), n) or self.raw(1024)
+        T('device_create', create); T('device_destroy', lambda c, v, *_: self.give('class device', (c, v)))
 
         def proc(name, par, fops=0, data=0):
-            nm = self.cstr(name); a = self.raw(256); self.take('proc node', a, (nm, par, fops, data)); return a
+            nm = self.cstr(name)
+            # the sensor driver of the T41 kit makes /proc/jz/sensor itself: the kernel refuses that one, and its files go into ours (openimp #2753)
+            if nm != 'jz/sensor' and self.twice('/proc node', nm, [v[0] for v in self.res['proc node'].values() if v[1] == par]) and self.name in ('t32', 't33', 't40', 't41'): return 0          # 3.10 warns and goes on
+            a = self.raw(256); self.take('proc node', a, (nm, par, fops, data)); return a
         T('proc_mkdir', lambda n, p, *_: proc(n, p)); T('proc_mkdir_data', lambda n, m, p, d: proc(n, p, 0, d)); T('jz_proc_mkdir', lambda n, *_: proc(n, 0))
         T('proc_create_data', lambda n, m, p, f: proc(n, p, f, self.stk(1)[0])); T('proc_create', lambda n, m, p, f: proc(n, p, f))
 

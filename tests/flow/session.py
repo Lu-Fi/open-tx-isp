@@ -1,5 +1,5 @@
 """session.py -- the calls a streamer makes: sensor registration, sensor on, links, stream, frames, stop, close."""
-import struct
+import os, struct
 from kmod import *
 
 T40 = dict(reg=0x80645405, rel=0x80645406, enum=0xc0045402, get=0x80085403, inp=0xc0085404, on=0x80085407, off=0x80085408, link=0x80085409,
@@ -84,7 +84,8 @@ class Session(Kernel):
 
     def boot(self):
         self.fd = {}; self.adap = self.raw(1024); self.sreg = {}; self.swr = []
-        if self.c.get('params'): self.set_params(self.c['params'])
+        fw = os.environ.get('FLOW_FW', '').split()          # parameters of the image; the stock module gets those it has
+        if fw: from load import params; params(self); self.set_params(' '.join(x for x in fw if self.STRICT or x.split('=')[0] in self.param))
         for f in ('init_module', 'flow_sensor_init'):
             r = self.load() if f == 'init_module' else s32(self.call(f))
             if r: raise Stopped('%s returns %d' % (f, r))

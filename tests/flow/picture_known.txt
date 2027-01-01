@@ -45,3 +45,21 @@ t31 9b7c-9b7c always picture address FIFO of output 2 (off): level, in the model
 t31 a02c-a048 always statistics buffers of the AE: ours are 8 KB larger
 t31 a82c-a848 always statistics buffers of the AE: ours are 8 KB larger
 t31 e01f0-e01f0 always interrupt status of the sensor input in the model
+t31:settings 7a9c-7aac settled exposure by hand, 300 lines: the gains stand one step of the sensor apart (5.63 / 5.75, see TIE); temporal noise filter between two rows of its table
+t32:settings f064-f078 near:4 colour matrix of BCSH misses the last small step after a jump of the exposure, 3 of 1024 (openimp #2750)
+t32:settings 1304c-1305c settled spatial noise reduction by hand: ours follows SDK 2.1.0 (tisp_sdns_intp scales two bytes with the ratio), the stock module here is 2.0.0 and ignores it
+t33:settings 6040-6044 settled white balance by hand gets the offsets of another colour temperature (openimp #2751)
+t33:settings 7038-7038 settled tone mapping strength beside stock in the dark (openimp #2754)
+t33:settings 32274-32274 settled a register list, the same (openimp #2754)
+t33:settings 9040-9054 settled colour matrix of the other colour temperature (openimp #2751)
+t33:settings 32024-32024 settled lens shading mesh of the other colour temperature (openimp #2751)
+t41:settings 8000-8004 near:1 white balance on its way back from the values by hand: the average is rounded down once more
+t41:shipped 18000-19fff settled statistics registers: input of this test, they follow the exposure each side has reached
+t41:shipped a000-a0ff settled demosaic by the exposure each side has reached: ours is faster (ae_speed=1), stock still moves after 40 pictures
+t41:shipped 10000-100ff settled local contrast, the same
+t41:shipped 50024-50024 settled gamma port, the same
+t32:shipped f064-f078 settled the image takes the colour space BT.601 (csc_bin_mode=0), this stock module the one of the tuning bin
+t32:shipped 10044-10054 settled colour lookup table of the same colour space
+t33:shipped 7038-7038 settled tone mapping strength beside stock in the dark (openimp #2754)
+t33:shipped 32274-32274 settled a register list, the same (openimp #2754)
+t33:shipped d024-d608 settled temporal noise filter: with isp_memopt=1500 ours compresses its reference picture, this stock module does not

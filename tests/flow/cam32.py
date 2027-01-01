@@ -1,7 +1,7 @@
 """cam32.py -- T32 and T33 (one register map, one library): the calls of the 2.x library and the picture as these chips give it"""
 from picture import *
 import ctypes, subprocess, tempfile, mxu2_uc
-from unicorn import UC_HOOK_BLOCK, UC_HOOK_CODE, UC_ERR_READ_UNALIGNED, UC_ERR_WRITE_UNALIGNED, UcError
+from unicorn import UC_HOOK_CODE, UC_ERR_READ_UNALIGNED, UC_ERR_WRITE_UNALIGNED, UcError
 
 SOC.update(t32=dict(io=T40, sensor='gc4653', w=2560, h=1440, chip={0x3f0: 0x46, 0x3f1: 0x53}, tag='PRJ007', cap=0x32000),
            t33=dict(io=T40, sensor='cv2005', w=1920, h=1080, chip={0x3003: 0x20, 0x3002: 5}, tag='PRJ008', cap=0x25800))
@@ -76,15 +76,15 @@ class Fast(mxu2_uc.Mxu2):
 
 def unaligned(k):
     """the kernel completes a word access to an odd address (do_ade in arch/mips/kernel/unaligned.c); the stock T33 module has some.
-    Unicorn stops there and loses the program counter, so the start of every block is kept"""
+    Unicorn stops there and loses the program counter, so a hook keeps the address of every instruction"""
     uc = k.e.uc; blk = (ctypes.c_uint32 * 1)(); run = uc.emu_start; G = UC_MIPS_REG_0
-    k.blk = chook(uc, UC_HOOK_BLOCK, clib().block, blk, 1, 0)
+    k.blk = chook(uc, UC_HOOK_CODE, clib().block, blk, 1, 0)
 
     def fix(pc):
         """do the access at pc; the address to go on at, or None when it is aligned or no access"""
         w = k.r32(pc); op = w >> 26; n = {0x21: 2, 0x23: 4, 0x25: 2, 0x29: 2, 0x2b: 4}.get(op); a = (uc.reg_read(G + (w >> 21 & 31)) + ((w & 0xffff) ^ 0x8000) - 0x8000) & M
         if not n or not a % n: return None
-        b = k.r32(pc - 4) if pc > blk[0] else 0; o = b >> 26; t = None; s, r = (s32(uc.reg_read(G + (b >> i & 31))) for i in (21, 16)); to = pc + ((b & 0xffff ^ 0x8000) - 0x8000) * 4
+        b = k.r32(pc - 4); o = b >> 26; t = None; s, r = (s32(uc.reg_read(G + (b >> i & 31))) for i in (21, 16)); to = pc + ((b & 0xffff ^ 0x8000) - 0x8000) * 4
         if o in (2, 3): t = pc & 0xf0000000 | (b & 0x3ffffff) << 2                          # the access sits behind a jump or a branch
         elif o == 0 and b & 63 in (8, 9): t = s & M
         elif o in (4, 5, 6, 7, 20, 21, 22, 23): t = to if (s == r, s != r, s <= 0, s > 0)[o & 3] else pc + 4
@@ -102,7 +102,8 @@ def unaligned(k):
             try: return run(pc, until, *a, **kw)
             except UcError as x:
                 if x.errno not in (UC_ERR_READ_UNALIGNED, UC_ERR_WRITE_UNALIGNED): raise
-                pc = next((p for p in map(fix, range(blk[0], blk[0] + 2048, 4)) if p), None); k.fixed = getattr(k, 'fixed', 0) + 1
+                pc = fix(blk[0]); k.fixed = getattr(k, 'fixed', 0) + 1
+                if pc is None: raise
     uc.emu_start = start
 
 
@@ -187,6 +188,7 @@ class Cam32(Cam):
     # registers that hold the address of a buffer of the module: compared as the offset in it, the two modules allocate in other sizes
     PTR = [a for x, y in ((0x5078, 1), (0x70e0, 1), (0x7100, 4), (0xa210, 4), (0xa230, 1), (0xc090, 4), (0xc0a4, 1), (0x16078, 4), (0x17068, 8), (0x18108, 4), (0x22020, 1), (0x24018, 2), (0x2504c, 2), (0x25068, 2)) for a in range(x, x + 4 * y, 4)]
     PORTS = {}
+    LINES = {37: [(a, a - 4) for a in range(0x30028, 0x300e0, 16) if a & 0xf0 in (0x20, 0x30, 0x60, 0xa0, 0xb0, 0xc0, 0xd0)], 38: [(a + b, a + b + 16) for b in (0x80000, 0x81000) for a in (0x1e0, 0x1e4)]}
 
     def state(self):
         r, w = Streamer.state(self); k = self.k
@@ -214,10 +216,10 @@ class Cam32(Cam):
             if flat: struct.pack_into('<3I2H', ae, 8 + 16 * i, s, s, s, lo, hi)
             else: ae[8 + 16 * i:24 + 16 * i] = (s | s << 22 | s << 44 | lo << 66 | hi << 80 | s << 94).to_bytes(16, 'little')
         hs = struct.pack('<256I', *(min(0xffffff, x) for x in hist)); hs = struct.pack('<2I', 0, 0) + hs if flat else hs
-        ill = lambda c: ((min(max(c, 2000), 9000) - 2000) / 7000 * 1.3 + 1, 3.2 - (min(max(c, 2000), 9000) - 2000) / 3500)
+        ill = lambda c: ((min(max(c, 2000), 9000) - 2000) / 7000 * 1.3 + 1, 3.2 - (min(max(c, 2000), 9000) - 2000) / 3500) if c else (4.5, .3)
         for y in range(15):
             for x in range(15):
-                l = Y * 4 * (.3 + 1.4 * q.random()); a, b = ill(ct if l > Y * 4 else ct + 3000 if ct < 5000 else ct - 2500); cn = int(c * .6)      # mixed light: the darker half of the zones has another colour
+                l = Y * 4 * (.3 + 1.4 * q.random()); a, b = ill(ct if l > Y * 4 or not ct else ct + 3000 if ct < 5000 else ct - 2500); cn = int(c * .6)      # mixed light: the darker half of the zones has another colour
                 G = min(0x3fffff, int(c * l)); v = [min(0x3fffff, int(G / a)), G, min(0x3fffff, int(G / b))]; p = [int(k * .6) for k in v]
                 if flat: struct.pack_into('<6I2H', awb, 8 + y * 424 + x * 28, *v, *p, c, cn)
                 else:       # 26 words for 4 zones: 5 sums of 22 and 14 bits for all quads, the same for the white ones; the last count in the gap behind them

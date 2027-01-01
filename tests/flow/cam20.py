@@ -29,7 +29,9 @@ class V4l2:
         T('cdev_del', cdel)
 
         def dreg(d, *_):
-            self.refs[d] = 1; n = self.cstr(self.r32(d + o['device.kobj.name'])); self.take('device', d, n); v = self.r32(d + o['device.devt'])
+            n = self.cstr(self.r32(d + o['device.kobj.name'])); r = self.twice('device', n, self.res['device'].values())
+            if r: return r
+            self.refs[d] = 1; self.take('device', d, n); v = self.r32(d + o['device.devt'])
             self.cnode[n] = (self.r32(self.byno[v] + o['cdev.ops']), v); return 0
         T('device_register', dreg); T('get_device', lambda d, *_: (self.refs.__setitem__(d, self.refs[d] + 1) if d in self.refs else None, d)[1])
 
@@ -124,9 +126,6 @@ class Dev20(V4l2, Dev31):
         self.fd[name] = (self.r32(f + o['file.f_op']), f, ino)
 
 
-class Strict20(Dev20): STRICT = True          # ours; the stock module does sleep in its interrupt handler
-
-
 # The tables of the tuning file follow each other without a gap, so a 16 or 32 bit table can sit at an odd address.  The kernel completes such
 # an access (do_ade), Unicorn cannot.  So a table with an odd length gets one byte more in the file, and when the firmware starts the
 # length is put right and every table moves to an aligned copy: the same content, for both modules.
@@ -165,7 +164,7 @@ class Cam20(Cam31):
     def __init__(self, soc, d, binf, extra=None, ports=True):
         self.stock = extra is not None; c = self.c = SOC[soc]; self.soc = soc; self.io = c['io']
         if not os.path.isfile(binf): raise Missing('tuning bin %s' % binf)
-        odd = set(); self.k = (Dev20 if self.stock else Strict20)(d + '/all.o', offsets(d + '/offs.txt'), dict(chip=c['chip'], regbytes=1), name=soc, files={'%s.bin' % c['sensor']: even(open(binf, 'rb').read(), odd, self.TUNE), 'cmdline': b'mem=64M@0x0 rmem=64M@0x4000000\n'}, extra=extra)
+        odd = set(); self.k = Dev20(d + '/all.o', offsets(d + '/offs.txt'), dict(chip=c['chip'], regbytes=1), name=soc, files={'%s.bin' % c['sensor']: even(open(binf, 'rb').read(), odd, self.TUNE), 'cmdline': b'mem=64M@0x0 rmem=64M@0x4000000\n'}, extra=extra, strict=strict(extra))
         k = self.k; a = k.e.symaddr['apical_init']; run = k.e.uc.emu_start
         deep = [0]
 
@@ -262,7 +261,7 @@ class Cam20(Cam31):
         if r or self.k.ioctl('framechan0', FS20['qbuf'], struct.pack('<17I', *q))[0]: raise Stopped('late queue: no buffer came back or it was refused')
         self.k.ioctl('framechan0', FS20['off'], struct.pack('<I', 1)); self.kill()
 
-    def after(self):
+    def after(self, step=''):
         """pictures after a restart, and an interrupt of a source that is off"""
         q = random.Random(7); self.storm()
         for i in range(2 * self.BUFS):

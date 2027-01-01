@@ -16,7 +16,7 @@ def params(k):
         t = t.decode('latin1')
         if t.startswith('parmtype='): n, v = t[9:].split(':', 1); types[n] = v
         elif t.startswith('parm='): n, v = t[5:].split(':', 1); desc[n] = v
-    k.param = {}; out = {}; a, n = sec.get('__param', (0, 0))
+    k.param = {}; k.dup = []; out = {}; a, n = sec.get('__param', (0, 0))
     size = next((z for z in (16, 20, 24) if n % z == 0 and all(re.fullmatch(r'[\w.]+', k.cstr(k.r32(a + i * z), 64)) for i in range(n // z))), None)
     if n and size is None: raise Missing('__param layout of this kernel not known')
     for i in range(n // size if n else 0):
@@ -29,6 +29,7 @@ def params(k):
         elif t == 'charp': q = k.r32(p); v = '"%s"' % k.cstr(q) if q else 'NULL'
         elif t.startswith('array of'): v = 'array'
         else: v = t
+        if nm in k.param: k.dup.append(nm)
         k.param[nm] = (p, t); out[nm] = (str(v), desc.get(nm, ''))
     return out
 
@@ -44,9 +45,10 @@ def documented(d):
 def main():
     soc, d, plist = sys.argv[1:4]; bad = []; t = time.time()
     if soc in ('t10', 't20'): from cam20 import Load20; k = Load20(d + '/ship.o', offsets(d + '/offs.txt'), soc)          # with the V4L2 core of the kernel
-    else: k = Kernel(d + '/tx-isp.ko', offsets(d + '/offs.txt'), soc)
+    else: k = Kernel(d + '/tx-isp.ko', offsets(d + '/offs.txt'), soc, strict=True)
     pa = params(k)
     if '--drop' in sys.argv: k.trap(sys.argv[sys.argv.index('--drop') + 1], lambda *_: 0)      # planted fault: the call has no effect
+    if '--twice' in sys.argv: n = sys.argv[sys.argv.index('--twice') + 1]; one = k.e.hle[n]; k.e.hle[n] = lambda e: (one(e), one(e))[1]          # planted fault: registered twice
     if '--write' in sys.argv:
         open(plist, 'w').write(''.join('%s %s\n' % (n, pa[n][0]) for n in sorted(pa))); print('wrote', plist, len(pa)); return 0
     try: want = dict(l.rstrip('\n').split(' ', 1) for l in open(plist) if l.strip() and l[0] != '#')
@@ -55,6 +57,8 @@ def main():
         if n not in pa: bad.append('parameter %s is gone (users set it in modules.d)' % n)
         elif n not in want: bad.append('parameter %s=%s is new: add it to %s' % (n, pa[n][0], plist))
         elif want[n] != pa[n][0]: bad.append('parameter %s: default %s, listed %s' % (n, pa[n][0], want[n]))
+    for n in k.dup: bad.append('parameter %s is registered twice: insmod fails with "File exists" (openimp #2744)' % n)
+    if k.dup: print('\n'.join('%s: RED %s' % (soc, b) for b in bad)); return 1          # the kernel never gets to init_module
     told = 0
     for n, (v, txt) in pa.items():
         q = documented(txt)

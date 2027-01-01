@@ -42,15 +42,19 @@ class Dev(Session):
         # T40 +0x1617c: FIFO of the finished frame addresses of a scaler channel (bits 8..11 entries, bit 0 empty; the stock
         # interrupt handler reads until bit 0 is set).  There is no picture data here, so it is empty
         empty = lambda v: v & ~0xf00 | 1
-        return {0x133e0000: vic, 0x13380000: vic, 0x13300204: idle,      # 0x13380000: T40, T41
+        return {0x13100000: lambda v: v & ~1,          # T32 / T33: the soft reset of the IVDC (direct mode) is done at once
+                0x133e0000: vic, 0x13380000: vic, 0x13300204: idle,      # 0x13380000: T40, T41
                 **({0x1331617c + 0x100 * c: empty for c in range(3)} if self.name == 't40' else {})}
+
+
+def strict(extra): return extra is None or 'STOCK_STRICT' in os.environ          # the stock modules break the rules of kmod.py themselves
 
 
 class Streamer:
     def __init__(self, soc, d, binf, extra=None):
         c = self.c = SOC[soc]; self.soc = soc; self.io = c['io']
         if not os.path.isfile(binf): raise Missing('tuning bin %s' % binf)
-        self.k = Dev(d + '/all.o', offsets(d + '/offs.txt'), dict(chip=c['chip']), name=soc, files={'%s-%s.bin' % (c['sensor'], soc): open(binf, 'rb').read(), 'cmdline': b'mem=64M@0x0 rmem=96M@0x4000000\n'}, extra=extra)
+        self.k = Dev(d + '/all.o', offsets(d + '/offs.txt'), dict(chip=c['chip']), name=soc, files={'%s-%s.bin' % (c['sensor'], soc): open(binf, 'rb').read(), 'cmdline': b'mem=64M@0x0 rmem=96M@0x4000000\n'}, extra=extra, strict=strict(extra))
         self.k.boot()
 
     def io_(self, node, cmd, *w, raw=None):
@@ -148,7 +152,7 @@ PAIR20 = PAIR[:2] + (('night', ('(start)', '(night)', 'stop', 'start', 'night'))
 def pair(soc, sd, d, binf):
     """stock module and ours through the same calls: registers, writes to the sensor and the tables of the blocks (data
     objects with the same name and size in both modules; words that hold an address are left out) after every step"""
-    from picture import cam, KSEG0
+    from picture import picture_cam as cam, KSEG0
     ok = known(soc); used = set(); bad = 0; ptr = lambda v: v >> 24 in (0x80, 0x81, 0x88, 0xa1, 0x10, 0x70, 0x8e) or 0x1000000 <= v < 0x4000000
     off = lambda v: v if isinstance(v, int) else ('dma', v[2])
     for run, steps in PAIR if soc == 't31' else PAIR20:
@@ -188,7 +192,7 @@ def pair(soc, sd, d, binf):
 def main():
     soc, d, binf = sys.argv[1:4]; stock = '--stock' in sys.argv; t = time.time(); bad = 0; ok = known(soc); used = set()
     h = lambda v: hex(v) if isinstance(v, int) else v and 'dma %#x+%#x' % v[1:]
-    from picture import cam
+    from picture import picture_cam as cam
     for step in os.environ.get('STEPS', 'stop kill closed-first' + (' late-queue' if soc in ('t10', 't20') else ' night night-again') + ' user' * (soc == 't41')).split():
         s = cam(soc)(soc, d, binf, STOCK if stock else None, ports=False); s.start(); first = s.state()
         if step == 'late-queue': s.frame(0, s.scene(random.Random(7), s.c['w'], s.c['h'], .05, 5000, *s.expo())[0])
@@ -205,8 +209,8 @@ def main():
             k = (step, 0); used.add(k)
             print('%s: %s, start: %s %s' % (soc, step, 'known (%s):' % ok[k] if k in ok else 'RED', x)); bad |= k not in ok; continue
         now = s.state()
-        if hasattr(s, 'after'):
-            try: s.after()
+        if soc in ('t10', 't20') or step[:5] != 'night' and step != 'user':
+            try: s.after(step)
             except Stopped as x: s.k.bug(str(x))
         if step == 'late-queue':         # pictures ran before the stop, so this start goes on from their exposure: only the faults count
             print('%s: %s, start, %d pictures: %s' % (soc, step, 2 * s.BUFS, 'RED ' + s.k.fault if s.k.fault else 'no fault')); bad |= bool(s.k.fault); continue
@@ -220,7 +224,7 @@ def main():
         keys = {a: next((k for k in ((step, a), ('*', a)) if k in ok), None) for a in df}; used |= set(keys.values()); new = [a for a in df if not keys[a]]
         print('%s: %s, start: %d of %d registers differ, %d allowed%s' % (soc, step, len(df), len(first[0]), len(df) - len(new), ''.join('\n    %s %#x: %s first, %s now' % ('' if stock else 'RED', a, h(first[0].get(a, 0)), h(now[0].get(a, 0))) for a in (df if stock else new)[:16])))
         if now[1] != first[1]: print('%s: RED %s: sensor writes differ: %d first, %d now' % (soc, step, len(first[1]), len(now[1]))); bad = 1
-        if s.k.fault: print('%s: RED %s: %s' % (soc, step, s.k.fault)); bad = 1
+        if s.k.fault: print('\n'.join('%s: RED %s: %s' % (soc, step, x) for x in s.k.faults())); bad = 1
         bad |= bool(new)
     for k in sorted({k for k in ok if k[0][:4] != 'pair' and k[0][:5] != 'table'} - used if 'STEPS' not in os.environ else ()): print('%s: RED row of restart_known.txt not needed any more: %s %#x' % ((soc,) + k)); bad = 1
     if soc in ('t10', 't20', 't31') and not stock and 'STEPS' not in os.environ: bad |= pair(soc, sys.argv[4] if len(sys.argv) > 4 else os.path.join(d, '..', 'stock'), d, binf)
