@@ -132,6 +132,7 @@ class Cam32(Cam):
             a = rd(self.rr(0x22020) + 4 * (first + i), 1)[0]; w = rd(a + 4, rd(a, 1)[0]) if a else (); p = 0
             while p < len(w):
                 h = w[p]; n = (h >> 18 & 0x1fff) + 1; r = (h & 0x3ffff) << 2; v = w[p + 1:p + 1 + n]; p += 1 + n
+                if r == 0x32024: v = v[:1728]        # lens shading mesh: stock T32 sends its whole buffer of 3456 words, ours the 1728 of this picture size
                 if h >> 31: uc.mem_write(ISP + r, struct.pack('<%dI' % len(v), *v))
                 else: self.burst[r] = len(v) << 32 | zlib.crc32(struct.pack('<%dI' % len(v), *v))
             self.nlist = getattr(self, 'nlist', 0) + 1
@@ -177,11 +178,16 @@ class Cam32(Cam):
     ST0 = sum(1 << b for b in (0, 3, 4, 5, 8, 9, 10, 30))
     ST1 = dict(t32=sum(1 << b - 32 for b in (33, 36, 40, 45, 46, 48, 52, 57)), t33=sum(1 << b - 32 for b in (33, 36, 38, 39, 40, 42, 43, 45, 46, 47, 48, 50, 51, 52, 53, 54, 55, 56, 57)))
     # registers that hold the address of a buffer of the module: compared as the offset in it, the two modules allocate in other sizes
-    PTR = {*range(0x5078, 0x507c), *range(0x70e0, 0x70e4), *range(0x7100, 0x7110), *range(0xa210, 0xa220), *range(0xc090, 0xc0a8), *range(0x16078, 0x16088), *range(0x17068, 0x17088), *range(0x18108, 0x18118), *range(0x22020, 0x22024)}
+    PTR = [a for x, y in ((0x5078, 1), (0x70e0, 1), (0x7100, 4), (0xa210, 4), (0xa230, 1), (0xc090, 4), (0xc0a4, 1), (0x16078, 4), (0x17068, 8), (0x18108, 4), (0x22020, 1), (0x24018, 2), (0x2504c, 2), (0x25068, 2)) for a in range(x, x + 4 * y, 4)]
     PORTS = {}
 
     def state(self):
-        r, w = Streamer.state(self); r = {a: (('dma', 0, v[2]) if a - ISP in self.PTR else self.rr(a - ISP)) if isinstance(v, tuple) else v for a, v in r.items()}
+        r, w = Streamer.state(self); k = self.k
+        for a, v in list(r.items()):
+            if isinstance(v, tuple): r[a] = self.rr(a - ISP)
+        for a in self.PTR:
+            v = self.rr(a); b = next((v - (b & 0x1fffffff) for t in ('kmalloc', 'dma', 'pages') for b, n in k.res[t].items() if b & 0x1fffffff <= v < (b & 0x1fffffff) + n), None)
+            if b is not None: r[ISP + a] = ('dma', 0, b)
         r.update((ISP + p, v) for p, v in self.burst.items()); return r, w
 
     def expo(self):
@@ -221,7 +227,9 @@ class Cam32(Cam):
             if self.rr(r + 4 * i): self.dma(r + 4 * i, d if i == b else bytes(len(d)))
 
     def frame(self, f, st):
-        k = self.k; b = f & 3; h = b + 1 & 3; self.night_done = 0
+        k = self.k; b = f & 3; h = b + 1 & 3; k.clock += 40_000_000
+        for n in ('jiffies', 'jiffies_64'):       # 40 ms have passed
+            if n in getattr(k.e, 'kdata', {}): a = k.e.kdata[n]; k.w32(a, k.r32(a) + 4)
         self.wr(0x801e0, 0x10); self.wr(0x8020c, 0); self.irq(38); self.wr(0x801e0, 0); k.run_work(); self.threads()
         self.bank(0x17068, b, st['ae']); self.bank(0x17078, h, st['hist']); self.wr(0x1708c, b << 4 | h)
         self.bank(0x16078, b, st['awb']); self.wr(0x1608c, b)
