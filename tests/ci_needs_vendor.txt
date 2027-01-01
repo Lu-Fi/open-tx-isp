@@ -91,6 +91,7 @@ t31_defog_dn_keep_2679_check
 t31_mdns_bulk_1203_check
 t31_memopt_1154_check
 t31_start_evct_2689_check
+t31_tool_wdr_lists_2726_check
 t31_wdr_state_1813_check
 t32_ae_oracle
 t32_aeaa_oracle

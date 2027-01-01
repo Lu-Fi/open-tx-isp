@@ -4,6 +4,13 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2027-01-01: T31: CCM words of the tuning tool, tone curve lists after the WDR switch (openimp #2726, #2727)
+
+- Tuning tool: reading CCM id 0xa9 returned stack contents, and writing them back set wrong colour matrix registers (0x5018, 0x5020).
+- WDR on or off raised the local tone curve lists to the DRC minimum although no DRC strength was set. Stock does not.
+- Found by running all parameter ids and the WDR switch on the stock module and on ours in the emulator. No camera here has a WDR sensor.
+- Test: `t31_tool_wdr_lists_2726_check` with `oracle_t31_tool_wdr_lists.py`.
+
 ## 2027-01-01: the first picture values after a stream restart are the measured ones (openimp #2708)
 
 - After a restart with an unchanged scene the white balance (T21, T31) kept the gains of the tuning file and T21 the daylight colour matrix, and
