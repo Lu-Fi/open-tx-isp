@@ -34327,24 +34327,23 @@ int32_t tx_isp_ae_g_explist_isra_56(uint32_t bank, uintptr_t user_addr)
  */
 int32_t isp_frame_done_wait(uint32_t bank, uint32_t timeout, uintptr_t cnt_out, uint32_t use_vic)
 {
-	uint32_t *cond;
 	wait_queue_head_t *wq;
 	uint64_t *cnt;
+	uint32_t start;
 	long ret;
 
 	if (bank >= 2)
 		return -EINVAL;
 	if (!use_vic) {
-		cond = bank ? &frame_done_cond_sec : &frame_done_cond;
 		wq = bank ? &frame_done_wq_sec : &frame_done_wq;
 		cnt = frame_done_cnt;
 	} else {
-		cond = bank ? &vic_frame_done_cond_sec : &vic_frame_done_cond;
 		wq = bank ? &vic_frame_done_wq_sec : &vic_frame_done_wq;
 		cnt = vic_frame_done_cnt;
 	}
-	WRITE_ONCE(*cond, 0);
-	ret = wait_event_interruptible_timeout(*wq, READ_ONCE(*cond) == 1, (long)timeout);
+	/* each waiter compares with its own start: stock clears one common flag, two waiters take the frame from each other */
+	start = READ_ONCE(*(uint32_t *)&cnt[bank]);
+	ret = wait_event_interruptible_timeout(*wq, READ_ONCE(*(uint32_t *)&cnt[bank]) != start, (long)timeout);
 	if (cnt_out)
 		memcpy((void *)cnt_out, &cnt[bank], sizeof(cnt[bank]));
 	if (ret == -ERESTARTSYS)

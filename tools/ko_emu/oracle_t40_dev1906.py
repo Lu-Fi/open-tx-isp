@@ -15,8 +15,9 @@ Unicorn on a valid state in KSEG0:
   wdrirq / wdrinit  tisp_wdr_main_interrupt_static, tisp_wdr_main_init (no caller in our driver yet): return 1, block sizes,
           hooks irq 11 / event 15
   vicidx  tx_isp_vic_index_cal: slot, selector / mux words, number of error lines
-  fdwait  isp_frame_done_wait: return value, counter copy, sleeps (the VIC leg from a cleared VIC flag, which only
-          ours clears itself, docs/BEYOND_VENDOR.md #1458)
+  fdwait  isp_frame_done_wait: return value, counter copy, sleeps.  A frame does what the wakeup of both modules does:
+          count + 1, flag = 1.  The VIC leg starts from a cleared VIC flag, which stock does not clear (#1458).  Ours waits for
+          the count and leaves the flag alone (#2717): checked, and a second waiter that clears the flag must not take the frame
 Exit 0 = all equal.  Nothing of the vendor module is stored here."""
 import argparse, os, random, struct, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -142,16 +143,22 @@ def vicidx(s, q):
     s.trap("isp_printf", lambda *_: s.log.append(1))
     return s.call("tx_isp_vic_index_cal", OBJ, q.randrange(3)), s.e.read(OBJ, 0x500), len(s.log)
 
-def fdwait(s, q):
-    vic, bank, tmo, wake, sig = q.randrange(2), q.randrange(2), q.choice((0, 1, 7, 50)), q.randrange(1, 5), q.randrange(4) == 0
+def fdwait(s, q, steal=False):
+    state = q.getstate(); vic, bank, tmo, wake, sig = q.randrange(2), q.randrange(2), q.choice((0, 1, 7, 50)), q.randrange(1, 5), q.randrange(4) == 0
     f = "vic_frame_done_" if vic else "frame_done_"; cond = f + ("cond_sec" if bank else "cond"); st = dict(n=0, left=tmo)
-    s.w(s.e.addr(cond), 0 if vic else q.randrange(2)); cnt = s.e.addr(f + "cnt"); s.w(cnt, *[q.getrandbits(32) for _ in range(4)])
+    old = 0 if vic else q.randrange(2); s.w(s.e.addr(cond), old); cnt = s.e.addr(f + "cnt"); s.w(cnt, *[q.getrandbits(32) for _ in range(4)])
     def sleep(t, *_):
         st["n"] += 1
-        if st["n"] == wake: s.w(s.e.addr(cond), 1)
+        if st["n"] == wake:
+            a = cnt + 8 * bank; n = (s.r(a)[0] | s.r(a + 4)[0] << 32) + 1; s.w(a, n, n >> 32); s.w(s.e.addr(cond), 0 if steal else 1)
         return max(0, t - 2)
     s.trap("schedule_timeout", sleep); s.trap("prepare_to_wait_event", lambda *_: -512 if sig and st["n"] else 0)
-    s.logged("finish_wait"); ret = s.call("isp_frame_done_wait", bank, tmo, OBJ, vic); return ret, s.r(OBJ, 2), s.r(s.e.addr(cond)), st["n"], len(s.log)
+    s.logged("finish_wait"); ret = s.call("isp_frame_done_wait", bank, tmo, OBJ, vic); res = ret, s.r(OBJ, 2), st["n"], len(s.log); flag = s.r(s.e.addr(cond))[0]
+    if steal: return res
+    assert flag == (1 if st["n"] >= wake else old if s.ours else 0), "flag"
+    if s.ours:
+        q.setstate(state); s.reset(); assert fdwait(s, q, True) == res, "frame taken by a second waiter"
+    return res
 
 def wdrirq(s, q):
     bank = q.randrange(4); s.trap("system_reg_read", lambda a, *_: (s.log.append(a), bank)[1]); s.w(s.at("tispinfo", "tispinfo") + 84, OBJ)

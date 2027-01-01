@@ -4948,6 +4948,7 @@ int t41_rawinject_init(void);
 void t41_rawinject_exit(void);
 int32_t tx_isp_driver_version_isra_12(uint32_t a0);
 int64_t tx_isp_unlocked_ioctl(uintptr_t a0, uint32_t a1, uint32_t a2);
+static long t41_tx_isp_ioctl_entry(uintptr_t file, uint32_t cmd, uint32_t arg);
 int32_t private_reset_tx_isp_module(uint32_t a0);
 int32_t tx_isp_send_event_to_remote(void *arg1, uint32_t event, void *data);
 int32_t tx_isp_module_init(uintptr_t a0, uintptr_t a1);
@@ -5843,7 +5844,7 @@ static struct file_operations ivdc_proc_fops = {
 };
 static struct file_operations tx_isp_fops = {
     .owner = THIS_MODULE,
-    .unlocked_ioctl = (long (*)(struct file *, unsigned int, unsigned long))tx_isp_unlocked_ioctl,
+    .unlocked_ioctl = (long (*)(struct file *, unsigned int, unsigned long))t41_tx_isp_ioctl_entry,
     .open = (int (*)(struct inode *, struct file *))tx_isp_open,
     .release = (int (*)(struct inode *, struct file *))tx_isp_release,
 };
@@ -8941,7 +8942,7 @@ int32_t subdev_sensor_ops_set_input(void* vin_arg, int32_t* input_arg, int32_t u
     t41_note(
            "t41: set-input sync-attr exit ret=%d\n", ret);
     if (ret)
-        return ret;
+        goto undo;
     WRITE_ONCE(t41_mdns_input_width[vinum], sensor->video.vi_max_width);
     WRITE_ONCE(t41_mdns_input_height[vinum], sensor->video.vi_max_height);
     t41_note(
@@ -8957,13 +8958,21 @@ int32_t subdev_sensor_ops_set_input(void* vin_arg, int32_t* input_arg, int32_t u
     t41_note(
            "t41: set-input init exit ret=%d\n", ret);
     if (ret)
-        return ret;
+        goto undo;
 
     input->vinum = ((sensor->video.vi_max_width << 16) & 0x7fff0000U) |
               sensor->video.vi_max_height_low;
     t41_note(
            "t41: set-input exit packed=0x%x\n", input->vinum);
     return 0;
+
+undo:
+    /* beyond vendor: stock leaves it selected, the next S_INPUT then answers 0 and sets nothing up */
+    if (ret != -ENOIOCTLCMD) {
+        vin->slots.active[vinum] = NULL;
+        ((t41_sensor_event_fn)event)((uintptr_t)sensor, 0x01000001U, 0);
+    }
+    return ret;
 }
 #line 10904
 
@@ -10857,15 +10866,16 @@ int32_t isp_frame_done_wait(uint32_t channel, uint32_t timeout_jiffies, uintptr_
      * head by value; this waits on the real queue so a wakeup is seen.
      */
     wait_queue_head_t *wq;
-    uint32_t *cond;
+    uint32_t *cnt, start;
     long left;
 
     if (channel > 1)
         return -EINVAL;
     wq = (wait_queue_head_t *)(channel ? (void *)frame_done_wq_sec : (void *)frame_done_wq);
-    cond = channel ? &frame_done_cond_sec : &frame_done_cond;
-    WRITE_ONCE(*cond, 0);
-    left = wait_event_interruptible_timeout(*wq, READ_ONCE(*cond) == 1, (long)timeout_jiffies);
+    /* Each waiter compares with its own start: stock clears one common flag, two waiters take the frame from each other. */
+    cnt = (uint32_t *)(void *)(frame_done_cnt_storage + channel * 8);
+    start = READ_ONCE(*cnt);
+    left = wait_event_interruptible_timeout(*wq, READ_ONCE(*cnt) != start, (long)timeout_jiffies);
     if (t41_kernel_data_ptr((void *)count_out))
         memcpy((void *)count_out, frame_done_cnt_storage + channel * 8, 8);
     if (left == -ERESTARTSYS)
@@ -13103,6 +13113,11 @@ int64_t isp_core_tunning_unlocked_ioctl(uintptr_t filp_addr, uint32_t cmd_code, 
     }
 
     mutex_lock(&t41_tuning_mutex);
+    /* again under the lock: the other CPU may have stopped the ISP while this one waited */
+    if (*(uint32_t *)(void *)(tun + 148) != 3) {
+        mutex_unlock(&t41_tuning_mutex);
+        return -1;
+    }
     ret = isp_core_tunning_unlocked_ioctl_body(filp_addr, cmd_code, arg_addr);
     post = t41_switch_bin_post;
     t41_switch_bin_post.armed = false;
@@ -21249,7 +21264,7 @@ long tx_isp_t41_legacy_ioctl(struct file *file, unsigned int command,
 {
 	if (!file || !file->private_data || !argument)
 		return -EINVAL;
-	return tx_isp_unlocked_ioctl((uintptr_t)file, command,
+	return t41_tx_isp_ioctl_entry((uintptr_t)file, command,
 		(uint32_t)(uintptr_t)argument);
 }
 
@@ -22270,6 +22285,42 @@ static int t41_ioctl_vic_done(uint32_t cmd, uint32_t user_arg)
         v = r < 0 ? (int32_t)r : 1;
     }
     return private_copy_to_user(user, &v, sizeof(v)) ? -12 : 0;
+}
+
+/*
+ * Beyond vendor: the requests that add, select, start, stop or release the sensor, one at a time.  Stock runs them in
+ * parallel on both CPUs: two stops free the same tables twice, a release frees the sensor under a start.  The others
+ * (they may wait for a frame) do not take the lock.
+ */
+static DEFINE_MUTEX(t41_stream_mutex);
+
+static bool t41_ioctl_is_stream(uint32_t cmd)
+{
+    switch (cmd) {
+    case 0x80645405U: case 0x80645406U:                     /* add / release a sensor */
+    case 0xc0085404U:                                       /* select it */
+    case 0x80085407U: case 0x80085408U:                     /* stream on / off */
+    case 0x80085409U: case 0x8008540aU:                     /* link set-up / destroy */
+    case 0xc008540bU: case 0xc008540cU:                     /* link on / off */
+    case 0x80045413U: case 0x80045414U:                     /* WDR on / off */
+    case 0xc040540dU: case 0x8040540eU:                     /* sensor register */
+    case 0x800c540fU: case 0x800c5410U:                     /* MDNS / WDR buffers */
+    case 0x800c5411U: case 0x800c5412U:
+        return true;
+    }
+    return false;
+}
+
+static long t41_tx_isp_ioctl_entry(uintptr_t file, uint32_t cmd, uint32_t arg)
+{
+    long ret;
+
+    if (!t41_ioctl_is_stream(cmd))
+        return tx_isp_unlocked_ioctl(file, cmd, arg);
+    mutex_lock(&t41_stream_mutex);
+    ret = tx_isp_unlocked_ioctl(file, cmd, arg);
+    mutex_unlock(&t41_stream_mutex);
+    return ret;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000014474 origin=fragment_seed original=tx_isp_unlocked_ioctl */
@@ -42643,6 +42694,7 @@ int64_t ispcore_core_ops_init(uintptr_t subdev_ptr, uintptr_t init_ptr)
     if (!enable) {
         int stop_ret = 0;
         bool ran = *state >= 3;
+        bool torn = false;
 
         if (*state == 4)
             ispcore_video_s_stream(subdev, (int32_t *)init);
@@ -42664,9 +42716,16 @@ int64_t ispcore_core_ops_init(uintptr_t subdev_ptr, uintptr_t init_ptr)
                    "t41: safe TISP teardown deferred vinum=%u\n",
                    vinum);
         } else {
+            /* beyond vendor: a tuning control on the other CPU reads the tables that are freed below */
+            torn = true;
+            t41_tmo_stream_stop();    /* its work takes the lock, too: end it first */
+            mutex_lock(&t41_tuning_mutex);
             tisp_process_deinit(vinum);
-            if (*(uint32_t *)(core + 296) < 3)
+            if (*(uint32_t *)(core + 296) < 3) {
+                mutex_lock(&t41_tuning_open_mutex);
                 tisp_disable_tuning();
+                mutex_unlock(&t41_tuning_open_mutex);
+            }
         }
 
         if (attr && !IS_ERR(attr)) {
@@ -42674,12 +42733,14 @@ int64_t ispcore_core_ops_init(uintptr_t subdev_ptr, uintptr_t init_ptr)
             *(uint32_t *)(attr + 176) = 0;
         }
         *(uint32_t *)(core + 472) = 0;
-        if (t41_safe_tisp_teardown <= 0)
+        if (torn)
             tisp_deinit(vinum);
 
         core = *(unsigned char **)(subdev + 268);
         if (vinum == 0 && ran)
             t41_runmode_session_end((char *)core);
+        if (torn)
+            mutex_unlock(&t41_tuning_mutex);
         if (*(uint8_t *)(core + 876))
             *(uint32_t *)(core + 608) =
                 (uint32_t)(uintptr_t)ispcore_frame_channel_qbuf;
@@ -42832,10 +42893,16 @@ int64_t ispcore_core_ops_init(uintptr_t subdev_ptr, uintptr_t init_ptr)
                 /* openimp #2146: undo tisp_init like the off path, state 2 never gets there: the next start had -EBUSY */
                 *(uint32_t *)(core + 556) = 0;
                 if (t41_safe_tisp_teardown <= 0) {
+                    t41_tmo_stream_stop();
+                    mutex_lock(&t41_tuning_mutex);
                     tisp_process_deinit(vinum);
-                    if (*(uint32_t *)(core + 296) < 3)
+                    if (*(uint32_t *)(core + 296) < 3) {
+                        mutex_lock(&t41_tuning_open_mutex);
                         tisp_disable_tuning();
+                        mutex_unlock(&t41_tuning_open_mutex);
+                    }
                     tisp_deinit(vinum);
+                    mutex_unlock(&t41_tuning_mutex);
                 }
                 memset(core + 736 + vinum * 132, 0, 132);
                 return -EINVAL;
@@ -42897,7 +42964,11 @@ int32_t ispcore_slake_module(uintptr_t a0)
 	}
 
 	t41_stop_isp_fw_thread((unsigned char *)core, "ispcore_slake_module");
+	mutex_lock(&t41_tuning_mutex);		/* as in the stop path of ispcore_core_ops_init() */
+	mutex_lock(&t41_tuning_open_mutex);
 	tisp_disable_tuning();
+	mutex_unlock(&t41_tuning_open_mutex);
+	mutex_unlock(&t41_tuning_mutex);
 	tisp_slake_all();
 
 	for (slot = core + 0x3c; slot != core + 0x7c;

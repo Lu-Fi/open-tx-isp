@@ -34,7 +34,7 @@ need('tisp_wdr_get_data', r'return \(int32_t\)\(uintptr_t\)memcpy\(used \+ 0x2bc
 need('tisp_wdr_get_data', r'ms\[k\] = \(ms\[k\] \+ msl\[k\]\) / 2;', '#1527: frame average of the max values')
 # #1458 beyond vendor (user OK 2026-12-18): own cond per leg, vinum >= 2 refused
 need('isp_frame_done_wait', r'if \(bank >= 2\)\n\s*return -EINVAL;', '#1458: vinum >= 2 -> -EINVAL (beyond vendor, kept)')
-need('isp_frame_done_wait', r'cond = bank \? &vic_frame_done_cond_sec : &vic_frame_done_cond;.*?WRITE_ONCE\(\*cond, 0\);', '#1458: the VIC leg clears the VIC cond it waits on (beyond vendor, kept)')
+need('isp_frame_done_wait', r'cnt = vic_frame_done_cnt;\n.*?start = READ_ONCE\(\*\(uint32_t \*\)&cnt\[bank\]\);.*?READ_ONCE\(\*\(uint32_t \*\)&cnt\[bank\]\) != start', '#1458 / #2717: the VIC leg waits for a VIC count above its own start (beyond vendor, kept)')
 sys.exit(bad)
 PY
 }
@@ -46,7 +46,7 @@ if [ $mut = 1 ] && [ $fail = 0 ]; then
 		's/stat_en\[arg2\] = \*(uint8_t \*)(main_wdr_tool_para + 0x522);/stat_en[arg2] = *(uint8_t *)(main_wdr_tool_para + 0x521);/' \
 		's/if (((i \/ 15) \& 1) == 0)/if (((i \/ 16) \& 1) == 0)/' 's/memcpy(used + 0x2bc8, hs, 640)/memcpy(used + 0x2bc8, hs, 600)/' \
 		's/ms\[k\] = (ms\[k\] + msl\[k\]) \/ 2;/ms[k] = ms[k];/' \
-		's/^	if (bank >= 2)$/	if (bank >= 3)/' 's/cond = bank ? \&vic_frame_done_cond_sec : \&vic_frame_done_cond;/cond = bank ? \&vic_frame_done_cond_sec : \&frame_done_cond;/' \
+		's/^	if (bank >= 2)$/	if (bank >= 3)/' 's/^		cnt = vic_frame_done_cnt;$/		cnt = frame_done_cnt;/' 's/\&cnt\[bank\]) != start, (long)timeout/\&cnt[bank]) == 1, (long)timeout/' \
 		'/^	d = old < ir ? ir - old : old - ir;$/i\	if (!t || !r)\n\t\treturn -1;'; do
 		sed "$m" "$f" > "$t"
 		if cmp -s "$f" "$t"; then echo "check_t40_rows_1458: mutation did not apply: $m"; fail=1

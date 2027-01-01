@@ -27,6 +27,9 @@ Known and intended differences, handled by the harness:
 - the end of a running session (off, input 0, state 3 or 4; openimp #2691, docs/BEYOND_VENDOR.md): ours starts the next one in
   day mode.  session_end() adds exactly that to the vendor result: mode word +468 0 unless it is the StartNightMode request 10,
   running mode of the tuning block (+560 -> +24) 0.  Our two globals day_night / csc_switch must be 0 then, else untouched.
+- ours holds t41_tuning_mutex around the teardown (plus t41_tuning_open_mutex around tisp_disable_tuning) and ends its own
+  work first (openimp #2714).  The stop of the work and the locks are trapped and not in the call log; a teardown call
+  without its lock, a lock taken twice or still held at the return is logged and so a mismatch.
 Coverage: every vendor instruction of the function must have run.
 --mutate K (1..7): OUR side gets one changed input the function must honour; every mutant must show mismatches
 (a changed input byte that our side leaves untouched does not count).
@@ -43,7 +46,7 @@ TRAPS = {"private_reset_tx_isp_module": "reset", "isp_mbus_to_bayer.isra.1": "ba
          "tisp_process_init": "process_init", "tisp_stream_on": "stream_on", "private_kthread_run": "kthread_run", "ispcore_video_s_stream": "s_stream",
          "private_kthread_stop": "stop", "t41_stop_isp_fw_thread": "stop_own", "tisp_process_deinit": "process_deinit", "tisp_disable_tuning": "disable_tuning",
          "tisp_deinit": "tisp_deinit", "isp_printf": None, "printk": None, "__private_spin_lock_irqsave": None, "private_spin_unlock_irqrestore": None,
-         "t41_note": None, "t41_log_ispcore_children": None, "strlcpy": "strlcpy"}
+         "t41_note": None, "t41_log_ispcore_children": None, "mutex_lock": "lock", "mutex_unlock": "unlock", "t41_tmo_stream_stop": "work_stop", "strlcpy": "strlcpy"}
 IO = 0x13012000
 
 
@@ -65,6 +68,15 @@ class Side:
     def trap(self, tag):
         e = self.e; a = [e.get_reg(r) for r in (UC_MIPS_REG_A0, UC_MIPS_REG_A1, UC_MIPS_REG_A2)]; c = self.c; L = self.log
         if tag is None: return 0
+        if tag in ("lock", "unlock"):
+            if (a[0] in self.held) == (tag == "lock"): L.append(("lock error", tag))
+            self.held ^= {a[0]}; return 0
+        if tag == "work_stop":                      # it waits for work that takes the tuning lock
+            if self.held: L.append(("lock error", tag))
+            return 0
+        if not self.vendor and tag in ("process_deinit", "disable_tuning", "tisp_deinit"):
+            need = {e.symaddr["t41_tuning_mutex"]} | ({e.symaddr["t41_tuning_open_mutex"]} if tag == "disable_tuning" else set())
+            if self.held != need: L.append(("lock error", tag))
         if tag == "strlcpy":
             s = self.cstr(a[1]); e.write(a[0], s[:a[2] - 1] + b"\0"); return len(s)
         if tag == "reset": L.append((tag, a[0])); return c["reset"]
@@ -82,13 +94,14 @@ class Side:
             return c["sret"]
         L.append((tag, a[0]) if tag in ("process_deinit", "tisp_deinit") else (tag,)); return 0
     def run(self, c, mem=None):
-        e = self.e; self.c = c; self.log = []
+        e = self.e; self.c = c; self.log = []; self.held = set()
         e.write(KVA, mem or c["mem"]); e.write(e.symaddr["direct_mode"], struct.pack("<I", c["dm"]))
         glob = [] if self.vendor else [(e.symaddr[n], sz) for n, sz in (("day_night_storage", 4), ("csc_switch", 4))]
         for g, sz in glob: e.write(g, b"\x01" + bytes(sz - 1))
         e.uc.mem_write(IO, b"\x5a" * 0x100)
         r = e.call(FN, c["sd"], KVA + INIT); out = bytearray(e.read(KVA, KSZ))
         if struct.unpack("<I", out[CORE + 608:CORE + 612])[0] == e.symaddr["ispcore_frame_channel_qbuf"]: out[CORE + 608:CORE + 612] = b"QBUF"
+        if self.held: self.log.append(("lock error", "return"))
         if glob and [e.read(g, sz)[0] for g, sz in glob] != [0 if ended(c) else 1] * 2: self.log.append(("day_night / csc_switch wrong",))
         return (r.stop, e.get_reg(UC_MIPS_REG_V0), tuple(self.log), bytes(out), bytes(e.uc.mem_read(IO, 0x100)))
 

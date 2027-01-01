@@ -17,6 +17,17 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   ISP would then stop on all channels until the next boot. The driver now compares the needed pixels with the ISP clocks per sensor line.
 - Auto zoom had no limit for the enlargement at all and now has both.
 - Calculated from the clock, no camera test yet. A frame rate raised after the crop is not checked.
+## 2027-01-01: calls outside a stream, several SoCs (openimp #2714 #2715 #2716 #2717)
+
+Not tested on a camera yet. Guard: `session_faults_0101_check`.
+
+- T41: the ISP stop waits for a running tuning control, and a control that waited is refused. Before, the control on the other CPU used freed
+  tables. Requests that add, select, start, stop or release the sensor run one at a time (#2714).
+- T21 T30 T41: a sensor whose start failed is not left selected, so the next try sets it up again. T21 T30: STREAMON without a sensor returns
+  -EINVAL instead of an oops. T21: a refused VIC start does not count as running, and DQBUF is done with the buffer before it gives the lock
+  back (#2715).
+- T32 T33: an empty auto zoom window, or one outside the picture, is refused (#2716).
+- T30 T31 T40 T41: two threads in WaitFrameDone no longer take the frame from each other (#2717).
 
 ## 2027-01-01: tests: the fast tests also run on GitHub
 

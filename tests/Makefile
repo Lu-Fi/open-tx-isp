@@ -6492,6 +6492,11 @@ t40_lce_start_2621_check:
 	sh ./check_t40_lce_start_2621.sh --mutate ../driver/t40
 
 # openimp #2621: a second session on the exposure of the first one, every rebuilt block still gets gain, EV and CT once
+.PHONY: session_faults_0101_check
+CHECK_TARGETS += session_faults_0101_check
+session_faults_0101_check:
+	sh ./check_session_faults_0101.sh
+
 .PHONY: t40_ev_session_2621_check session_gates_2621_check
 CHECK_TARGETS += t40_ev_session_2621_check session_gates_2621_check
 t40_ev_session_2621_check:

@@ -381,8 +381,10 @@ static inline int t32_tx_core_ops_s_ctrl(u32 ch, u32 isp, u32 ctrl)
 		r = t32_tx_sc_in(b, ctrl, 60, "tx_isp_autozoom_s_attr", 628);
 		if (r)
 			return r;
+		r = t32_tx_os_tisp_s_autozoom_control(ch, b);	/* a refused window is reported (stock: always 0) */
+		if (r == -EINVAL)
+			return r;
 		memcpy(T32_TX_P(core + 60 * ch + 4044), b, 60);
-		t32_tx_os_tisp_s_autozoom_control(ch, b);
 		return 0;
 	case 0x80:	/* vendor: a failed setter is printed and 0 returned */
 		r = t32_tx_sc_in(b, ctrl, 40, "tiziano_isp_ccm_attr_s_ctrl", 469);

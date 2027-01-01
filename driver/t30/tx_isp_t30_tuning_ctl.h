@@ -608,19 +608,20 @@ static int tctl_wait_frame(int32_t value)
 	struct tctl_wait_frame w;
 	unsigned long flags;
 	long left;
-	int ret;
+	int ret, start;
 	u64 count;
 
 	if (copy_from_user(&w, tctl_uptr(value), sizeof(w)))
 		return -EFAULT;
-	ACCESS_ONCE(tx_isp_t30_frame_done_cond) = 0;
+	/* a count, not the stock flag: that one is cleared by every waiter, two waiters take the frame from each other */
+	start = ACCESS_ONCE(tx_isp_t30_frame_done_cond);
 	left = wait_event_interruptible_timeout(tx_isp_t30_frame_done_wq,
-		ACCESS_ONCE(tx_isp_t30_frame_done_cond) == 1,
+		ACCESS_ONCE(tx_isp_t30_frame_done_cond) != start,
 		min_t(unsigned long, w.timeout, MAX_SCHEDULE_TIMEOUT - 1));
 	if (left < 0)
 		ret = -ERESTARTSYS;
 	else
-		ret = (left > 0 || ACCESS_ONCE(tx_isp_t30_frame_done_cond) == 1) ? 0 :
+		ret = (left > 0 || ACCESS_ONCE(tx_isp_t30_frame_done_cond) != start) ? 0 :
 		      -ETIMEDOUT;
 	spin_lock_irqsave(&tx_isp_t30_frame_done_lock, flags);
 	count = tx_isp_t30_frame_done_count;

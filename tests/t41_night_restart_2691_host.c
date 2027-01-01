@@ -5,6 +5,7 @@
 #include <stdbool.h>
 #include <string.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include "../driver/t41/tx_isp_t41_devioctl.h"
 typedef uint32_t u32;
 typedef uint8_t u8;
@@ -21,6 +22,11 @@ static void tisp_process_deinit(uint32_t v) { (void)v; }
 static void tisp_disable_tuning(void) { }
 static void tisp_deinit(int v) { (void)v; deinit++; live_at_deinit = *(uint32_t *)(tun + 24); }
 static void ispcore_frame_channel_qbuf(void) { }
+/* openimp #2714: the teardown runs under the tuning lock, each lock taken and given back once */
+static int t41_tuning_mutex, t41_tuning_open_mutex;
+static void mutex_lock(int *m) { if ((*m)++) exit(3); }
+static void mutex_unlock(int *m) { if (--*m) exit(3); }
+static void t41_tmo_stream_stop(void) { if (t41_tuning_mutex) exit(3); }
 #include "fn.h"
 static int off(uint32_t vinum)
 {
