@@ -11,6 +11,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   It has not been proven on a flickering lamp yet.
 - `ae_speed=4`: the stock step and the aim were inlined at every call, 8,376 bytes. Now one copy each; same result in 4 million
   random AE runs against the old code.
+- Light box repeat (Eufy T40XP, 15 / 88 %, 3000 K, 10 steps each way per variant, limits fixed before the run, openimp #2698): with
+  `ae_speed=4 ae_speed_tone=3` the picture is steady 1.14 s after a lamp goes on (stock 1.53, off 1.37) and 1.02 s after it goes down
+  (stock 2.87, off 3.41). Price: the picture runs past the final value by 3.4-4.5 % in the mean (limit 5 %), largest single step 10.4 %
+  (stock 14.3 %, off 2.1 %). Exposure rows, steady light and noise not worse. Measured with the code before the size change.
+  The defaults stay 0.
 
 ## 2026-12-31: tests: the defog cost test plants its third mutant again (openimp #2692)
 
