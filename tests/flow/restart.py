@@ -82,7 +82,7 @@ class Streamer:
     def user(self):
         """user values of the picture controls; the stock module answers -1 to the matrix and takes it (openimp #2153)"""
         k = self.k; u = k.user; a = self.state()[0]; ccm = struct.pack('<4B9I', 1, 1, 0, 0, 30000, 20000, 15536, 9000, 50000, 6536, 5000, 10000, 50536)
-        for i in 0x08000092, 0x08000094, 0x08000095, 0x08000096, 0x08000080:
+        for i in 0x08000092, 0x08000094, 0x08000095, 0x08000081, 0x08000080:
             k.ioctl('isp-m0', 0xc0105435, struct.pack('<4I', 0, 0, i, u + 0x100).ljust(0x100, b'\0') + (ccm if i == 0x08000080 else struct.pack('<I', 255)))
         k.run_work(); b = self.state()[0]
         if not self.stock and not all(any(a.get(r + n, 0) != b.get(r + n, 0) for n in range(0, z, 4)) for r, z in ((0x13311000, 0x100), (0x1330b000, 0x40))): raise Stopped('the picture controls did not reach the hardware')
