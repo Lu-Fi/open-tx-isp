@@ -10,6 +10,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - A changed copy now stops at its first difference and runs at most 2000 random cases; all 23 changed copies are noticed, the latest at case 118 of the random cases (most at case 2 or 3). The original still runs all 20000 cases and every IQ bin.
 - The run takes about 2 minutes on a busy host (original run 96 s, 23 changed copies a few seconds each).
 
+## 2027-01-01: T10, T20 on kernel 7.x: the platform part can be bound again (openimp #1598)
+
+- `driver/t20/sdk/source/platform-7x.c` is our own copy of the ingenic-sdk file: fresh child devices per probe instead of registering the same
+  static objects again, and memory ranges that end on their last byte (they claimed one byte of the next block).
+- T10 on 7.4 links with the kernel configuration that ships (`t10.generic.config`) when the profile sets `BR2_SENSOR_1_V4L2=y`, which switches
+  on `V4L2_FWNODE`. Without it the sensor bridge has unresolved symbols.
+- Builds only; an unbind / bind on a camera is owed.
+
 ## 2027-01-01: T10, T20: the flow test notices two programs that stop the same channel at once (openimp #2743)
 
 - Tests only. The frame writer of the model is busy for the first reads after a stop, a second program stops the stream in that wait, then one

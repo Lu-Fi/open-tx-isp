@@ -19,7 +19,6 @@ ko_emu_fast_1670_check
 lift_xlate_const_1481_check
 oracle_gen2_check
 specgen_secfn_check
-t20_7x_glue_1598_check
 t20_sensor_ctrl_1940_check
 t21_adr_dispatch_1482_check
 t21_adr_start_2605_check

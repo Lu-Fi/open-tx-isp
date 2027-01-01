@@ -3893,7 +3893,6 @@ t20_k7_review_1597_check:
 	sh ./check_t20_k7_review_1597.sh --mutate ../driver/t20
 
 # openimp #1598: T10/T20 7.x SDK glue registers fresh child devices per probe, inclusive MEM ends
-# (SKIPs while external/ingenic-sdk has no 7.x tree; SDK_7X=<ingenic-sdk checkout> to run it)
 t20_7x_glue_1598_check:
 	sh ./check_t20_7x_glue_1598.sh --mutate
 

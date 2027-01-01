@@ -1,16 +1,15 @@
 #!/bin/sh
-# check_t20_7x_glue_1598.sh [--mutate] [7.x/isp/t20/platform.c]   (Lu-Fi/openimp #1598)
-# Guards for the T10/T20 7.x ISP glue in ingenic-sdk (driver/t20/sdk/platform.c includes it):
+# check_t20_7x_glue_1598.sh [--mutate] [platform-7x.c]   (Lu-Fi/openimp #1598)
+# Guards for the T10/T20 7.x ISP glue (driver/t20/sdk/source/platform-7x.c, from ingenic-sdk 7.x/isp/t20/platform.c):
 #  1. the child platform devices are created per probe with platform_device_register_full()
 #     (a released static struct platform_device must not be registered again: glue unbind/bind);
 #     no static struct platform_device object, no platform_device_register(&...);
 #  2. remove() and the probe error path unregister them;
 #  3. every MEM resource ends inclusive: .end = <IOBASE> + <size> - 1 (as 7.x/isp/t30/platform.c).
-# The pinned external/ingenic-sdk has no 7.x tree: then the guard SKIPs (pass a file or set
-# SDK_7X=<ingenic-sdk checkout>). --mutate: every guard must fail on a mutant of the fixed file.
+# --mutate: every guard must fail on a mutant of the fixed file.
 mut=0; [ "$1" = --mutate ] && { mut=1; shift; }
-f=${1:-${SDK_7X:-$(dirname "$0")/../external/ingenic-sdk}/7.x/isp/t20/platform.c}
-[ -f "$f" ] || { echo "check_t20_7x_glue_1598: SKIP (no $f)"; exit 0; }
+f=${1:-$(dirname "$0")/../driver/t20/sdk/source/platform-7x.c}
+[ -f "$f" ] || { echo "check_t20_7x_glue_1598: FAIL (no $f)"; exit 1; }
 
 body() { awk -v s="$2" 'index($0, s) == 1 {p = 1} p {print} p && /^}/ {exit}' "$1"; }
 
