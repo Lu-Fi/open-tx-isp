@@ -26,6 +26,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   (11890 lines), and 7 rows of `docs/BEYOND_VENDOR.md` that described them (code the module does not contain).
   `tx-isp-t32.ko` and `tx-isp-t33.ko` built before and after are byte-identical. 18 more headers of this kind stay
   because a remaining oracle still includes them (list: `driver/t32/audit/test_only_headers_1228.tsv`).
+- Second pass: the 37 oracles whose own header no module build includes (fch, sensor ops/ioctl/reg, vic, vin, tx*,
+  csi, librest, wrap, blkglue, ldcirq ...) are removed with 6 helpers, and 38 more headers nobody includes any more
+  (8365 lines). Two of them share a function name with built code (`t32_clm_refresh_by_csc`, `t32_ldc_isr`); the
+  built functions are other implementations, so the oracles did not test them. None of the 20 weekly oracles is
+  affected. The T32 and T33 modules are byte-identical again. Comments in `tx_isp_t32_core.c` and
+  `tx_isp_t41_wdr_fusion.h` that named removed headers were reworded in place.
 
 ## 2026-12-31: tests: the defog cost test plants its third mutant again (openimp #2692)
 
