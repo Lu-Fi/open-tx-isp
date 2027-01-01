@@ -83,6 +83,7 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Cause: the mode word kept "night" over the end of the session while the new session loads the day settings. The mode now starts as day
   with every session; night mode set before or after the stream start is applied.
 - Test: `check_t41_night_restart_2691` (9 mutants); the restart flow of T41 has no known night fault any more.
+- The comparison of `ispcore_core_ops_init` with stock knows exactly these words (off of a running session, input 0) and gives the tuning block a valid pointer.
 
 ## 2026-12-31: tests: the defog cost test plants its third mutant again (openimp #2692)
 

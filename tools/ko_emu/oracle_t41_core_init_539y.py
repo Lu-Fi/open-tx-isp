@@ -24,6 +24,9 @@ Known and intended differences, handled by the harness:
 - a failed firmware-thread start (openimp #2146): the vendor returns with tisp_init done; ours undoes it like the off
   path.  undone() adds exactly that to the vendor result: process_deinit, disable_tuning (+296 < 3), tisp_deinit, thread
   word 0, sensor block of the input cleared.
+- the end of a running session (off, input 0, state 3 or 4; openimp #2691, docs/BEYOND_VENDOR.md): ours starts the next one in
+  day mode.  session_end() adds exactly that to the vendor result: mode word +468 0 unless it is the StartNightMode request 10,
+  running mode of the tuning block (+560 -> +24) 0.  Our two globals day_night / csc_switch must be 0 then, else untouched.
 Coverage: every vendor instruction of the function must have run.
 --mutate K (1..7): OUR side gets one changed input the function must honour; every mutant must show mismatches
 (a changed input byte that our side leaves untouched does not count).
@@ -35,7 +38,7 @@ from unicorn import UC_HOOK_CODE
 from unicorn.mips_const import UC_MIPS_REG_A0, UC_MIPS_REG_A1, UC_MIPS_REG_A2, UC_MIPS_REG_V0, UC_MIPS_REG_PC, UC_MIPS_REG_RA
 
 FN = "ispcore_core_ops_init"; KVA = 0x81000000; KSZ = 0x2000; M = 0xffffffff
-SD, INIT, CORE, ATTR, SINFO, NAME, CHANS, THREAD = 0, 0x200, 0x400, 0xa00, 0x1000, 0x1100, 0x1200, 0x1f00
+SD, INIT, CORE, ATTR, SINFO, NAME, CHANS, TUN, THREAD = 0, 0x200, 0x400, 0xa00, 0x1000, 0x1100, 0x1200, 0x1e00, 0x1f00
 TRAPS = {"private_reset_tx_isp_module": "reset", "isp_mbus_to_bayer.isra.1": "bayer", "isp_mbus_to_bayer_isra_1": "bayer", "tisp_init": "tisp_init",
          "tisp_process_init": "process_init", "tisp_stream_on": "stream_on", "private_kthread_run": "kthread_run", "ispcore_video_s_stream": "s_stream",
          "private_kthread_stop": "stop", "t41_stop_isp_fw_thread": "stop_own", "tisp_process_deinit": "process_deinit", "tisp_disable_tuning": "disable_tuning",
@@ -80,9 +83,13 @@ class Side:
         L.append((tag, a[0]) if tag in ("process_deinit", "tisp_deinit") else (tag,)); return 0
     def run(self, c, mem=None):
         e = self.e; self.c = c; self.log = []
-        e.write(KVA, mem or c["mem"]); e.write(e.symaddr["direct_mode"], struct.pack("<I", c["dm"])); e.uc.mem_write(IO, b"\x5a" * 0x100)
+        e.write(KVA, mem or c["mem"]); e.write(e.symaddr["direct_mode"], struct.pack("<I", c["dm"]))
+        glob = [] if self.vendor else [(e.symaddr[n], sz) for n, sz in (("day_night_storage", 4), ("csc_switch", 4))]
+        for g, sz in glob: e.write(g, b"\x01" + bytes(sz - 1))
+        e.uc.mem_write(IO, b"\x5a" * 0x100)
         r = e.call(FN, c["sd"], KVA + INIT); out = bytearray(e.read(KVA, KSZ))
         if struct.unpack("<I", out[CORE + 608:CORE + 612])[0] == e.symaddr["ispcore_frame_channel_qbuf"]: out[CORE + 608:CORE + 612] = b"QBUF"
+        if glob and [e.read(g, sz)[0] for g, sz in glob] != [0 if ended(c) else 1] * 2: self.log.append(("day_night / csc_switch wrong",))
         return (r.stop, e.get_reg(UC_MIPS_REG_V0), tuple(self.log), bytes(out), bytes(e.uc.mem_read(IO, 0x100)))
 
 
@@ -99,6 +106,7 @@ def gen(rnd):
     w(CORE + 424, rnd.randrange(9)); w(CORE + 428, KVA + CHANS); w(CORE + 432, rnd.randrange(4))
     for k in range(3): w(CHANS + 232 * k + 128, ch([0, 1, 1, 5]))
     w(CORE + 556, ch([0, 0, KVA + THREAD, KVA + THREAD, -12 & M])); mem[CORE + 868] = ch([0, 0, 1, 9]); mem[CORE + 876] = ch([0, 1, 3])
+    w(CORE + 560, ch([KVA + TUN, KVA + TUN, KVA + TUN, 0, 0xfffff001])); w(TUN + 24, ch([0, 1, 1]))    # tuning block, its running mode
     if v == 2: w(CORE + 556, KVA + SINFO)        # the third video block ends on the thread word: its sensor info pointer
     return {"mem": bytes(mem), "sd": ch([KVA + SD] * 40 + [0, 0xfffff001]), "v": v, "en": en, "dm": ch([0, 1]), "reset": ch([0] * 12 + [1]),
             "bayer": ch([0, 1, 2, 3, 3, -1 & M]), "tret": ch([0] * 8 + [-1 & M, 5]), "kret": ch([KVA + THREAD] * 4 + [0, -12 & M]), "sret": ch([0, 0, 0, -4 & M])}
@@ -137,6 +145,21 @@ def undone(rv, c):
     return rv[:2] + (rv[2] + tuple(tail), bytes(m)) + rv[4:]
 
 
+def ended(c):
+    """the off path of a running session on input 0"""
+    rd = lambda off: struct.unpack_from("<I", c["mem"], off)[0]
+    return c["sd"] == KVA + SD and rd(SD + 268) == KVA + CORE and not c["en"] and c["v"] == 0 and rd(CORE + 296) >= 3
+
+
+def session_end(rv, c):
+    """vendor result plus the day mode for the next session (openimp #2691)"""
+    if not ended(c): return rv
+    m = bytearray(rv[3]); tun = struct.unpack_from("<I", m, CORE + 560)[0]
+    if struct.unpack_from("<I", m, CORE + 468)[0] != 10: m[CORE + 468:CORE + 472] = bytes(4)
+    if tun == KVA + TUN: m[TUN + 24:TUN + 28] = bytes(4)
+    return rv[:3] + (bytes(m),) + rv[4:]
+
+
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("vendor"); ap.add_argument("ours")
     ap.add_argument("--n", type=int, default=800); ap.add_argument("--seed", type=int, default=41); ap.add_argument("--show", type=int, default=4)
@@ -147,7 +170,7 @@ def main():
         if a.mutate:
             mem = mutated(c, a.mutate)
             if mem is None: continue
-        rv = undone(V.run(c), c); ro = O.run(c, mem); ran += 1
+        rv = session_end(undone(V.run(c), c), c); ro = O.run(c, mem); ran += 1
         if rv[0] is not None: sys.exit("oracle: the vendor function stopped in case %d: %s" % (n, rv[0]))
         if a.mutate: ro = ro[:3] + (unmutate(c["mem"], mem, rv[3], ro[3]), ro[4])
         if rv != ro:
