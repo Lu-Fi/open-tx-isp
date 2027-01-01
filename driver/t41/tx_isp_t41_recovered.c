@@ -42567,6 +42567,23 @@ int ispcore_video_s_stream(void *sd_arg, int32_t *stream_arg)
     return ret == -ENOIOCTLCMD ? 0 : ret;
 }
 
+/*
+ * Beyond vendor (openimp #2691): the next session loads the day bank, so the mode starts as day.  Stock has isp_core_tuning_clear
+ * (0xcdac) but no caller: the word stays at night and every night request is "no change".  Word 10 is a StartNightMode for the next start.
+ */
+static void t41_runmode_session_end(char *core)
+{
+    uint32_t *pending = (uint32_t *)(void *)(core + 468);
+    char *tuning = T41_CORE_TUNING(core);
+
+    if (*pending != T41_NIGHT_START_MAGIC)
+        *pending = 0;
+    csc_switch = 0;
+    day_night = 0;
+    if (t41_kernel_data_ptr(tuning))
+        T41_TUNING_RUNNING_MODE(tuning) = 0;
+}
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000072f28 origin=fragment_seed original=ispcore_core_ops_init */
 
 int64_t ispcore_core_ops_init(uintptr_t subdev_ptr, uintptr_t init_ptr)
@@ -42617,6 +42634,7 @@ int64_t ispcore_core_ops_init(uintptr_t subdev_ptr, uintptr_t init_ptr)
 
     if (!enable) {
         int stop_ret = 0;
+        bool ran = *state >= 3;
 
         if (*state == 4)
             ispcore_video_s_stream(subdev, (int32_t *)init);
@@ -42652,6 +42670,8 @@ int64_t ispcore_core_ops_init(uintptr_t subdev_ptr, uintptr_t init_ptr)
             tisp_deinit(vinum);
 
         core = *(unsigned char **)(subdev + 268);
+        if (vinum == 0 && ran)
+            t41_runmode_session_end((char *)core);
         if (*(uint8_t *)(core + 876))
             *(uint32_t *)(core + 608) =
                 (uint32_t)(uintptr_t)ispcore_frame_channel_qbuf;

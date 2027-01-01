@@ -4,6 +4,14 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2027-01-01: T41: night mode works after a streamer restart (openimp #2691)
+
+- After a stream restart at night the picture stayed in day mode with colour, and night mode set again did nothing until day was set once.
+  The stock module has the same fault, the fix is beyond vendor (`docs/BEYOND_VENDOR.md`).
+- Cause: the mode word kept "night" over the end of the session while the new session loads the day settings. The mode now starts as day
+  with every session; night mode set before or after the stream start is applied.
+- Test: `check_t41_night_restart_2691` (9 mutants); the restart flow of T41 has no known night fault any more.
+
 ## 2026-12-31: tests: the defog cost test plants its third mutant again (openimp #2692)
 
 - `t33_defogcost_host` stopped with "mutation text not found" after the filter loops were changed for #1322. The same mutant (a range check in
