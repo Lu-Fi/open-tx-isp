@@ -90,7 +90,7 @@ static inline int32_t t20_ae_isp_dgain_fill(int32_t total_log2,
 
 /*
  * #267: analog gain allocation like the OEM 3.12.0 cmos_analog_gain_update()
- * (tx_isp_t20_firmware.c, OEM hysteresis 0x1f144-0x1f178): 1/16 stop of the
+ * (tx_isp_t20_ae.c, OEM hysteresis 0x1f144-0x1f178): 1/16 stop of the
  * request (0x1000) is left to the ISP digital gain, and a request within
  * +-0xfff of the gain applied last time re-allocates that gain.  Without it
  * the compact AE re-floored the gain to the sensor table on every update, so

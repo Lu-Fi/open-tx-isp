@@ -37,7 +37,8 @@ The module deliberately does not rebuild all 740 generated functions:
   adapter;
 - five relocation-normalized T20/T30 fixed-point matches use the shared math
   core; and
-- 477 archive-backed firmware functions remain in the recovered T20 unit.
+- 477 archive-backed firmware functions are in the theme files `tx_isp_t20_<theme>.c`
+  (`docs/DRIVER_LAYOUT.md`).
 
 `sdk/tx-isp-core-local.h` is an ABI invariant, not a convenience include. It
 ensures every mixed local/unchanged SDK translation unit sees the same repaired
@@ -100,7 +101,7 @@ thingino ingenic-sdk checkout of the firmware build, as thingino does:
   devices; rmmod unregisters them and waits for the device link release
   (`device_link_wait_removal()`, the devices are static in the module,
   openimp #1622);
-- `tx_isp_t20_v4l2.c` drives the sensor's mainline V4L2 driver (device tree
+- `tx_isp_t20_bridge.c` drives the sensor's mainline V4L2 driver (device tree
   node with an endpoint) through the SDK's `7.x/sensor-src/v4l2-shim-core.h`
   when the streamer registers that sensor: no sensor module, any V4L2
   sensor driver with exposure, analogue gain (linear, 1024 = 1x), h/vblank

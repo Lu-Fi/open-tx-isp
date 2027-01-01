@@ -3,7 +3,7 @@
  * oimp_ae_plus on the Apical SoCs (T10 / T20 / T30; openimp #1188, OIMP Plus, beyond vendor, default 0 = vendor).
  *
  * The Apical AE (libt20-firmware 3.12.0 / libt30-firmware 1.0.5 ae_balanced_func.c.o; lifted in
- * driver/t20/tx_isp_t20_firmware.c and driver/t30/tx_isp_t30_recovered.c, ae_calculate_target /
+ * driver/t20/tx_isp_t20_ae.c and driver/t30/tx_isp_t30_recovered.c, ae_calculate_target /
  * ae_calculate_exposure) is a PI law in the log2 domain, not the tiziano step law of tx_isp_ae_speed.h:
  *   step = log2(target level) - log2(weighted histogram mean) + compensation (Q16 log2, signed),
  *   acc  = min(acc + step, k x exposure limit),   exposure = (step + acc) / k,

@@ -14,6 +14,11 @@ uint32_t APICAL_READ_8(int32_t arg1);
 int32_t I2C_write(int32_t add, char *data, int32_t size);
 int32_t I2C_read(int32_t arg1, int32_t arg2, int32_t arg3);
 
+#ifndef TX_ISP_NO_TRACE
+int t20_trace_events;
+module_param(t20_trace_events, int, 0644);
+MODULE_PARM_DESC(t20_trace_events, "trace T20 firmware event dispatch");
+#endif
 static unsigned char apical_ext_sytem_mem[248];
 
 static inline int32_t write_data_tail(uint32_t addr, uint32_t val)

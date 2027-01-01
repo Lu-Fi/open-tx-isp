@@ -5,7 +5,7 @@
 #include "../common/tx_isp_ae_start.h"
 /*
  * oimp_ae_plus (openimp #1188, OIMP Plus, beyond vendor, default 0 = vendor): ae_speed on the Apical AE,
- * driver/common/tx_isp_ae_speed_apical.h.  T10 builds this file too (driver/t10/tx_isp_t10_firmware.c).
+ * driver/common/tx_isp_ae_speed_apical.h.  T10 builds this file too (driver/t10/tx_isp_t10_ae.c).
  */
 #include "../common/tx_isp_ae_speed_apical.h"
 

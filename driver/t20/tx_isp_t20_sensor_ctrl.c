@@ -316,7 +316,7 @@ allocate_gain:
 	 * digital gain below carries the rest.  #284: the reserve comes off
 	 * total - IT BEFORE the caps, as cmos_calc_target_gain() ->
 	 * cmos_analog_gain_update() -> cmos_alloc_sensor_analog_gain()
-	 * (tx_isp_t20_firmware.c).  The caps are attr->max_again and the
+	 * (tx_isp_t20_ae.c).  The caps are attr->max_again and the
 	 * SetMaxAgain ceiling stab.global_max_sensor_analog_gain (stab[29],
 	 * log2 <<5, i.e. <<11; init_stab() seeds 117, the customer block 128),
 	 * which the OEM applies unconditionally: 0 means 1x, not "no cap"

@@ -274,6 +274,48 @@ extern int32_t AWB_fsm_process_state(int32_t *fsm_ptr);
 extern int32_t AWB_fsm_process_event(int32_t *fsm_ptr, int32_t event);
 extern int32_t AWB_fsm_process_interrupt(int32_t *fsm_ptr, char irq);
 
+/* tx_isp_t20_chan.c */
+extern uint32_t fifo_rg_avg;
+extern uint32_t fifo_gb_avg;
+extern int32_t disable_all_frame_buffers(void);
+extern int32_t apical_interrupt_frame_buffer_fr(int32_t *fsm_ptr);
+extern int32_t apical_interrupt_frame_buffer_ds(int32_t *fsm_ptr);
+extern int32_t apical_interrupt_frame_buffer_ds2(int32_t *fsm_ptr);
+extern int32_t apical_loop_buffer_init(int32_t *buf, int32_t data, int32_t size);
+extern uint32_t apical_loop_buffer_read_u8(void *buffer, int32_t offset);
+extern int32_t apical_loop_buffer_write_u8(int32_t *buffer, int32_t offset, char value);
+extern int32_t get_apical_api_buffer(void);
+extern int32_t system_dis_x(int32_t unused, int16_t value, char direction, int32_t *ret_value);
+extern int32_t system_dis_y(int32_t unused, int16_t value, char direction, int32_t *ret_value);
+extern int32_t fr_pipe_status(int32_t unused_ctx, int32_t value, char direction, int32_t *result);
+extern int32_t ds1_pipe_status(int32_t unused_ctx, int32_t value, char direction, int32_t *result);
+extern int32_t ds2_pipe_status(int32_t unused_ctx, int32_t value, char direction, int32_t *result);
+extern int32_t resolution_active_image(void *ctx, int32_t value, char direction, int32_t *result);
+extern int32_t image_resize_enable(void *api, int32_t value, char direction, uint32_t *result_out);
+extern int32_t image_resize_width(void *api, int32_t value, char direction, uint32_t *result_out);
+extern int32_t image_resize_height(void *api, int32_t value, char direction, uint32_t *result_out);
+extern int32_t image_crop_xoffset(void *api, int32_t value, char direction, uint32_t *result);
+extern int32_t image_crop_yoffset(void *api, int32_t value, char direction, uint32_t *result);
+extern int32_t dis_mode(void *ctx, int32_t value, char direction, int32_t *result);
+extern int32_t fr_output_mode(void *ctx, int32_t value, char direction, int32_t *result);
+extern int32_t ds1_output_mode(void *ctx, int32_t value, char direction, int32_t *result);
+extern int32_t ds2_output_mode(void *ctx, int32_t value, char direction, int32_t *result);
+extern int32_t orientation_hflip(void *ctx, int32_t value, char direction, int32_t *result);
+extern int32_t orientation_vflip(void *api, int32_t value, char direction, int32_t *result_out);
+extern uint32_t apical_api_read_buffer(void *dest);
+extern int32_t buffer_data_type(int32_t unused_ctx, int32_t value, char direction, uint32_t *result);
+extern int32_t crop_fsm_process_interrupt(int32_t *fsm_ptr, char irq);
+extern int32_t crop_fsm_clear(void);
+extern int32_t crop_fsm_switch_state(int32_t *fsm_ptr, int32_t new_state);
+extern int32_t crop_fsm_process_state(int32_t *fsm);
+extern int32_t crop_fsm_process_event(int32_t *fsm_ptr, int32_t event);
+extern int32_t dis_fsm_clear(struct t20_fsm_dis *fsm);
+extern void dis_fsm_switch_state(int32_t *fsm, int32_t new_state);
+extern void dis_fsm_process_state(int32_t *fsm);
+extern int32_t dis_fsm_process_event(int32_t *fsm_ptr, int32_t event);
+extern uint32_t fifo_push(uint32_t rg_in, uint32_t bg_in);
+extern int32_t dis_fsm_process_interrupt(int32_t *fsm_ptr, char irq);
+
 /* tx_isp_t20_color.c */
 extern unsigned char __attribute__((aligned(4))) v_filter[1312];
 extern int32_t system_manual_saturation(int32_t unused, char value, char direction, int32_t *ret_value);
@@ -307,28 +349,51 @@ extern int32_t selftest_calibration_revision(uint32_t unused_ctx, uint32_t unuse
 extern int32_t test_pattern_enable(int32_t unused_ctx, int32_t value, char direction, int32_t *result);
 extern int32_t test_pattern(int32_t unused_ctx, int32_t value, char direction, int32_t *result);
 
-/* tx_isp_t20_firmware.c */
-extern bool tx_isp_t20_fw_may_park(void);
-extern uint32_t fifo_rg_avg;
-extern uint32_t fifo_gb_avg;
-extern unsigned char __fw[12240];
+/* tx_isp_t20_input.c */
+extern void sensor_write_data(int32_t *dev, int32_t reg, char *buf, int32_t len);
+extern int set_sensor_fps(void *ctx, int32_t value, char direction, int32_t *result);
+extern int32_t dvi_output(void);
+extern int32_t sd_capture_frames(void);
+extern int32_t sd_capture_run(void);
+extern int32_t sensor_fsm_clear(struct t20_fsm_sensor *fsm);
+extern uint32_t sensor_fsm_switch_state(int32_t *fsm_ptr, int32_t new_state);
+extern uint32_t sensor_fsm_process_state(int32_t *fsm_ptr);
+extern int32_t sensor_fsm_process_event(int32_t *fsm_ptr, int32_t event);
+
+/* tx_isp_t20_iqbin.c */
+extern int32_t apical_get_fw(void);
+extern int32_t apical_init_calibrations(int32_t mode);
+extern int32_t init_stab(void);
 extern char *load_isp_sequence(char sequence_idx);
+extern int32_t get_calibration_description(int32_t calibration_id);
+extern int32_t apical_api_calibration(uint32_t cal_id, uint32_t direction, void *data, uint32_t length, int32_t *result_out);
+
+/* tx_isp_t20_irq.c */
+extern bool tx_isp_t20_fw_may_park(void);
+extern unsigned char __fw[12240];
+extern int32_t apical_process(void);
+extern int32_t apical_fw_init(int32_t *fw_words);
 extern uint32_t apical_fw_raise_event(void *fw, int32_t event);
 extern uint32_t apical_isp_raise_event(void *isp, int32_t event);
-extern int32_t get_apical_api_buffer(void);
-extern int32_t t20_api_stab_u8(uint32_t val, uint32_t dir, int32_t *ret, uint32_t off);
-extern int32_t t20_api_stab_u16(uint32_t val, uint32_t dir, int32_t *ret, uint32_t off);
-extern int32_t t20_api_stab_u32(uint32_t val, uint32_t dir, int32_t *ret, uint32_t off);
 extern void t20_wait_isp_state_clear(uint32_t reg);
-extern uint16_t t20_api2frm_idx[140];
-extern int32_t apical_command(uint32_t cmd, uint32_t sub, uint32_t val, uint32_t type, uint32_t *data);
 extern int32_t apical_isp_process_interrupt(void *ctx, char event);
-extern uint32_t fifo_push(uint32_t rg_in, uint32_t bg_in);
+extern int32_t flash_fsm_clear(void *fsm_ptr);
+extern void flash_fsm_switch_state(int32_t *fsm_ptr, int32_t new_state);
+extern void flash_fsm_process_state(int32_t *fsm);
+extern T20_NO_STORE_MERGE int32_t general_fsm_clear(struct t20_fsm_general *fsm);
+extern int32_t general_request_interrupt(int32_t *fsm, int32_t mask);
+extern void general_fsm_switch_state(int32_t *fsm_ptr, int32_t new_state);
+extern int32_t general_fsm_process_state(int32_t *fsm);
 
 /* tx_isp_t20_lsc.c */
 extern int32_t mesh_shading_modulate_strength(int32_t *fsm_ptr);
 extern int32_t shading_mesh_load(int32_t mode);
 extern void t20_mesh_scale_hw_apply(void);
+
+/* tx_isp_t20_module.c */
+extern int32_t isp_system_state(void *api, int32_t value, char direction, int32_t *result_out);
+extern int32_t general_initialize(int32_t *fsm);
+extern int32_t apical_isp_init(uintptr_t ctx_addr);
 
 /* tx_isp_t20_noise.c */
 extern int32_t system_manual_sinter(int32_t unused, char value, char direction, int32_t *ret_value);
@@ -419,6 +484,14 @@ extern uint32_t luts_fetch(uint32_t pos, uint32_t start, uint32_t end, uint32_t 
 extern void t20_antifog_hw_apply(void);
 extern uint32_t histogramspace_to_gamma_space(int32_t value);
 
+/* tx_isp_t20_tunctl.c */
+extern int32_t t20_api_stab_u8(uint32_t val, uint32_t dir, int32_t *ret, uint32_t off);
+extern int32_t t20_api_stab_u16(uint32_t val, uint32_t dir, int32_t *ret, uint32_t off);
+extern int32_t t20_api_stab_u32(uint32_t val, uint32_t dir, int32_t *ret, uint32_t off);
+extern uint16_t t20_api2frm_idx[140];
+extern int32_t apical_api_init_idx_array(void);
+extern int32_t apical_command(uint32_t cmd, uint32_t sub, uint32_t val, uint32_t type, uint32_t *data);
+
 /* tx_isp_t20_util.c */
 extern uint32_t calc_modulation_u16(uint16_t val, uint16_t *table, int32_t count);
 extern uint32_t calc_adjust_modulation_u16(uint32_t x, uint32_t target_min,
@@ -452,6 +525,8 @@ extern bool tx_isp_t20_fw_parked(void);
 extern system_tab stab;
 int32_t system_hw_interrupts_enable(void);
 int32_t system_hw_interrupts_disable(void);
+int32_t init_isp_set(int32_t arg1);
+int32_t preview_set_supported(void);
 int32_t _GET_LUT_PTR(uint32_t a0);
 int32_t _GET_UCHAR_PTR(int32_t arg1);
 int32_t _GET_USHORT_PTR(int32_t arg1);

@@ -79,7 +79,7 @@ openimp #1616), with the T20 7.x platform layer (see `driver/t20/README.md`):
 `CONFIG_SOC_T10` + `TX_ISP_T20_K7`, the API map `driver/t20/tx_isp_t20_k7.h`,
 the SDK's 7.x T20 tree (`external/ingenic-sdk/7.x/isp/t20`, its T10 branches
 and the `ingenic,t10-isp` device tree node in `platform.c`), and thin T10
-wrappers `sdk/platform.c`, `sdk/jz-proc.c` and `tx_isp_t10_v4l2.c` (the V4L2
+wrappers `sdk/platform.c`, `sdk/jz-proc.c` and `tx_isp_t10_bridge.c` (the V4L2
 sensor bridge; the JXH42 keeps its vendor apply delays: integration 2,
 again 1, dgain 1 from the SDK's `sensor/t10/jxh42.c`).  No firmware patch set.
 

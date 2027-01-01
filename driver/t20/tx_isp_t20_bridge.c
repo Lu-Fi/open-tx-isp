@@ -28,7 +28,7 @@
 #include <sensor-common.h>
 #include <apical-isp/apical_math.h>
 
-#include "tx_isp_t20_v4l2.h"
+#include "tx_isp_t20_bridge.h"
 
 #ifndef LOG2_GAIN_SHIFT
 #define LOG2_GAIN_SHIFT	16

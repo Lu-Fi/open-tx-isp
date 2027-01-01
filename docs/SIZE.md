@@ -43,9 +43,9 @@ keep their export tables; the check runs for them too.
 T10 and T20 now build like T21/T23/T31/T41: `-ffunction-sections`,
 `--gc-sections` with `driver/tx_isp_merge.lds` (`TX_ISP_GC=n` restores the
 old layout) and `-fsection-anchors`. Section anchors reorder the static
-data of a translation unit, so the recovered Apical firmware unit
-(`tx_isp_t20_firmware.c`, also built for T10) is compiled without them and
-keeps the data layout `tests/t20_fw` verified (`nm` layout identical to a
+data of a translation unit, so the Apical firmware units
+(`tx_isp_t20_<theme>.c`, `docs/DRIVER_LAYOUT.md`, also built for T10) are compiled without them and
+keep the data layout `tests/t20_fw` verified (`nm` layout identical to a
 build without anchors). `TX_ISP_FW_ANCHORS=y` includes it.
 
 ## Heap: large CPU-only tables from vmalloc (T10, T20, T21)

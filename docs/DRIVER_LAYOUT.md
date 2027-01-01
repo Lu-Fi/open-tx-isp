@@ -1,6 +1,6 @@
 # Files of a driver
 
-One file per theme, the same names on every chip: `driver/<soc>/tx_isp_<soc>_<theme>.c`. Done so far: T10 / T20 (in steps).
+One file per theme, the same names on every chip: `driver/<soc>/tx_isp_<soc>_<theme>.c`. Done so far: the Apical firmware of T10 / T20.
 Each file is a compile unit of its own. T10 builds the T20 files through one-line files in `driver/t10`.
 
 | Theme | Contents |
@@ -15,8 +15,11 @@ Each file is a compile unit of its own. T10 builds the T20 files through one-lin
 | color, tone | colour matrix, saturation, YUV matrix; gamma, Iridix, contrast, anti fog |
 | noise, sharp, raw | noise reduction; sharpening; defect pixels, black level |
 | lsc, wdr | lens shading; WDR modes and stitching |
+| bridge | kernel 7.x only: the V4L2 sensor driver of the kernel behind the sensor interface of the ISP |
 | debug | self test, test pattern |
 | osdep, util | register, memory and bus access; fixed point, logarithm, interpolation |
+
+The parts of T10 / T20 that come from the SDK are still in `driver/t20/sdk/source` under the names of the SDK.
 
 Rules:
 

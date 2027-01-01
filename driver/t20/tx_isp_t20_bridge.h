@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0 */
-/* Linux 7.x: a device tree V4L2 sensor as the T20 ISP's sensor (tx_isp_t20_v4l2.c) */
-#ifndef TX_ISP_T20_V4L2_H
-#define TX_ISP_T20_V4L2_H
+/* Linux 7.x: a device tree V4L2 sensor as the T20 ISP's sensor (tx_isp_t20_bridge.c) */
+#ifndef TX_ISP_T20_BRIDGE_H
+#define TX_ISP_T20_BRIDGE_H
 
 #include <linux/types.h>
 
@@ -18,4 +18,4 @@ bool tx_isp_t20_v4l2_sensor_is_bridge(struct v4l2_subdev *sd);
 void tx_isp_t20_v4l2_sensor_publish(void);
 void tx_isp_t20_v4l2_sensor_unpublish(void);
 
-#endif /* TX_ISP_T20_V4L2_H */
+#endif /* TX_ISP_T20_BRIDGE_H */

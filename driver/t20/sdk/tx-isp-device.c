@@ -18,7 +18,7 @@
 
 #ifdef TX_ISP_T20_K7
 #include <jz_proc.h>
-#include "../tx_isp_t20_v4l2.h"
+#include "../tx_isp_t20_bridge.h"
 
 /*
  * Linux 7.x has no board code: the SDK's platform glue (sdk/platform.c)
@@ -57,7 +57,7 @@ int __init init_module(void)
 	}
 #ifdef TX_ISP_T20_K7
 	if (!ret) {
-		/* the device tree sensor, for the streamer to find (tx_isp_t20_v4l2.c) */
+		/* the device tree sensor, for the streamer to find (tx_isp_t20_bridge.c) */
 		tx_isp_t20_v4l2_sensor_publish();
 		ret = platform_driver_register(&tx_isp_glue_driver);
 		if (ret) {

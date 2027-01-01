@@ -10,7 +10,7 @@
 
 #include "tx-isp-video-in.h"
 #ifdef TX_ISP_T20_K7
-#include "../../tx_isp_t20_v4l2.h"
+#include "../../tx_isp_t20_bridge.h"
 #endif
 
 #ifdef TX_ISP_NO_TRACE
@@ -54,7 +54,7 @@ static long subdev_core_ops_register_sensor(struct tx_isp_video_in_device *vi, v
 		/*
 		 * A V4L2 sensor driver bound from the device tree: the i2c core
 		 * will not create a second client at its address, so the ISP
-		 * drives it through the bridge (tx_isp_t20_v4l2.c).
+		 * drives it through the bridge (tx_isp_t20_bridge.c).
 		 */
 		sd = tx_isp_t20_v4l2_sensor_get(info, v4l2_dev->dev);
 		if (IS_ERR(sd))
