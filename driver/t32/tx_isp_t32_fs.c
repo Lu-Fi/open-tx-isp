@@ -61,6 +61,8 @@ static u32 t32_fs_copy_to_user(u32 user, const u8 *src, u32 n)
 #include "tx_isp_t32_fch.h"
 #include "tx_isp_t32_fsfmt.h"
 #include "tx_isp_t32_fch_dq.h"
+
+int t32_tx_os_tisp_g_autozoom(u32 ch, void *buf);		/* tx_isp_t32_tunctl.c */
 #pragma pop_macro("copy_to_user")
 #pragma pop_macro("copy_from_user")
 
@@ -247,6 +249,49 @@ static bool t32_fs_fmt_fits(const u8 *f)
 	isp_printf(2, "tx-isp-t32: output %ux%u does not fit the picture %ux%u\n", a[6], a[7],
 		   t32_g_rd32(f, 4), t32_g_rd32(f, 8));
 	return false;
+}
+
+/*
+ * openimp #2716: has the scaler time for format f of channel ch?  The window is the auto zoom window of z (15 words,
+ * IMPISPAutoZoom), else the front crop of the format, else the sensor picture.
+ */
+static bool t32_fs_zoom_ok(u32 ch, const u8 *f, const u32 *z)
+{
+	u32 in_w, in_h, a[13];
+
+	if (t32_core_sensor_size(&in_w, &in_h))
+		return true;
+	t32_fs_fmt_attr(f, in_w, in_h, a);
+	return t32_core_zoom_time_ok(ch, a[2], z[ch] == 1 ? z[12 + ch] : a[12]);
+}
+
+/* auto zoom request z against the channels that have buffers; one that starts later is checked at its SET_FMT */
+bool t32_fs_zoom_req_ok(const u32 *z)
+{
+	u32 ch;
+
+	for (ch = 0; ch < T32_MSCA_CHANNELS; ch++)
+		if ((fchan[ch].nbufs || fchan[ch].streaming) && !t32_fs_zoom_ok(ch, fchan[ch].vch + T32_FCH_FMT, z))
+			return false;
+	return true;
+}
+
+/* the same for the windows set now: a new frame rate */
+bool t32_fs_zoom_time_ok(void)
+{
+	u32 z[15];
+
+	t32_tx_os_tisp_g_autozoom(0, z);
+	return t32_fs_zoom_req_ok(z);
+}
+
+/* and for a new format */
+static bool t32_fs_zoom_fmt_ok(u32 ch, const u8 *f)
+{
+	u32 z[15];
+
+	t32_tx_os_tisp_g_autozoom(0, z);
+	return t32_fs_zoom_ok(ch, f, z);
 }
 
 /* IVDC frame start of sensor ch (its interrupt): the next queued buffer is done */
@@ -469,6 +514,8 @@ static int t32_fs_remote_event(u32 ch, u32 cmd, u8 *data)
 		return 0;
 	if (cmd == T32_EV_SET_FMT) {
 		if (!t32_fs_fmt_fits(data))
+			return -EINVAL;
+		if (!t32_fs_zoom_fmt_ok(ch, data))
 			return -EINVAL;
 		if (t32_ivdc_direct(ch)) {
 			r = t32_ivdc_set_fmt(data);

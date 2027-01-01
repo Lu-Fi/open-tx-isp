@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2027-01-01: T32, T33, T41: a zoom window the scaler has no time to enlarge is refused (openimp #2716)
+
+- A small auto zoom window stopped the stream: on T32 until the module was loaded again, on T33 and T41 until the zoom was switched off. The
+  driver took every window, like stock. Now the call fails with -EINVAL and a log line with the numbers, and the stream goes on.
+- The limit is time: each output line costs the scaler one whole sensor line. 1920x1080 on the cameras here: T32 (gc4653, 250 / 500 MHz) 3.3x,
+  T33 (cv2005, 325 MHz) 4.0x, T41 (sc5336, 368 MHz) 1.7x. Only the height of the window counts.
+- T41: two enlarged outputs take time from each other (together at most 7/4 of a line); on T32 and T33 three outputs run at their limits at once.
+- Checked for a new window, a new channel size or front crop, and a new frame rate. A zoom window on T41 no longer outlives the session.
+- Measured and proven on all three cameras. Test: `zoom_time_2716_check` (21 mutants).
+
 ## 2027-01-01: T31: a frame rate the active crop has no time for is refused (openimp #2729, #2733)
 
 - The clock budget of a front crop or auto zoom (#2707) is checked again when the frame rate changes. If the scaler has no time at the new rate, the

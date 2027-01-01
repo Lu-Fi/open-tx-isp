@@ -44,6 +44,7 @@
 #endif
 #include "tx_isp_t32_msca.h"
 #include "tx_isp_t32_soc.h"
+#include "../common/tx_isp_zoom_time.h"
 #include "tx_isp_t32_info_flip.h"	/* #1909 */
 #ifndef TX_ISP_T33
 #include "tx_isp_t32_front.h"	/* t32_top_ipc_get_mem_size / _set_mem_cfg (#759) */
@@ -2085,6 +2086,38 @@ static struct miscdevice t32_isp_misc = {
 /* ------------------------------------------------------------------ */
 /* /dev/isp-m0 (tuning), /dev/misc-ivdc, /dev/framechanN              */
 
+static u32 t32_clk_mhz(const char *name)
+{
+	unsigned int i;
+
+	for (i = 0; i < ARRAY_SIZE(t32_clks); i++)
+		if (t32_clks[i].clk && !strcmp(t32_clks[i].name, name))
+			return clk_get_rate(t32_clks[i].clk) / 1000000;
+	return 0;
+}
+
+/* openimp #2716: has the scaler time to make out_h lines of a window of win_h lines at the sensor's rate now? */
+bool t32_core_zoom_time_ok(u32 ch, u32 out_h, u32 win_h)
+{
+	const u8 *vin, *attr;
+	u32 in_w, in_h, need, line;
+
+	if (out_h <= win_h || t32_core_sensor_size(&in_w, &in_h) || t32_core_sensor_ae_src(&vin, &attr))
+		return true;
+	line = tx_isp_zoom_line_ns(*(const u32 *)(vin + T32_VIDEO_FPS), *(const u16 *)(attr + T32_ATTR_TOTAL_HEIGHT));
+	t32_core_sensor_put();
+#ifdef TX_ISP_T33
+	need = tx_isp_zoom_need_t33(in_w, t32_clk_mhz("div_isp"));
+#else
+	need = tx_isp_zoom_need_t32(in_w, t32_clk_mhz("div_isp"), t32_clk_mhz("div_isps"));
+#endif
+	if (tx_isp_zoom_time_ok(out_h, win_h, need, line))
+		return true;
+	isp_printf(2, "tx-isp-t32: channel %u: %u lines from a window of %u need %u ns each, a sensor line has %u ns\n",
+		   ch, out_h, win_h, need, line);
+	return false;
+}
+
 /*
  * Sensor frame rate (isp-m0 tuning id 0x08000070, value num << 16 | den), as
  * the vendor tisp does it: GET answers the sensor's current rate, SET hands
@@ -2305,7 +2338,7 @@ void t32_core_sensor_put(void)
 static long t32_m0_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 {
 	struct t32_vi *vi = &core.vi[0];
-	u32 w[4];
+	u32 w[4], v;
 	long ret = -ENOTTY;
 
 	/* #1514: isp_core_tunning_unlocked_ioctl 0xae48: -1 unless the tuning device is open */
@@ -2327,7 +2360,12 @@ static long t32_m0_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 				ret = -ENODEV;
 			}
 		} else if (w[2] == T32_TUNING_ID_SENSOR_FPS && w[1] == T32_TUNING_DIR_SET) {
+			v = vi->registered && vi->sd ? T32_AT(vi->sd, T32_SENSOR_VIDEO + T32_VIDEO_FPS, u32) : 0;
 			ret = t32_sensor_fps_set(vi, w[3]);
+			if (!ret && !t32_fs_zoom_time_ok()) {	/* #2716: a shorter line, the zoom would stop the scaler */
+				t32_sensor_fps_set(vi, v);
+				ret = -EINVAL;
+			}
 			/* the vendor's 0x70 then runs tisp_set_fps (T32 tx_isp_t32_ae.c #716, T33 tx_isp_t33_aec.c #725) */
 #ifndef TX_ISP_T33
 			if (!ret)

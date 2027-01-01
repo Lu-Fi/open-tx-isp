@@ -29,6 +29,9 @@ int tx_isp_subdev_init(struct platform_device *pdev, void *sd, void *ops);
 void tx_isp_subdev_deinit(void *sd);
 
 u32 t32_core_sensor_fps(void);
+bool t32_core_zoom_time_ok(u32 ch, u32 out_h, u32 win_h);	/* openimp #2716 */
+bool t32_fs_zoom_time_ok(void);
+bool t32_fs_zoom_req_ok(const u32 *z);
 u32 t32_core_wdr(u32 vinum);
 int t32_core_sensor_size(u32 *w, u32 *h);
 extern unsigned int t32_csc_bin_mode;			/* T32: tx_isp_t32_ctup.c */

@@ -6503,6 +6503,12 @@ t40_lce_start_2621_check:
 	sh ./check_t40_lce_start_2621.sh --mutate ../driver/t40
 
 # openimp #2621: a second session on the exposure of the first one, every rebuilt block still gets gain, EV and CT once
+# openimp #2716: T32 / T33 / T41 a zoom window the scaler has no time to enlarge is refused (real driver functions)
+.PHONY: zoom_time_2716_check
+CHECK_TARGETS += zoom_time_2716_check
+zoom_time_2716_check:
+	sh ./check_zoom_time_2716.sh --mutate
+
 .PHONY: session_faults_0101_check
 CHECK_TARGETS += session_faults_0101_check
 session_faults_0101_check:
