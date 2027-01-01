@@ -1212,30 +1212,29 @@ static inline int scene_value_v4l2_to_apical(int val)
 
 static inline int apical_isp_scene_s_control(struct tx_isp_core_device *core, struct v4l2_control *control)
 {
-	struct video_device *video = core->tun;
-	image_tuning_vdrv_t *tuning = video_get_drvdata(video);
-	apical_api_control_t api;
-	unsigned char status = 0;
+	image_tuning_vdrv_t *tuning = video_get_drvdata(core->tun);
+	int scene = scene_value_v4l2_to_apical(tuning->ctrls.scene->val);
+	int current_scene = AUTO;	/* what the firmware runs, AUTO after its start */
 	int reason = 0;
-	int ret = ISP_SUCCESS;
 
 	/*
-	 * Beyond vendor: the stock driver returned here, so SetSceneMode was a
-	 * no-op on T10/T20.  The firmware scene presets (scene_mode(), AE/AWB
-	 * range/max integration time/saturation/sharpening per scene) run
-	 * now that the lifted control flow is repaired.  Nothing changes
-	 * until a scene is set; LANDSCAPE has no firmware preset (EINVAL).
+	 * Beyond vendor: the stock driver ignores this control, so SetSceneMode
+	 * was a no-op on T10/T20; here it runs the firmware scene presets
+	 * (AE/AWB range, max integration time, saturation, sharpening).
+	 * LANDSCAPE has no firmware preset (EINVAL).
+	 *
+	 * open() sets every control once.  Scene NONE must do nothing there:
+	 * its preset replaces the white balance range of the IQ bin by
+	 * 2100..10000 K (openimp #2740).
 	 */
-	api.type = TSCENE_MODES;
-	api.dir = COMMAND_SET;
-	api.id = SCENE_MODE_ID;
-	api.value = scene_value_v4l2_to_apical(tuning->ctrls.scene->val);
-	if (api.value < 0)
+	if (scene < 0)
 		return -EINVAL;
-	status = apical_command(api.type, api.id, api.value, api.dir, &reason);
-	if (status != ISP_SUCCESS)
-		ret = -EINVAL;
-	return ret;
+	apical_command(TSCENE_MODES, SCENE_MODE_ID, 0, COMMAND_GET, &current_scene);
+	if (scene == AUTO && current_scene == AUTO)
+		return ISP_SUCCESS;
+	if (apical_command(TSCENE_MODES, SCENE_MODE_ID, scene, COMMAND_SET, &reason) != ISP_SUCCESS)
+		return -EINVAL;
+	return ISP_SUCCESS;
 }
 
 static inline int colorfx_value_v4l2_to_apical(int val)

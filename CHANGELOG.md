@@ -10,6 +10,16 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - A changed copy now stops at its first difference and runs at most 2000 random cases; all 23 changed copies are noticed, the latest at case 118 of the random cases (most at case 2 or 3). The original still runs all 20000 cases and every IQ bin.
 - The run takes about 2 minutes on a busy host (original run 96 s, 23 changed copies a few seconds each).
 
+## 2027-01-01: T10, T20: stock white balance mode gives the gains of stock (openimp #2740)
+
+Only with `t20_simple_awb=0`; the shipped setting does not use this code.
+
+- Opening the device ran the scene preset for "no scene", which set the white balance range to 2100 to 10000 K and lost the range of the
+  tuning file. In an almost black picture red was 8 % off stock. Stock ignores the scene control; now no preset runs until a scene is set.
+- When many zones are near light source 0, the two sides of one comparison were swapped (stock T10 0x2cd50, T20 0x2d4d0) and only those
+  zones counted. Blue was up to 1 % off.
+- The flow test covers the dark picture with automatic white balance; `check_t20_awb_zone_mode_2740` covers the zone choice.
+
 ## 2027-01-01: T10, T20: dead code out of the firmware file (openimp #1958)
 
 - About 1500 lines less, every object of both modules stays byte for byte the same (3.10 and 7.x, four build variants each):

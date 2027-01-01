@@ -354,7 +354,8 @@ def setting(s, what):
 
 
 # an exposure by hand, far up and far down; gain limits in the dark; white balance, saturation and brightness by hand; a picture without any white
-Cam20.SETTINGS = ((.02, 5000, 0, 'manual_exposure=1 exposure=%d' % (1300 * 64)), (.02, 5000, 0, 'exposure=%d' % (8 * 64)), (1e-3, 5000, 0, 'manual_exposure=0 max_again=0 max_ispgain=0 manual_awb=1 red=150 blue=150'),
-    (1e-3, 5000, 0, 'max_again=64 max_ispgain=64 compensation=180 red=200 blue=90 manual_saturation=1 saturation=60'), (.1, 0, 0, 'manual_awb=0 manual_saturation=0 compensation=128'))
+Cam20.SETTINGS = ((.02, 5000, 0, 'manual_exposure=1 exposure=%d' % (1300 * 64)), (.02, 5000, 0, 'exposure=%d' % (8 * 64)),
+    (1e-3, 5000, 0, 'manual_exposure=0 max_again=0 max_ispgain=0'), (1e-3, 5000, 0),
+    (1e-3, 5000, 0, 'manual_awb=1 max_again=64 max_ispgain=64 compensation=180 red=200 blue=90 manual_saturation=1 saturation=60'), (.1, 0, 0, 'manual_awb=0 manual_saturation=0 compensation=128'))
 Cam20.setting = setting
 Cam20.more_calls = _more

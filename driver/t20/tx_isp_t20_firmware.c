@@ -15319,12 +15319,13 @@ T20_NO_STORE_MERGE int32_t awb_calc_avg_weighted_gr_gb_mesh(uintptr_t awb_fsm)
 	for (i = 0; (uint16_t)i < zones; i++)
 		near0 += t20_awb_near_source0[i];
 	/* firmware 0x1f50: 5 keeps the zones near light source 0 only, 6
-	 * drops them, 7 takes every zone in the box */
+	 * drops them, 7 takes every zone in the box (T10 stock 0x2cd40 to
+	 * 0x2ce00: the branch on avg_a < avg_b leads to mode 5, openimp #2740) */
 	if ((zones >> 3) < near0) {
 		if (avg_a < avg_b)
-			mode = ct < 901 ? 7 : 6;
-		else
 			mode = ct < 101 ? 7 : ct < 901 ? 5 : 6;
+		else
+			mode = ct < 901 ? 7 : 6;
 	} else {
 		mode = near0 == 0 || ct < 901 ? 7 : 6;
 	}
