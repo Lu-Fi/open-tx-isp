@@ -871,6 +871,11 @@ check-par:
 	if [ $$ns -ne 0 ] && [ -n "$${T40_ORACLE_STRICT:-}$${T41_ORACLE_STRICT:-}$${ORACLE_STRICT:-}" ]; then \
 		echo "FAILED (strict, openimp #2484): $$ns skipped items did not run:$$skip" | fold -s -w 100; exit 1; fi
 
+.PHONY: skip_text_2700_check
+CHECK_TARGETS += skip_text_2700_check
+skip_text_2700_check:
+	sh ./check_skip_text_2700.sh
+
 .PHONY: skip_detect_selftest
 skip_detect_selftest:
 	sh ./skip_detect_selftest.sh

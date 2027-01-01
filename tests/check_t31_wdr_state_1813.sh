@@ -95,6 +95,6 @@ if [ -r "${T31_OEM_KO:-}" ] && python3 -c "import unicorn, elftools" 2>/dev/null
 	python3 "$(dirname "$0")/../tools/ko_emu/oracle_t31_wdr_state_1813.py" "$T31_OEM_KO" ||
 		{ echo "check_t31_wdr_state_1813: the stock module does something else"; exit 1; }
 else
-	echo "check_t31_wdr_state_1813: SKIP stock run (T31_OEM_KO / python3 unicorn+pyelftools missing)"
+	echo "check_t31_wdr_state_1813: SKIP (stock run not done: T31_OEM_KO / python3 unicorn+pyelftools missing)"
 fi
 echo "check_t31_wdr_state_1813: ok"

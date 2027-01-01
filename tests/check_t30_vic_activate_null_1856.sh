@@ -30,7 +30,7 @@ if [ $mut = 1 ]; then
 fi
 OD=${MIPS_OBJDUMP:-$(ls /mnt/NVMe/git/thingino-out/*/host/bin/mipsel-linux-objdump 2>/dev/null | head -1)}
 if [ -z "$T30_OEM_KO" ] || [ ! -r "$T30_OEM_KO" ] || [ ! -x "$OD" ]; then
-	echo "check_t30_vic_activate_null_1856: source ok (mutate=$mut); vendor sites not checked (T30_OEM_KO / objdump missing)"
+	echo "check_t30_vic_activate_null_1856: source ok (mutate=$mut); SKIP (vendor sites not checked: T30_OEM_KO / objdump missing)"
 	exit 0
 fi
 "$OD" -d --no-show-raw-insn "$T30_OEM_KO" --start-address=0xd80 --stop-address=0xe68 > "$W/d" 2>/dev/null
@@ -44,4 +44,4 @@ if [ -r "${T30_CORE_O:-}" ] && python3 -c "import unicorn, elftools" 2>/dev/null
 	echo "check_t30_vic_activate_null_1856: ok (source, mutate=$mut, 3 vendor sites, oracle $out)"
 	exit 0
 fi
-echo "check_t30_vic_activate_null_1856: ok (source, mutate=$mut, 3 vendor sites; oracle not run: T30_CORE_O / unicorn missing)"
+echo "check_t30_vic_activate_null_1856: ok (source, mutate=$mut, 3 vendor sites; SKIP (oracle not run: T30_CORE_O / unicorn missing))"
