@@ -8,6 +8,7 @@ The streamer calls run on the real file nodes with a real sensor driver.  Steps,
   night         night mode, stop, start: on T40 / T41 a new session begins in day mode (stock as well) and must look like the
                 first one; T23 keeps the mode and must look like it did in night mode before the stop
   night-again   the same and night mode set again (the library does that): like the first night mode
+  user          (T41) brightness, contrast, saturation, hue and the colour matrix set, stop, start: like the first start
 After each start the registers of the ISP, CSI and VIC and the i2c writes to the sensor must equal those of the first
 start.  Allowed differences: restart_known.txt.  --stock = DIR holds the vendor module (link_sensor.sh); the list then
 shows what the vendor does, nothing is judged."""
@@ -78,6 +79,14 @@ class Streamer:
         for x in ('loff', 'unlink', 'off'): self.io_('tx-isp', io[x], *a)
         k.close('isp-m0'); self.release(); k.close('tx-isp')
 
+    def user(self):
+        """user values of the picture controls; the stock module answers -1 to the matrix and takes it (openimp #2153)"""
+        k = self.k; u = k.user; a = self.state()[0]; ccm = struct.pack('<4B9I', 1, 1, 0, 0, 30000, 20000, 15536, 9000, 50000, 6536, 5000, 10000, 50536)
+        for i in 0x08000092, 0x08000094, 0x08000095, 0x08000096, 0x08000080:
+            k.ioctl('isp-m0', 0xc0105435, struct.pack('<4I', 0, 0, i, u + 0x100).ljust(0x100, b'\0') + (ccm if i == 0x08000080 else struct.pack('<I', 255)))
+        k.run_work(); b = self.state()[0]
+        if not self.stock and not all(any(a.get(r + n, 0) != b.get(r + n, 0) for n in range(0, z, 4)) for r, z in ((0x13311000, 0x100), (0x1330b000, 0x40))): raise Stopped('the picture controls did not reach the hardware')
+
     def release(self):
         c = self.c; n = c['sensor'].encode()
         self.io_('tx-isp', self.io['inp'], *((-1 & M, 0) if self.soc == 't23' else (0, 0)))
@@ -120,14 +129,15 @@ def main():
     soc, d, binf = sys.argv[1:4]; stock = '--stock' in sys.argv; t = time.time(); bad = 0; ok = known(soc); used = set()
     h = lambda v: hex(v) if isinstance(v, int) else v and 'dma %#x+%#x' % v[1:]
     from picture import Cam
-    for step in os.environ.get('STEPS', 'stop kill closed-first night night-again').split():
+    for step in os.environ.get('STEPS', 'stop kill closed-first night night-again' + ' user' * (soc == 't41')).split():
         s = Cam(soc, d, binf, STOCK if stock else None, ports=False); s.start(); first = s.state()
         if step[:5] == 'night':
             s.night(1); night = s.state()[0]
             if soc in NIGHT_STAYS or step == 'night-again': first = (night, first[1])
         if len(first[0]) < 300 or not first[1]: print('%s: RED the first start did not reach the hardware (%d registers, %d sensor writes)' % (soc, len(first[0]), len(first[1]))); return 1
         try:
-            getattr(s, 'stop' if step[:5] == 'night' else step.replace('-', '_'))()
+            if step == 'user': s.user()
+            getattr(s, 'stop' if step[:5] == 'night' or step == 'user' else step.replace('-', '_'))()
             s.start(); w = s.k.swr
             if step == 'night-again': s.night(1); s.k.swr = w
         except Stopped as x:
