@@ -43,6 +43,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 - `t33_aecost_host` stopped at its first mutant with "fatal error: ../common/tx_isp_ae_start.h" because the mutant copy of the T32 headers had no `common` directory next to it. The copy now includes `driver/common`. The test ends with 5 of 5 mutants detected. No driver change.
 
+## 2027-01-01: T40: the OIMP Plus code fits the memory limit (openimp #2505 #1127 #1161)
+
+- With `ae_speed=4`, `ae_speed_tone` and the flicker detector the module took 773,155 bytes, stock 759,977. Now 745,887.
+- `oimp_flicker_plus` (`ae_flicker_detect`, `antiflicker_auto`) is a build option, default off: `TX_ISP_T40_FLICKER_PLUS=y`, 18,892 bytes.
+  It has not been proven on a flickering lamp yet.
+- `ae_speed=4`: the stock step and the aim were inlined at every call, 8,376 bytes. Now one copy each; same result in 4 million
+  random AE runs against the old code.
+
 ## 2026-12-31: tests: the defog cost test plants its third mutant again (openimp #2692)
 
 - `t33_defogcost_host` stopped with "mutation text not found" after the filter loops were changed for #1322. The same mutant (a range check in
