@@ -4,6 +4,19 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2027-01-01: T23, T31, T40: picture flow test against the stock module, three T40 faults fixed (openimp #2682, #2735, #2736, #2737)
+
+- `t23_flow_check`, `t31_flow_check` and `t40_flow_check` now also run 70 to 100 frames through the stock module and ours: day, night, warm light,
+  little light, both exposure loops closed, T40 with three outputs. Every register equals stock except the rows of
+  `tests/flow/picture_known.txt`, each with its reason. T23 exposes every frame exactly like stock; on T31 both stop up to 3 % apart inside the
+  dead zone. No fault of ours found on T23 and T31. `ae_speed` of T31 is set to stock for the comparison.
+- Fixed on T40 (#2735): a frame rate set before the stream now reaches the sensor and the anti-flicker steps, and without a set rate the one of the
+  sensor counts (25 fps was assumed). At 50 Hz the exposure stood at steps of 6.7 or 16.7 ms instead of 10 ms.
+- Fixed on T40 (#2736): colour matrix, lens shading and saturation follow the colour temperature in night mode too, as in stock.
+- Fixed on T40 (#2737): the scaler gets the filter words and size bits of stock. The unscaled main stream had the filter of a scaled one.
+- Open on T40: the MIPI settle time is a fixed value (#2738).
+- Emulator only, no camera test. A T40 camera has to show whether the main stream gets sharper (#2737).
+
 ## 2027-01-01: T31: a day / night switch keeps the exposure time limit (openimp #2739)
 
 - After a switch the exposure stopped at the limit of the tuning bank (sc4336p at 15 fps: 2246 lines by day, 1796 at night, sensor limit 2996) until

@@ -1,6 +1,7 @@
 # picture.py: what may differ from the stock module.  SOC REGISTERS WHEN REASON
 # WHEN: always = never compared; change = may differ for some frames after a change of the scene, must be equal once it is settled
-# SOC exposure N REASON = the exposure sent to the sensor differs in N frames at most.  state:NAME+OFFSET = a word of a block's state.  A row that is not needed any more is red.
+#       near:N = every field of the register may be N away from stock
+# REGISTERS = offset in the ISP, or the full address (8 digits).  SOC exposure N REASON = the exposure sent to the sensor differs in N frames at most.  state:NAME+OFFSET = a word of a block's state.  A row that is not needed any more is red.
 t41 308-334 always version words, stock writes a date
 t41 1a000-1a0c8 always AF block off by default (openimp #179, parameter t41_af)
 t41 40020-40020 always AF interrupt has no consumer (comment at t41_isr_enable_word)
@@ -10,3 +11,38 @@ t41 state:awb+c5fc always frame counter of the stock interrupt handler, not kept
 t33 24-24 always reset word, its busy bits are cleared by a read in the model
 t10 exposure 1 the first frame of the first session writes the gain register once more, with the same value
 t20 exposure 1 the first frame of the first session writes the gain register once more, with the same value
+t40 8-c always start words of the core with the values a camera reads back; stock leaves them at reset (openimp #2126)
+t40 20-20 always start word with the value a camera reads back (openimp #2126)
+t40 800-804 always start words of the input with the values a camera reads back (openimp #2126)
+t40 701c-701c always dead zone of the DPC gain: ours comes in steps of three pictures and stops up to 6 of 400 away
+t40 7038-7038 always the same value for the second colour
+t40 a18c-a198 always status words of the demosaic, no setting
+t40 16170-16170 always picture address FIFO of output 0: start words; stock leaves them at reset
+t40 16188-16188 always picture address FIFO of output 0: start words; stock leaves them at reset
+t40 1619c-161a8 always picture address FIFO of output 0: start words; stock leaves them at reset
+t40 16270-16270 always picture address FIFO of output 1: start words; stock leaves them at reset
+t40 16288-16288 always picture address FIFO of output 1: start words; stock leaves them at reset
+t40 1629c-162a8 always picture address FIFO of output 1: start words; stock leaves them at reset
+t40 16370-16370 always picture address FIFO of output 2: start words; stock leaves them at reset
+t40 16388-16388 always picture address FIFO of output 2: start words; stock leaves them at reset
+t40 1639c-163a8 always picture address FIFO of output 2: start words; stock leaves them at reset
+t40 50024-50024 always lens shading mesh follows the colour temperature (docs/BEYOND_VENDOR.md, openimp #2571)
+t40 500a4-500a4 always defog after a day / night switch drops the kept transmission (docs/BEYOND_VENDOR.md, t40_defog_dn_cache_reset)
+t40 801e8-801f4 always VIC interrupts without a handler are masked
+t40 10022160-10022360 always MIPI settle time is fixed at 0x1b, stock takes it from the clock of the sensor (openimp #2738)
+t23 b0-b0 always interrupts without a handler in ours are masked: bit 16
+t23 33c-33c always version word, stock writes a date
+t23 1010-1010 always gain 1.0 of the black level block, written in the mode that does not use it (read on a camera with stock firmware)
+t23 1804-1810 near:16 white balance after a day / night switch: both stop inside the dead zone, 1 % apart (docs/BEYOND_VENDOR.md, openimp #2109)
+t23 d060-d060 always frame count of the direct path to the encoder, stock sets it without this path as well
+t23 e0010-e0010 always ours starts the sensor input in the mode for MIPI sensors, stock leaves the word at reset (tested on a camera, comment in regtrace_t23_vic_start_repaired)
+t23 e01e8-e01f4 always sensor input interrupts without a handler are masked
+t31 exposure 1 ours steps one picture earlier after a change of the light
+t31 b0-b0 always interrupts without a handler in ours are masked: bit 16
+t31 1030-1034 near:32 gain behind the last step of the sensor gain: the two exposures stand up to 3 % apart inside the dead zone of the control
+t31 4084-4290 near:14 tone curve of this exposure
+t31 9a7c-9a7c always picture address FIFO of output 1 (off): level, in the model
+t31 9b7c-9b7c always picture address FIFO of output 2 (off): level, in the model
+t31 a02c-a048 always statistics buffers of the AE: ours are 8 KB larger
+t31 a82c-a848 always statistics buffers of the AE: ours are 8 KB larger
+t31 e01f0-e01f0 always interrupt status of the sensor input in the model

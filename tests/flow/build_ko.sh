@@ -33,10 +33,11 @@ PATH=$hb:$PATH make -C "$kdir" M="$out/b/driver/$soc" ARCH=mips CROSS_COMPILE="$
 cp "$out/b/driver/$soc/tx-isp-$soc.ko" "$out/tx-isp.ko" && cp "$out/b/driver/$soc/tx-isp-$soc.o" "$out/tx-isp.o" &&
 	cp "$kdir/Module.symvers" "$out/Module.symvers" || { echo "build_ko: $soc made no module"; exit 1; }
 echo "$hb/mipsel-linux-" > "$out/cross"
-# the kernel hands its functions to the stock T31 module as one structure: offset of each member
+# the kernel hands its functions to the stock T23 / T31 module as one structure: offset of each member
+tab=; case $soc in t23|t31) tab=1 ;; esac
 mkdir "$out/b/o"; x=$kdir/arch/mips/xburst/soc-$soc/include/mach/txx-funcs.h; : > "$out/b/o/common.h"
-[ "$soc" != t31 ] || sed -n '/^struct jz_driver_common_interfaces {/,/^};/s/^\t[^(]*(\*\([a-z0-9_]*\))(.*/F(jz_driver_common_interfaces, \1);/p; s/^\tunsigned int \(flags_[01]\);.*/F(jz_driver_common_interfaces, \1);/p' "$x" > "$out/b/o/common.h"
-cp "$H/offs.c" "$out/b/o/" && { echo 'obj-m := offs.o'; [ "$soc" != t31 ] || echo 'ccflags-y := -DFLOW_COMMON'; } > "$out/b/o/Kbuild"
+[ -z "$tab" ] || sed -n '/^struct jz_driver_common_interfaces {/,/^};/s/^\t[^(]*(\*\([a-z0-9_]*\))(.*/F(jz_driver_common_interfaces, \1);/p; s/^\tunsigned int \(flags_[01]\);.*/F(jz_driver_common_interfaces, \1);/p' "$x" > "$out/b/o/common.h"
+cp "$H/offs.c" "$out/b/o/" && { echo 'obj-m := offs.o'; [ -z "$tab" ] || echo 'ccflags-y := -DFLOW_COMMON'; } > "$out/b/o/Kbuild"
 PATH=$hb:$PATH make -C "$kdir" M="$out/b/o" ARCH=mips CROSS_COMPILE="$hb/mipsel-linux-" KCFLAGS=-w offs.s >> "$out/build.log" 2>&1
 sed -n 's/^@@//p' "$out/b/o/offs.s" > "$out/offs.txt"
 [ "$(wc -l < "$out/offs.txt")" -gt 30 ] || { echo "build_ko: $soc: no kernel structure offsets ($out/build.log)"; exit 1; }

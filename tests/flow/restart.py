@@ -26,7 +26,7 @@ WINDOWS = ((0x10020000, 0x4000), (0x10054000, 0x1000), (0x13300000, 0x100000))
 
 
 # the sensor driver calls these exports of our module; the stock module does not have them
-STOCK = {'tx_isp_sinfo_driver_add': lambda *_: 0, 'tx_isp_sinfo_driver_del': lambda *_: 0}
+STOCK = {'tx_isp_sinfo_' + n: lambda *_: 0 for n in ('driver_add', 'driver_del', 'sensor_bind', 'sensor_unbind')}
 
 
 class Dev(Session):

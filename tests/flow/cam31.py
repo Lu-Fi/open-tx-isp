@@ -103,6 +103,7 @@ class Dev31(Dev):
 class Cam31(Cam):
     PORTS = {}
     BUFS = 3
+    SELECT, NONE = (0, 0), (-1 & M, 0)            # argument of the input selection: first sensor, no sensor
 
     def __init__(self, soc, d, binf, extra=None, ports=True):
         self.stock = extra is not None; c = self.c = SOC[soc]; self.soc = soc; self.io = c['io']
@@ -110,11 +111,14 @@ class Cam31(Cam):
         self.k = Dev31(d + '/all.o', offsets(d + '/offs.txt'), dict(chip=c['chip']), name=soc, files={'%s-%s.bin' % (c['sensor'], soc): open(binf, 'rb').read(), 'cmdline': b'mem=64M@0x0 rmem=64M@0x4000000\n'}, extra=extra)
         self.k.boot(); self.boot_ports(ports)
 
+    def info(self):
+        n = self.c['sensor'].encode(); return struct.pack('<32sI20sIIHHI', n, 1, n, self.c.get('addr', 0x30), 0, 0, 0, 0).ljust(self.c['info'], b'\0')
+
     def sensor(self):
         """the sensor is registered and selected, the library hands over the buffer for the temporal denoise"""
-        k, c, io = self.k, self.c, self.io; n = c['sensor'].encode(); k.open('tx-isp')
-        self.io_('tx-isp', io['reg'], raw=struct.pack('<32sI20sIIHHI', n, 1, n, c.get('addr', 0x30), 0, 0, 0, 0).ljust(c['info'], b'\0'))
-        self.io_('tx-isp', io['inp'], 0, 0); n = struct.unpack('<2I', self.io_('tx-isp', 0x800856d5, 0, 0)[1])[1]
+        k, io = self.k, self.io; k.open('tx-isp')
+        self.io_('tx-isp', io['reg'], raw=self.info())
+        self.io_('tx-isp', io['inp'], *self.SELECT); n = struct.unpack('<2I', self.io_('tx-isp', 0x800856d5, 0, 0)[1])[1]
         if n: self.io_('tx-isp', 0x800856d4, 0x6000000, n)
 
     def fmt(self, w, h, tp=1):
@@ -141,24 +145,25 @@ class Cam31(Cam):
         k.close('isp-m0'); self.release(); k.close('tx-isp'); k.run_work()
 
     def release(self):
-        c = self.c; n = c['sensor'].encode(); self.io_('tx-isp', self.io['inp'], -1 & M, 0)
-        self.io_('tx-isp', self.io['rel'], raw=struct.pack('<32sI20sIIHHI', n, 1, n, c.get('addr', 0x30), 0, 0, 0, 0).ljust(c['info'], b'\0'))
+        self.io_('tx-isp', self.io['inp'], *self.NONE)
+        self.io_('tx-isp', self.io['rel'], raw=self.info())
 
     # ---- hardware: frame addresses, statistics, interrupts ----
     # scaler channel n at 0x9900 + 0x100 * n: +0x6c takes the address of a free buffer, +0x74 gives the address of a finished
     # one, +0x7c bit 0: no finished frame left (the interrupt handler reads until then)
     STATUS, VIC, IRQ = 0xb4, 0x133e0000, 37
+    FIFO = 0x996c, 0x9974, 0x997c
 
     def boot_ports(self, on):
-        super().boot_ports(on); self.free = [[], [], []]; self.ready = [[], [], []]; k = self.k; uc = k.e.uc
+        super().boot_ports(on); self.free = [[], [], []]; self.ready = [[], [], []]; k = self.k; uc = k.e.uc; free, done, empty = self.FIFO
         for n in range(3):
-            uc.hook_add(UC_HOOK_MEM_WRITE, lambda u, acc, a, z, v, n: self.free[n].append(v & M), n, ISP + 0x996c + 0x100 * n, ISP + 0x996f + 0x100 * n)
-            k.poll[ISP + 0x997c + 0x100 * n] = lambda v, n=n: v & ~1 | (not self.ready[n])
-            k.poll[ISP + 0x9974 + 0x100 * n] = lambda v, n=n: self.ready[n].pop(0) if self.ready[n] else v
+            uc.hook_add(UC_HOOK_MEM_WRITE, lambda u, acc, a, z, v, n: self.free[n].append(v & M), n, ISP + free + 0x100 * n, ISP + free + 3 + 0x100 * n)
+            k.poll[ISP + empty + 0x100 * n] = lambda v, n=n: v & ~1 | (not self.ready[n])
+            k.poll[ISP + done + 0x100 * n] = lambda v, n=n: self.ready[n].pop(0) if self.ready[n] else v
         k.hook_polls()
 
-    # interrupt numbers of the ISP with statistics or a frame: 0 frame of channel 0, 12 frame start, 13 tone mapping, 18 white balance, 20 defog, 26 / 27 AE, 30 AF
-    ST = 1 << 0 | 1 << 12 | 1 << 13 | 1 << 18 | 1 << 20 | 1 << 26 | 1 << 27
+    # interrupt numbers of the ISP with statistics or a frame: 0 frame of channel 0, 12 frame start, 13 a frame through the scaler, 18 tone mapping, 20 defog, 26 / 27 AE, 30 white balance, 31 AF
+    ST = 1 << 0 | 1 << 12 | 1 << 13 | 1 << 18 | 1 << 20 | 1 << 26 | 1 << 27 | 1 << 30
 
     def tick(self, bits=1):
         """an interrupt without statistics"""
@@ -173,8 +178,10 @@ class Cam31(Cam):
         if self.free[0]: self.ready[0].append(self.free[0].pop(0))
         self.wr(self.STATUS, self.ST); self.irq(self.IRQ); self.wr(self.STATUS, 0); k.run_work(); self.threads(); k.run_work()
 
+    def mode(self, on): return 0xc00c56c6, struct.pack('<3I', 0, 0x080000e1, on)
+
     def night(self, on):
-        r, _ = self.k.ioctl('isp-m0', 0xc00c56c6, struct.pack('<3I', 0, 0x080000e1, on))
+        r, _ = self.k.ioctl('isp-m0', *self.mode(on))
         if r: raise Stopped('day / night control returns %d' % r)
         self.k.run_work(); self.tick(1 << 12); self.tick(1)          # applied by the next frame
 

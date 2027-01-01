@@ -176,6 +176,11 @@ class Kernel:
         else: self.freed[n].append(a)
         return 0
 
+    def tick(self, n):
+        """n jiffies (10 ms) have passed"""
+        self.clock += n * 10_000_000
+        for a in (v for k, v in getattr(self.e, 'kdata', {}).items() if k in ('jiffies', 'jiffies_64')): self.w32(a, self.r32(a) + n)
+
     def bug(self, t): self.log.append(('BUG', t)); self.fault = self.fault or t; return 0
     def r32(self, a): return struct.unpack('<I', self.e.read(a, 4))[0]
     def w32(self, a, v): self.e.write(a, struct.pack('<I', v & M))

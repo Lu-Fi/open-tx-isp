@@ -11,8 +11,8 @@
 # FLOW_DIR = keep the builds there.  FLOW_MUTANTS = another list.
 set -u
 soc=${1:?soc}; shift; mut=; [ "${1:-}" = --mutate ] && { mut=1; shift; }; 
-case $soc in t41|t32|t33) all="load restart picture" ;; t31) all="load restart calls" ;; t10|t20) all="load restart calls picture" ;; *) all="load restart" ;; esac	# picture: T31, T40 and T23 are not finished (openimp #2682)
-parts=${*:-$all}; case $soc in t10|t20|t32|t33) frames="--frames 12" ;; *) frames= ;; esac
+case $soc in t23|t40|t41|t32|t33) all="load restart picture" ;; *) all="load restart calls picture" ;; esac
+parts=${*:-$all}; case $soc in t10|t20|t32|t33) frames="--frames 12" ;; t40) frames="--frames 14" ;; t23|t31) frames="--frames 20" ;; *) frames= ;; esac
 N=flow_$soc; H=$(cd "$(dirname "$0")" && pwd); D=${FLOW_DIR:-}; U=$(echo "$soc" | tr a-z A-Z)
 [ -n "$D" ] || { D=$(mktemp -d "${TMPDIR:-/tmp}/flow.XXXXXX") || exit 1; trap 'rm -rf "$D"' EXIT; }
 red() { echo "$N: RED: $*"; exit 1; }

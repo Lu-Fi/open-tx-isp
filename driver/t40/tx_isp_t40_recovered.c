@@ -8726,7 +8726,7 @@ static uint regtrace_awb_manual_bgain;
 static uint regtrace_awb_control_mode;
 static bool regtrace_awb_control_frozen;
 static uint regtrace_running_mode;
-static uint regtrace_sensor_fps_packed = (25U << 16) | 1U;
+static uint regtrace_sensor_fps_packed;      /* rate the application asked for, 0 = none yet: the sensor's own rate counts */
 static uint32_t regtrace_day_awb_rgain = 0x5a0;
 static uint32_t regtrace_day_awb_bgain = 0x666;
 static DEFINE_MUTEX(regtrace_t40_running_mode_lock);
@@ -9796,15 +9796,15 @@ t40_bringup_param_named(t40_msca_work_en_dma_mask, regtrace_t40_msca_work_en_dma
 t40_bringup_param_named(t40_msca_cfg_1602c_value, regtrace_t40_msca_cfg_1602c_value, uint, 0644);
 t40_bringup_param_named(t40_msca_coeff_override, regtrace_t40_msca_coeff_override, uint, 0644);
 /* T40-CH1-KNOBS (device-test switches, defaults = current behaviour):
- * t40_msca_oem_coeffs=1   the bring-up profile no longer forces the late
- *                         coefficient rewrite (0x40080 for every downscale);
- *                         the coefficients stay as Tzn_Msca_cfg_load wrote them.
+ * t40_msca_oem_coeffs=0   the bring-up profile writes the coefficients of a
+ *                         downscale (0x40080) for every output, also for one
+ *                         that is not scaled (default until openimp #2737).
  * t40_msca_oem_1602c=1    the scaler program and the MSCA attr path no longer
  *                         overwrite 0x1602c with the fixed t40_msca_cfg_1602c_value
  *                         (0x7400: clears the per-channel flags bits 0-2/4-6,
  *                         sets "ch2 >= 641"); cfg_load's computed value stays.
  */
-static bool regtrace_t40_msca_oem_coeffs;
+static bool regtrace_t40_msca_oem_coeffs = true;
 t40_bringup_param_named(t40_msca_oem_coeffs, regtrace_t40_msca_oem_coeffs, bool, 0644);
 static bool regtrace_t40_msca_oem_1602c;
 t40_bringup_param_named(t40_msca_oem_1602c, regtrace_t40_msca_oem_1602c, bool, 0644);
@@ -17279,6 +17279,7 @@ static void regtrace_t40_sensor_fps_apply_pending(void)
                packed >> 16, packed & 0xffffU);
     }
 }
+static void t40_ae_rate_changed(uint32_t fps);
 static int regtrace_t40_sensor_fps_send(uint32_t packed_fps)
 {
     uint32_t payload[2];
@@ -17301,8 +17302,10 @@ static int regtrace_t40_sensor_fps_send(uint32_t packed_fps)
      * delivered on the Eufy), so the request is recorded for GetSensorFPS all the same. */
     if (ret == -ENOIOCTLCMD)
         WRITE_ONCE(regtrace_sensor_fps_packed, packed_fps);
-    if (!ret || ret == -ENOIOCTLCMD)
+    if (!ret || ret == -ENOIOCTLCMD) {
         WRITE_ONCE(regtrace_t40_fps_changed, packed_fps != regtrace_t40_sensor_fps_current());
+        t40_ae_rate_changed(packed_fps);
+    }
     if (ret)
         return ret;
     WRITE_ONCE(regtrace_sensor_fps_packed, packed_fps);
@@ -17980,7 +17983,9 @@ out:
 static int regtrace_t40_msca_cfg_program(int trigger_channel,
                                          const char *reason)
 {
+    static const uint32_t wide[3] = { 3841, 1281, 641 };    /* output width that sets bit 8 + n of 0x1602c (stock 0x6c47c ..) */
     struct regtrace_frame_image_format format;
+    uint32_t size_bits;
     uint32_t full_width;
     uint32_t full_height;
     uint32_t source_width;
@@ -18030,6 +18035,7 @@ static int regtrace_t40_msca_cfg_program(int trigger_channel,
     if (ret)
         goto out;
 
+    size_bits = 0x7000U;
     for (ch = 0; ch < 3; ch++) {
         regtrace_get_framechan_format((int)ch, &format);
         source_width = full_width;
@@ -18055,6 +18061,9 @@ static int regtrace_t40_msca_cfg_program(int trigger_channel,
             target_width = full_width;
             target_height = full_height;
         }
+
+        if (target_width >= wide[ch])
+            size_bits |= 0x100U << ch;
 
         crop_width = target_width;
         crop_height = target_height;
@@ -18138,14 +18147,15 @@ static int regtrace_t40_msca_cfg_program(int trigger_channel,
         if (source_height > crop_height)
             scale_bits |= 1U << (ch + 3U);
 
-        if (source_height > crop_height) {
+        /* c0 / c4 filter the width, c8 / cc the height (stock 0x6c3a0 .. 0x6c3f0) */
+        if (source_width > crop_width) {
             regtrace_core_write(base + 0xc0, 0x40080);
             regtrace_core_write(base + 0xc4, 0x40080);
         } else {
             regtrace_core_write(base + 0xc0, 0x200);
             regtrace_core_write(base + 0xc4, 0);
         }
-        if (source_width > crop_width) {
+        if (source_height > crop_height) {
             regtrace_core_write(base + 0xc8, 0x40080);
             regtrace_core_write(base + 0xcc, 0x40080);
         } else {
@@ -18161,7 +18171,7 @@ static int regtrace_t40_msca_cfg_program(int trigger_channel,
     if (ret)
         goto out;
     ret = regtrace_t40_msca_oem_1602c ? 0 :
-          regtrace_core_write(0x1602c, regtrace_t40_msca_cfg_1602c_value);
+          regtrace_core_write(0x1602c, size_bits | (regtrace_t40_msca_cfg_1602c_value & 0x77U));
     if (ret)
         goto out;
     ret = regtrace_core_write(0x16064, 0);
@@ -18240,7 +18250,7 @@ static int regtrace_t40_msca_cfg_program(int trigger_channel,
         if (ret)
             goto out;
 
-        if (source_height > target_height) {
+        if (source_width > target_width) {
             ret = regtrace_core_write(base + 0xc0, 0x40080);
             if (ret)
                 goto out;
@@ -18255,7 +18265,7 @@ static int regtrace_t40_msca_cfg_program(int trigger_channel,
             if (ret)
                 goto out;
         }
-        if (source_width > target_width) {
+        if (source_height > target_height) {
             ret = regtrace_core_write(base + 0xc8, 0x40080);
             if (ret)
                 goto out;
@@ -35961,6 +35971,7 @@ static void regtrace_frame_3a_workfn_run(struct work_struct *work)
     regtrace_frame_3a_work_runs++;
     if (!regtrace_enable_frame_3a || !y || !uv)
         return;
+    regtrace_t40_sensor_fps_apply_pending();    /* #2735: a rate set before the first picture */
     mutex_lock(&t40_ae_pass_mutex);   /* #82: the event-1 AE pass shares the AE state and the metering scratch */
     /*
      * #412b: with the OEM step the sensor part of the last AE step is written at the next frame-done (this work runs
@@ -61430,6 +61441,39 @@ int32_t tisp_set_fps(uint32_t channel, uint32_t fps)
         return 0;
     tisp_ae_long_deflicker_tune(channel, freq, (uint32_t)ret, st.total_height, st.total_width);
     return 0;
+}
+
+/*
+ * openimp #2735: the sensor took a new frame rate: the rate, its frame length and exposure limits go into tisp_par_info, the
+ * rate into the AE cache, and the anti-flicker ladder is built again.  Stock (0xb92c, tisp_set_fps) does the same but leaves
+ * the rate of the stream start in the cache, so its steps are wrong by old rate / new rate.
+ */
+static void t40_ae_rate_changed(uint32_t fps)
+{
+    const struct t40_ae_ori_words *ctx = (const struct t40_ae_ori_words *)&pstMainAeOri;
+    uintptr_t attr = regtrace_is_kernel_ptr(regtrace_sensor_subdev) ? regtrace_get_u32((uintptr_t)regtrace_sensor_subdev, 0x304) : 0;
+    uint32_t *cache = (uint32_t *)regtrace_ae_cache_for_channel(0);
+    const uint32_t *afl = (const uint32_t *)(uintptr_t)ctx->afl_freq;
+    uint8_t *par = (uint8_t *)&tisp_par_info;
+    uint32_t ratio;
+
+    if (!regtrace_is_kernel_ptr((void *)attr) || !regtrace_is_kernel_ptr(cache) || !regtrace_is_kernel_ptr(afl) ||
+        !regtrace_is_kernel_ptr_any((void *)(uintptr_t)ctx->shift_ptr) || !regtrace_get_u16(attr, 0xb6))
+        return;                             /* no AE yet: its init reads the rate */
+    *(uint32_t *)(par + 44) = fps;
+    *(uint32_t *)(par + 48) = fps;
+    *(uint32_t *)(par + 52) = fps;
+    *(uint16_t *)(par + 60) = regtrace_get_u16(attr, 0xac);
+    *(uint16_t *)(par + 62) = regtrace_get_u16(attr, 0xae);
+    *(uint16_t *)(par + 68) = regtrace_get_u16(attr, 0xb4);
+    *(uint16_t *)(par + 70) = regtrace_get_u16(attr, 0xb6);
+    *(uint16_t *)(par + 72) = regtrace_get_u16(attr, 0xb8);
+    ratio = t40_ae_packed_ratio(*(const uint16_t *)(uintptr_t)ctx->shift_ptr, fps);
+    cache[1280 / 4] = ratio;
+    cache[1284 / 4] = ratio;
+    cache[1288 / 4] = ratio;
+    if (afl[0])
+        tisp_ae_long_deflicker_tune(0, afl[0], fps, *(const uint16_t *)(par + 70), *(const uint16_t *)(par + 68));
 }
 
 /* Stock tisp_set_{saturation,contrast,sharpness,brightness,bcsh_hue} (e48557c2 0x7223c ..) keep the user byte in the

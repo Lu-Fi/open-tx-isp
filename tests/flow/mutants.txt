@@ -7,6 +7,11 @@ t23 load|a device node stays|-|misc_deregister||RED load
 t23 load|a platform driver stays|-|platform_driver_unregister||RED load
 t23 load|a register region stays|-|__release_region||RED load
 t23 restart|the restart in night mode takes the switches of the day bank (openimp #2686)|tx_isp_t23_core.c|regtrace_t23_source_active_bank != (const unsigned char *)tparams_day) {|0) {|RED 0x133
+t23 picture|demosaic does not follow the gain|tx_isp_t23_core.c|ret = tisp_dmsc_par_refresh(tgain, 0x100U,|ret = tisp_dmsc_par_refresh(0, 0x100U,|RED [0-9a-f]* (settled|change)
+t23 picture|temporal noise reduction does not follow the gain|tx_isp_t23_core.c|        tisp_mdns_par_refresh(tgain, 0x100U);|        tisp_mdns_par_refresh(0, 0x100U);|RED [0-9a-f]* (settled|change)
+t23 picture|saturation does not follow the exposure|tx_isp_t23_ae_oem_glue.inc|tisp_bcsh_ev_update(t23_aelift_ev_q10,|tisp_bcsh_ev_update(1000,|RED 080
+t23 picture|tone mapping does not follow the exposure|tx_isp_t23_ae_oem_glue.inc|regtrace_t23_ae_ev_adr_defog(t23_aelift_ev_q10,|regtrace_t23_ae_ev_adr_defog(1000,|RED 04
+t23 picture|white balance gain 6 % too high|tx_isp_t23_core.c|    system_reg_write(0x1804U, rvalue);|    system_reg_write(0x1804U, rvalue + 0x50);|RED 01804
 t31 load|an exported function without a body (openimp #1166, #1600, #1601)|tx_isp_module.c|<end>|extern void flow_gone(void); void *flow_ref(void) { return flow_gone; } EXPORT_SYMBOL(flow_ref);|unresolved
 t31 load|an interrupt is not given back|-|free_irq||RED load
 t31 load|memory is not given back|-|kfree||RED load
@@ -18,12 +23,24 @@ t31 restart|a table of the noise filter without its last word|tx_isp_tuning.c|TP
 t31 calls|QUERYBUF takes any buffer (openimp #2731)|tx_isp_module.c|if (buffer.index >= state->buffer_count)|if (0)|RED selected, query 0
 t31 calls|no sensor is no answer to the selected input (openimp #2731)|tx_isp_module.c|int input = isp_dev->sensor ? 0 : -1;|int input = 0;|RED loaded, get input
 t31 calls|a call during the stop of another program uses the sensor that is gone|tx_isp_module.c|int input = isp_dev->sensor ? 0 : -1;|int input = isp_dev->sensor->sd.module.name ? 0 : -1;|RED get input by another program
+t31 picture|sharpening does not follow the gain|tx_isp_tuning.c|    tisp_sharpen_refresh(gain);|    tisp_sharpen_refresh(0);|RED [0-9a-f]* (settled|change)
+t31 picture|demosaic does not follow the gain|tx_isp_tuning.c|    tisp_dmsc_refresh(gain);|    tisp_dmsc_refresh(0);|RED [0-9a-f]* (settled|change)
+t31 picture|colour matrix does not follow the colour temperature|tx_isp_tuning.c|#define T31_CT_CCM(a, b)		tisp_ccm_ct_update()|#define T31_CT_CCM(a, b)		((void)0)|RED 050
+t31 picture|colour matrix does not follow the exposure|tx_isp_tuning.c|#define T31_EV_CCM(a, b)		tisp_ccm_ev_update()|#define T31_EV_CCM(a, b)		((void)0)|RED 050
 t40 load|an exported function without a body (openimp #1166, #1600, #1601)|tx_isp_t40_recovered.c|<end>|extern void flow_gone(void); void *flow_ref(void) { return flow_gone; } EXPORT_SYMBOL(flow_ref);|unresolved
 t40 load|an interrupt is not given back|-|free_irq||RED load
 t40 load|memory is not given back|-|kfree||RED load
 t40 load|a device node stays|-|misc_deregister||RED load
 t40 load|a platform driver stays|-|platform_driver_unregister||RED load
 t40 load|a register region stays|-|__release_region||RED load
+t40 picture|colour temperature stops at night (openimp #2736)|tx_isp_t40_vawb.h|	t40_vawb_ct = ct;|	if (READ_ONCE(regtrace_running_mode)) return;|RED 0b0
+t40 picture|the anti-flicker steps do not hear of a frame rate set before the stream (openimp #2735)|tx_isp_t40_recovered.c|        t40_ae_rate_changed(packed_fps);|        ;|RED anti-flicker
+t40 picture|the anti-flicker steps assume 25 fps when nobody set a rate (openimp #2735)|tx_isp_t40_recovered.c|static uint regtrace_sensor_fps_packed;|static uint regtrace_sensor_fps_packed = (25U << 16) + 1U;|RED anti-flicker
+t40 picture|a frame rate set before the stream never reaches the sensor (openimp #2735)|tx_isp_t40_recovered.c|    regtrace_t40_sensor_fps_apply_pending();    /*|    /*|RED anti-flicker
+t40 picture|scaler filter for an output that is not scaled (openimp #2737)|tx_isp_t40_recovered.c|regtrace_t40_msca_oem_coeffs = true;|regtrace_t40_msca_oem_coeffs = false;|RED 161c0
+t40 picture|no size bit for a wide sub stream (openimp #2737)|tx_isp_t40_recovered.c|size_bits = 0x7000U;|size_bits = 0x7000U - 0x200U;|RED 1602c
+t40 picture|noise reduction and sharpening do not follow the gain|tx_isp_t40_recovered.c|    regtrace_dns_gain_ev = total;|    regtrace_dns_gain_ev = 0;|RED 0f1
+t40 picture|saturation does not follow the exposure|tx_isp_t40_vawb.h|t40_bcsh_main_ev_update(e);|t40_bcsh_main_ev_update(1000);|RED 110
 t41 load|an exported function without a body (openimp #1166, #1600, #1601)|tx_isp_t41_recovered.c|<end>|extern void flow_gone(void); void *flow_ref(void) { return flow_gone; } EXPORT_SYMBOL(flow_ref);|unresolved
 t41 load|an interrupt is not given back|-|free_irq||RED load
 t41 load|memory is not given back|-|kfree||RED load
