@@ -11,7 +11,7 @@ w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
 awk '/^static long subdev_core_ops_enum_input\(/{f=1} /^static long subdev_core_ops_streamon\(/{f=0} f' "$SRC" > "$w/fn.0"
 # the two forms of osdep_input_name() in tx_isp_t20_osdep.h: first 7.x, then 3.10
 { echo '#ifdef TX_ISP_T20_K7'; grep '^#define osdep_input_name' "$d/../driver/t20/tx_isp_t20_osdep.h" | sed '2i #else'; echo '#endif'; cat "$w/fn.0"; } > "$w/fn.c"
-[ -s "$w/fn.c" ] || { echo "FAIL: input functions not found in $SRC"; exit 1; }
+[ -s "$w/fn.0" ] || { echo "FAIL: input functions not found in $SRC"; exit 1; }
 run() { $CC -O1 -w -fno-pie -no-pie -DFN_FILE="\"$1\"" -o "$w/t" "$d/t20_video_in_input_1950_host.c" && "$w/t"; }
 run "$w/fn.c"
 if [ "$1" = "--mutate" ]; then
