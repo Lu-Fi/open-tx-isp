@@ -6,7 +6,7 @@
 set -e
 H=$(cd "$(dirname "$0")" && pwd)
 FW=$("$H/t20_fw/onefile.sh")
-CORE=$H/../driver/t20/sdk/source/apical-isp/tx-isp-core.c
+CORE=$("$H/t20_fw/corefile.sh")
 exec python3 - "$FW" "$CORE" "$H/../driver/t10/Kbuild" "$H/../driver/t20/Kbuild" "$1" <<'PY'
 import re, sys
 def kbuild(s):

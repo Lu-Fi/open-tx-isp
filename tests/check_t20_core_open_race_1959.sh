@@ -10,7 +10,7 @@ CC=${HOSTCC:-cc}
 w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
 fn() { awk -v n="$2" 'index($0, n "(") && /^[a-z]/ && !/;$/{f=1} f{print} f&&/^}/{exit}' "$1"; }
 for f in isp_core_frame_channel_init isp_gamma_put; do
-	fn "$S/apical-isp/tx-isp-core.c" $f > "$w/one.c"
+	fn "$("$d/t20_fw/corefile.sh")" $f > "$w/one.c"
 	[ -s "$w/one.c" ] || { echo "FAIL: $f not found"; exit 1; }
 	cat "$w/one.c" >> "$w/fn.c"
 done

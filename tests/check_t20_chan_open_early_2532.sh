@@ -4,7 +4,7 @@
 # The core refuses SET_CROP / SET_SCALER in STOP.  Host test on the real dispatcher; --mutate must fail.  Beyond vendor.
 set -e
 d=$(cd "$(dirname "$0")" && pwd)
-SRC=$d/../driver/t20/sdk/source/apical-isp/tx-isp-core.c
+SRC=$("$d/t20_fw/corefile.sh")
 CC=${HOSTCC:-cc}
 w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
 awk '/case TX_ISP_PRIVATE_IOCTL_FRAME_CHAN_SET_CROP:/{f=1} /case TX_ISP_PRIVATE_IOCTL_FRAME_CHAN_SCALER_CAP:/{f=0}

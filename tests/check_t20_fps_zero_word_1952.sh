@@ -4,10 +4,10 @@
 # removes each half of the guard and must fail.  Beyond vendor, error path only (docs/BEYOND_VENDOR.md).
 set -e
 d=$(cd "$(dirname "$0")" && pwd)
-SRC=$d/../driver/t20/sdk/source/apical-isp/tx-isp-core-tuning.c
+SRC=$("$d/t20_fw/corefile.sh")
 CC=${HOSTCC:-cc}
 w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
-awk '/^static inline int apical_isp_fps_s_control\(/{f=1} f{print} f&&/^}/{exit}' "$SRC" | sed -e 's/arg.value = (int)&ioctl;/arg.value = (long)\&ioctl;/' > "$w/fn.c"
+awk '/^static (inline )?int apical_isp_fps_s_control\(/{f=1} f{print} f&&/^}/{exit}' "$SRC" | sed -e 's/arg.value = (int)&ioctl;/arg.value = (long)\&ioctl;/' > "$w/fn.c"
 [ -s "$w/fn.c" ] || { echo "FAIL: apical_isp_fps_s_control not found in $SRC"; exit 1; }
 run() { $CC -O1 -w -DFN_FILE="\"$1\"" -o "$w/t" "$d/t20_fps_zero_word_1952_host.c" && "$w/t"; }
 run "$w/fn.c"

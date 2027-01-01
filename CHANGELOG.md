@@ -4,6 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2027-01-02: T10, T20: the ISP core of the SDK is cut into theme files (openimp #1958, #2762, #2759)
+
+- `tx-isp-core.c` and `tx-isp-core-tuning.c` (8372 lines) become 13 theme files `driver/t20/tx_isp_t20_core_<theme>.c`. Text moved by the
+  script, no function changed. They are built as one compile unit, so the module keeps its size (3.10: +0.2 KB, 7.x: -0.1 KB).
+- Kernel 7.x: the tuning device reads controls through our own function like 3.10 does, so the line time of GetExpr is filled in there
+  too (#2762).
+- Kernel 7.3 needs an `external/ingenic-sdk` whose `v4l2-shim-core.h` picks the form of `set_fmt` by kernel version
+  (Lu-Fi/thingino-ingenic-sdk, branch `claude/2759-set-fmt-7.3`). Linux 7.4 added an argument to that call (7eef49c16461, v7.4-rc1).
+
 ## 2027-01-01: T10, T20: the firmware file is cut into theme files, part 3 (openimp #1958)
 
 - The rest moves too: frame channels, tuning commands, IQ tables, sensor state machine, interrupts and threads, start of the ISP.

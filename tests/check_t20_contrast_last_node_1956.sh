@@ -4,10 +4,10 @@
 # Host test on the real function text; --mutate restores the stock test and must fail.  Beyond vendor.
 set -e
 d=$(cd "$(dirname "$0")" && pwd)
-SRC=$d/../driver/t20/sdk/source/apical-isp/tx-isp-core-tuning.c
+SRC=$("$d/t20_fw/corefile.sh")
 CC=${HOSTCC:-cc}
 w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
-awk '/^static (unsigned int t20_(tune_around|contrast_at_gain)|inline int apical_isp_contrast_s_control)\(/{f=1} f{print} f&&/^}/{f=0}' "$SRC" > "$w/fn.c"
+awk '/^static (unsigned int t20_(tune_around|contrast_at_gain)|(inline )?int apical_isp_contrast_s_control)\(/{f=1} f{print} f&&/^}/{f=0}' "$SRC" > "$w/fn.c"
 [ -s "$w/fn.c" ] || { echo "FAIL: apical_isp_contrast_s_control not found"; exit 1; }
 run() { $CC -O1 -w -DFN_FILE="\"$1\"" -o "$w/t" "$d/t20_contrast_last_node_1956_host.c" && "$w/t"; }
 run "$w/fn.c"
