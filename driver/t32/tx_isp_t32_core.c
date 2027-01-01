@@ -153,6 +153,7 @@ static struct t32_core {
 	u32 default_bin;
 	u32 bin_wdr[T32_BIN_VIS], bin_night[T32_BIN_VIS];	/* last SET_TIZIANO_PAR */
 	u32 start_night;		/* mode for lib_tisp_set_csccr at the next ISP init */
+	bool bin_refused;		/* the last SET_TIZIANO_PAR bin had a wrong checksum */
 	u32 bypass[T32_BIN_VIS];	/* BYPASS_SENSOR flag per input */
 	unsigned int ioctls;
 	u32 run_mode;			/* RUN_SWITCH 0 normal / 1 one-shot (AOV) */
@@ -482,11 +483,9 @@ void t32_core_sensor_driver_gone(struct i2c_driver *drv)
 static DEFINE_SPINLOCK(t32_alloc_lock);
 #define T32_ALLOC_LOCK()	spin_lock(&t32_alloc_lock)
 #define T32_ALLOC_UNLOCK()	spin_unlock(&t32_alloc_lock)
-#ifdef TX_ISP_T33
-static u8 *t33_bin_cur, *t33_bin_prev;
+static u8 *t33_bin_cur, *t33_bin_prev;	/* T32 as well (#2701) */
 static u32 t33_bin_cur_bytes;
 u32 t33_bin_copies;	/* SET_TIZIANO_PAR copies (/proc/jz/isp/isp) */
-#endif
 
 static struct t32_alloc *t32_alloc_find_kva(u32 kva)
 {
@@ -677,18 +676,37 @@ static void t32_free_all(void)
 	T32_ALLOC_UNLOCK();
 }
 
+/* tisp_bin_data_parse (T32 0x26588..0x265d4, T33 the same): the checksum +16 over the words from +160, length at +8 */
+static bool t32_bin_crc_ok(const u8 *bin, u32 bytes)
+{
+	static const u32 tab[8] = {
+		0x00000000, 0x77073096, 0xee0e612c, 0x990951ba, 0x076dc419, 0x706af48f, 0xe963a535, 0x9e6495a3,
+	};
+	const u32 *w = (const u32 *)bin;
+	u32 i, n, crc = 0;
+
+	if (bytes < 160 || ((unsigned long)bin & 3) || w[2] > bytes - 160)	/* the vendor does not check the length */
+		return false;
+	n = w[2] >> 2;
+	for (i = 0; i < n; i++) {
+		crc ^= w[40 + i];
+		crc ^= tab[crc & 7];
+	}
+	return crc == w[4];
+}
+
 static int t32_set_tiziano_par(const struct t32_tiziano_par *par)
 {
 	u32 pa = par->pa;
 	struct t32_alloc *a = t32_alloc_find_pa(pa);
 	const u32 *w;
+	bool good;
 #ifndef TX_ISP_T33
 	bool wdr_change;
 #endif
 
 	if (!a)
 		return -EINVAL;
-#ifdef TX_ISP_T33
 	{
 		/* the vendor's tisp_bin_data_parse copy (private_vmalloc), see t32_alloc_lock above (#684) */
 		u32 bytes = a->pa + a->size - pa;
@@ -699,18 +717,26 @@ static int t32_set_tiziano_par(const struct t32_tiziano_par *par)
 			return -ENOMEM;
 		}
 		memcpy(c, (const void *)CKSEG1ADDR(pa), bytes);	/* libimp wrote it through /dev/mem */
-		T32_ALLOC_LOCK();
-		old = t33_bin_prev;
-		t33_bin_prev = t33_bin_cur;
-		t33_bin_cur = c;
-		t33_bin_cur_bytes = bytes;
-		T32_ALLOC_UNLOCK();
+		good = t32_bin_crc_ok(c, bytes);
+		if (good) {
+			T32_ALLOC_LOCK();
+			old = t33_bin_prev;
+			t33_bin_prev = t33_bin_cur;
+			t33_bin_cur = c;
+			t33_bin_cur_bytes = bytes;
+			T32_ALLOC_UNLOCK();
+			t33_bin_copies++;
+		} else {	/* as the vendor: a message, the tuning in use stays, the ioctl returns 0 (openimp #2701) */
+			isp_printf(2, "tisp_bin_data_parse: Failed to CRC sensor setting!\n");
+			old = c;
+		}
 		vfree(old);
-		t33_bin_copies++;
 	}
-#endif
-	core.tiziano_pa = pa;
-	t32_tunctl_bin_loaded(par->vinum);	/* the bin replaces the AE / AWB sets it holds (openimp #2442) */
+	core.bin_refused = !good;
+	if (good) {
+		core.tiziano_pa = pa;
+		t32_tunctl_bin_loaded(par->vinum);	/* the bin replaces the AE / AWB sets it holds (openimp #2442) */
+	}
 #ifndef TX_ISP_T33
 	/* vendor: the switch runs when the stored WDR mode of the input equals (wdr == 1) */
 	wdr_change = par->vinum < T32_BIN_VIS && (core.bin_wdr[par->vinum] == 1) != (par->wdr == 1);
@@ -2683,17 +2709,15 @@ int t32_core_iq_bin(const u8 **bin, u32 *bytes)
 	T32_ALLOC_UNLOCK();
 	return r;
 #else
-	struct t32_alloc *a;
 	int r = -ENOENT;
 
+	/* the driver's copy as well, libimp uses the buffer of the last bin again (#2701); gone with libimp's FREE */
 	T32_ALLOC_LOCK();
-	list_for_each_entry(a, &core.allocs, node)
-		if (core.tiziano_pa && core.tiziano_pa >= a->pa && core.tiziano_pa < a->pa + a->size) {
-			*bin = (const u8 *)CKSEG1ADDR(core.tiziano_pa);
-			*bytes = a->pa + a->size - core.tiziano_pa;
-			r = 0;
-			break;
-		}
+	if (core.tiziano_pa && t33_bin_cur) {
+		*bin = t33_bin_cur;
+		*bytes = t33_bin_cur_bytes;
+		r = 0;
+	}
 	T32_ALLOC_UNLOCK();
 	return r;
 #endif
@@ -2727,6 +2751,9 @@ u32 t33_core_sensor_dbus(void)
 #endif
 
 /* the MSCA input: the sensor picture of the running input */
+/* true: the bin switch that runs now has no new tuning, the blocks keep what they have (#2701) */
+bool t32_core_bin_refused(void) { return core.bin_refused; }
+
 /* start_night of the vendor: read by the ISP init, 0 again with its deinit */
 u32 t32_core_start_night(void)
 {
@@ -2887,11 +2914,9 @@ void tx_isp_t32_core_exit(void)
 	t32_snapldc_exit();
 	t32_ivdc_exit();
 	t32_hw_exit();
-#ifdef TX_ISP_T33
 	vfree(t33_bin_prev);	/* after the block works are gone (t32_hw_exit) */
 	vfree(t33_bin_cur);
 	t33_bin_prev = t33_bin_cur = NULL;
-#endif
 	t32_fs_exit();
 	t32_clks_put();
 }

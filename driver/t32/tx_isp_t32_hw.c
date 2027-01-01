@@ -3100,7 +3100,7 @@ static void t32_binsw_refresh(const u8 *req)
 	int blocks = 0;
 
 	/* tisp_bin_data_parse: the bin t32_set_tiziano_par recorded */
-	if (t32_core_iq_bin(&bin, &bytes))
+	if (t32_core_bin_refused() || t32_core_iq_bin(&bin, &bytes))
 		return;
 	t32_binsw_st.refreshes++;
 	blocks += t32_top_dn_refresh(bin, bytes);
@@ -5527,7 +5527,7 @@ void t33_refresh_para(u32 mode)
 	int bayer = -1;
 	u64 sw;
 
-	if (t32_core_iq_bin(&bin, &bytes) || !tisp_w || !t33_mod_built || t32_core_sensor_size(&width, &height))
+	if (t32_core_bin_refused() || t32_core_iq_bin(&bin, &bytes) || !tisp_w || !t33_mod_built || t32_core_sensor_size(&width, &height))
 		return;
 	if (!t32_core_sensor_mbus(&code))
 		bayer = t32_mbus_to_bayer(code);

@@ -266,7 +266,9 @@ def main():
     for lux, ct, night in scenes:
         if night != dn: dn = night; V.night(dn); O.night(dn)
         for i in range(n):
-            if i == n // 2 and f < n and C.NO_TIMEOUT: V.night(dn); O.night(dn)      # T32, T33: the same tuning bin again (openimp #2704)
+            if i == n // 2 and C.NO_TIMEOUT:          # T32, T33: the same tuning bin again (openimp #2704); in the last scene one with a wrong checksum (#2701)
+                last = f >= n * (len(scenes) - 1)
+                if f < n or last: [s.night(1 - dn, True) if last else s.night(dn) for s in (V, O)]
             for w, s in enumerate((V, O)):       # each side sees the brightness its own exposure makes: a closed loop
                 it, g = s.expo(); st, Y = s.scene(random.Random(7), c['w'], c['h'], lux, ct, it, g); s.k.swr = []; s.frame(f, st); s.done(); hist[w].append(visible(s.state()[0], soc)); mem[w].append(block_state(s, soc))
             f += 1; swr += V.k.swr != O.k.swr; exps.append((V.expo(), O.expo()))

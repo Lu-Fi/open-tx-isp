@@ -65,6 +65,8 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   1 takes the colour space of the tuning bin as the stock module of 2026-06 (3de22982) does.
 - #2704 (exposure after loading the same bin) was a fault of the test: a 200 ms timeout of the sensor thread fired between two
   frames. `t32_flow_check` / `t33_flow_check` load the same bin again and start once at night; no known differences are left.
+- T32, T33: a tuning bin with a wrong checksum is refused with a message and the running tuning stays, as in stock; the ioctl
+  still returns 0. The T32 keeps an own copy of the bin as the T33 does, because the library reuses the old buffer (openimp #2701).
 
 ## 2027-01-01: tests: flow tests for T32 and T33 (openimp #2682, tests only)
 
