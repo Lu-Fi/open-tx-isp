@@ -28,6 +28,7 @@ static unsigned int fcrop_upscale_pct = 100;
 static uint8_t ds0_attr[0x34];
 static u32 set_words[13], fcrop_call[5], sensor_w = 2560, sensor_h = 1440;
 static int n_set, n_fcrop, n_err, fits_ret;
+static u32 slow_w;	/* 0: the MSCA has the time, else not for this scaler width (openimp #2707) */
 
 #define pr_info(...) do { } while (0)
 #define pr_err(...) (n_err++)
@@ -41,6 +42,7 @@ static int n_set, n_fcrop, n_err, fits_ret;
 #define ispcore_bypass_enabled(d) 0
 #define ispcore_store_channel_format(c, f) do { } while (0)
 #define tisp_fcrop_fits_channels(w, h) fits_ret
+#define tisp_fcrop_clock_fits(ww, wh, ch, ow, oh) ((void)(ww), (void)(wh), (void)(oh), !slow_w || (ow) != slow_w)
 
 static u32 tisp_channel_attr_word(const void *a, int i)
 {
@@ -153,6 +155,9 @@ int main(void)
 	run("window too small for a running channel", 1, 640, 360, W(NS, NC, CR(0, 8, 640, 360)), 1, NULL);
 	run("no fcrop, not asked", 1, 640, 360, W(SC(640, 360), NC, NC), 0, W(SC(640, 360), NC, NC));
 	fits_ret = 0;
+	slow_w = 1920;
+	run("no time to enlarge the window", 0, 1920, 1080, W(SC(1920, 1080), NC, CR(0, 0, 960, 540)), 1, NULL);
+	slow_w = 0;
 	/* channel 0 has a window: the other channels are cut from it */
 	memcpy(ds0_attr, W(NS, NC, CR(640, 360, 1280, 720)), sizeof(ds0_attr));
 	run("sub, same size", 1, 1280, 720, W(NS, NC, NC), 0, W(NS, NC, NC));

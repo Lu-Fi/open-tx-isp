@@ -79,6 +79,40 @@ static inline bool t31_fcrop_format_misfit(u32 req_scaler, u32 win_w, u32 win_h,
 	       !t31_fcrop_axis_ok(win_h, out_h, upscale_pct);
 }
 
+/* Time for an enlarged window.  The MSCA has to give out_h / win_h lines
+ * while one line comes in, one pixel per ISP clock, and the channels share
+ * it: the sum of w * h / win_h over the channels must stay below the ISP
+ * clocks per sensor line, else it falls behind and stalls until the next
+ * boot.  So 2.0x alone is not safe: at 200 MHz a 2560x1440 main stream at
+ * 30 fps (1500 lines) has 4444 clocks per line and needs 5120.
+ * w, h: scaler output per channel, 0 = off; clocks 0 = not known. */
+static inline bool t31_fcrop_clock_ok(const u32 w[3], const u32 h[3],
+				      u32 win_w, u32 win_h, u32 clocks)
+{
+	u64 pixels = 0;
+	bool enlarge = false;
+	int ch;
+
+	for (ch = 0; ch < 3; ch++) {
+		if (!w[ch] || !h[ch])
+			continue;
+		enlarge |= w[ch] > win_w || h[ch] > win_h;
+		pixels += (u64)w[ch] * h[ch];
+	}
+	return !enlarge || !clocks || pixels < (u64)clocks * win_h;
+}
+
+/* ISP clocks per sensor line; fps as num << 16 | den; 0 = not known */
+static inline u32 t31_fcrop_line_clocks(u32 isp_hz, u32 fps, u32 total_height)
+{
+	u32 num = fps >> 16, den = fps & 0xffff, lines;
+
+	if (!num || !den || !total_height || total_height > 0xffff)
+		return 0;
+	lines = total_height * num / den;
+	return lines ? isp_hz / lines : 0;
+}
+
 /* Last close: is there a crop window to drop? */
 static inline bool t31_fcrop_release_needed(u32 en, u32 ds0_word8, u32 data_b2e04)
 {

@@ -33,6 +33,25 @@ int main(void)
 					T31_FCROP_UPSCALE_DEFAULT_PCT));
 	assert(t31_fcrop_format_misfit(1, 960, 540, 2560, 1440, 1920, 1080, 0));
 
+	/* openimp #2707: 2.0x also needs the time.  Clocks per sensor line: */
+	assert(t31_fcrop_line_clocks(200000000, 30u << 16 | 1, 1500) == 4444);
+	assert(t31_fcrop_line_clocks(200000000, 25u << 16 | 1, 1350) == 5925);
+	assert(t31_fcrop_line_clocks(200000000, 0, 1500) == 0);
+	assert(t31_fcrop_line_clocks(200000000, 30u << 16 | 1, 0) == 0);
+	{
+		const u32 w4[3] = { 2560, 640, 0 }, h4[3] = { 1440, 360, 0 };
+		const u32 w2[3] = { 1920, 640, 0 }, h2[3] = { 1080, 360, 0 };
+
+		/* 4 MP main + sub from 1280x720 at 30 fps: 5440 of 4444 clocks */
+		assert(!t31_fcrop_clock_ok(w4, h4, 1280, 720, 4444));
+		/* 1080p + sub from 960x540: 4266 of 5925 clocks (ran clean), not with 100 MHz */
+		assert(t31_fcrop_clock_ok(w2, h2, 960, 540, 5925));
+		assert(!t31_fcrop_clock_ok(w2, h2, 960, 540, 2962));
+		/* making smaller always fits, and an unknown clock refuses nothing */
+		assert(t31_fcrop_clock_ok(w2, h2, 2560, 1440, 1));
+		assert(t31_fcrop_clock_ok(w4, h4, 1280, 720, 0));
+	}
+
 	/* running ch0 main 1920x1080 scaled from 2560x1440 */
 	assert(t31_fcrop_chan_fits(1, 0, (1920u << 16) | 1080, 1920, 1080,
 				   1920, 1080, 0, &w, &h) && w == 1920 && h == 1080);

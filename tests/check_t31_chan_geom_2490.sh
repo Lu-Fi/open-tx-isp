@@ -51,5 +51,6 @@ m c 's/dispatch->channel_id != 0 && !t31_fcrop.en/dispatch->channel_id != 0/'
 m c 's/^                     tisp_fcrop_fits_channels(attr/                     0 \&\& tisp_fcrop_fits_channels(attr/'
 m c 's/^                ispcore_attr_words_to_frame_format(format, attr_words);//'
 m c 's/fmt->fcrop_left = a\[9\]/fmt->fcrop_left = a[10]/'
+m c 's/(!t31_fcrop.en \&\& attr_words\[0\]/(0/'
 [ $bad = 0 ] && echo "PASS $n mutants killed"
 exit $bad

@@ -3084,6 +3084,33 @@ MODULE_PARM_DESC(fcrop_upscale_pct, "front crop: allowed MSCA upscale in percent
 
 int tisp_s_fcrop_control(int32_t arg1, int32_t arg2, int32_t arg3, int32_t arg4, int32_t arg5);
 
+/* Has the MSCA the time to enlarge a win_w x win_h window for the running
+ * channels, with channel ch (-1: none) at out_w x out_h?  (openimp #2707,
+ * beyond stock) */
+static bool tisp_fcrop_clock_fits(u32 win_w, u32 win_h, int ch, u32 out_w, u32 out_h)
+{
+    u32 running = system_reg_read(0x9804);
+    u32 w[3] = { 0 }, h[3] = { 0 };
+    u32 clocks = 0;
+    int i;
+
+    for (i = 0; i < 3; i++) {
+        u32 size = running & (1U << i) ? system_reg_read(0x9900 + i * 0x100) : 0;
+
+        w[i] = i == ch ? out_w : size >> 16;
+        h[i] = i == ch ? out_h : size & 0xffff;
+    }
+    if (ourISPdev && ourISPdev->sensor && !IS_ERR_OR_NULL(ourISPdev->cgu_isp))
+        clocks = t31_fcrop_line_clocks(clk_get_rate(ourISPdev->cgu_isp),
+                                       ourISPdev->sensor->video.fps,
+                                       ourISPdev->sensor->attr.total_height);
+    if (t31_fcrop_clock_ok(w, h, win_w, win_h, clocks))
+        return true;
+    pr_warn("T31: window %ux%u for %ux%u + %ux%u + %ux%u: more pixels per sensor line than the %u ISP clocks\n",
+            win_w, win_h, w[0], h[0], w[1], h[1], w[2], h[2], clocks);
+    return false;
+}
+
 /* First eight words of the channel attribute (IMPISPChnAttr as tisp_channel_attr_set gets it); words 8..12 are the front crop (ds0_attr). */
 struct t31_chan_attr_words {
 	int32_t scaler_en, out_w, out_h;
@@ -3184,18 +3211,21 @@ int tisp_channel_attr_set(uint32_t channel_id, void* attr)
          * is refused.  Beyond stock. */
         if (t31_fcrop_format_misfit(a->scaler_en, win_w, win_h, isp_w,
                                     data_b2f34, a->out_w, a->out_h,
-                                    fcrop_upscale_pct)) {
+                                    fcrop_upscale_pct) ||
+            !tisp_fcrop_clock_fits(win_w, win_h, channel_id,
+                                   a->scaler_en ? a->out_w : win_w,
+                                   a->scaler_en ? a->out_h : win_h)) {
             bool isp_crop = t31_fcrop.en &&
                 (uint32_t)win_w == t31_fcrop.width &&
                 (uint32_t)win_h == t31_fcrop.height;
 
             if (!isp_crop && a->scaler_en != 0) {
-                pr_warn("T31: ch%u output %dx%d refused: larger than the frame crop window %dx%d (beyond the 2.0x the MSCA can enlarge)\n",
+                pr_warn("T31: ch%u output %dx%d refused: larger than the MSCA can make of the frame crop window %dx%d\n",
                         channel_id, a->out_w, a->out_h, win_w, win_h);
                 return -EINVAL;
             }
             if (isp_crop) {
-                pr_warn("T31: ch%u output %dx%d does not fit the front crop %ux%u: front crop dropped (beyond the 2.0x the MSCA can enlarge)\n",
+                pr_warn("T31: ch%u output %dx%d does not fit the front crop %ux%u: front crop dropped (more than the MSCA can enlarge)\n",
                         channel_id, a->scaler_en ? a->out_w : isp_w,
                         a->scaler_en ? a->out_h : (int32_t)data_b2f34,
                         t31_fcrop.width, t31_fcrop.height);
@@ -3326,6 +3356,11 @@ int tisp_s_autozoom_control(const uint32_t *req)
         in_h = data_b2f34;
     }
     if (t31_autozoom_attr(cur, req, in_w, in_h, next))
+        return -EINVAL;
+    /* the crop hides how far the scaler enlarges (openimp #2707) */
+    if (next[0] && (!t31_fcrop_axis_ok(in_w, next[1], fcrop_upscale_pct) ||
+                    !t31_fcrop_axis_ok(in_h, next[2], fcrop_upscale_pct) ||
+                    !tisp_fcrop_clock_fits(in_w, in_h, chn, next[1], next[2])))
         return -EINVAL;
     ret = tisp_channel_attr_set(chn, next);
     if (ret)
@@ -3635,7 +3670,7 @@ static int tisp_fcrop_fits_channels(u32 width, u32 height)
             return -EINVAL;
         }
     }
-    return 0;
+    return tisp_fcrop_clock_fits(width, height, -1, 0, 0) ? 0 : -EINVAL;
 }
 
 /**
@@ -3856,7 +3891,11 @@ static int ispcore_pad_event_handle(int32_t* pad_ctx, int32_t ev_id, void* ev_da
                                       format->pix.height, in_width, in_height,
                                       fcrop_upscale_pct) ||
                     (attr_words[8] &&
-                     tisp_fcrop_fits_channels(attr_words[11], attr_words[12]))) {
+                     tisp_fcrop_fits_channels(attr_words[11], attr_words[12])) ||
+                    (!t31_fcrop.en && attr_words[0] &&
+                     !tisp_fcrop_clock_fits(attr_words[8] ? attr_words[11] : in_width,
+                                            attr_words[8] ? attr_words[12] : in_height,
+                                            dispatch->channel_id, attr_words[1], attr_words[2]))) {
                     pr_err("T31: ch%u format refused: %ux%u from %ux%u, scaler %u/%ux%u crop %u/%u,%u %ux%u fcrop %u/%u,%u %ux%u\n",
                            dispatch->channel_id,
                            format->pix.width, format->pix.height,
