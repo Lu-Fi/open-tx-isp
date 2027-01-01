@@ -47,7 +47,7 @@ class Dev(Session):
                 **({0x1331617c + 0x100 * c: empty for c in range(3)} if self.name == 't40' else {})}
 
 
-def strict(extra): return extra is None or 'STOCK_STRICT' in os.environ          # the stock modules break the rules of kmod.py themselves
+def strict(extra): return 'tx_isp_sinfo_driver_add' not in (extra or {}) or 'STOCK_STRICT' in os.environ          # the stock modules break the rules of kmod.py themselves
 
 
 class Streamer:

@@ -195,7 +195,7 @@ class Cam32(Cam):
         for a, v in list(r.items()):
             if isinstance(v, tuple): r[a] = self.rr(a - ISP)
         for a in self.PTR:
-            v = self.rr(a); b = next((v - (b & 0x1fffffff) for t in ('kmalloc', 'dma', 'pages') for b, n in k.res[t].items() if b & 0x1fffffff <= v < (b & 0x1fffffff) + n), None)
+            v = self.rr(a); b = next((v - (b & 0x1fffffff) for t in ('kmalloc', 'dma', 'pages') for b, n in k.res[t].items() if not v & 7 and b & 0x1fffffff <= v < (b & 0x1fffffff) + n), None)
             if b is not None: r[ISP + a] = ('dma', 0, b)
         # lens shading mesh of the T33: the ISP reads it from memory (+0x5078); under the register of the T32 mesh port
         if self.soc == 't33': r[ISP + 0x32024] = zlib.crc32(k.e.uc.mem_read(self.rr(0x5078), 0x6000))

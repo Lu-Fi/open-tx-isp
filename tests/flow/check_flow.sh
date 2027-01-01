@@ -66,22 +66,23 @@ if [ -z "$mut" ]; then
 	[ -z "$bad" ] || red "$bad"
 	echo "$N: ok ($parts)"; exit 0
 fi
-k=0; src=$soc; case $soc in t33) src=t32 ;; t10) src=t20 ;; esac	# built from the driver of the other chip
+k=0; miss=0; no() { echo "$N: RED: $*"; miss=$((miss + 1)); }
+src=$soc; case $soc in t33) src=t32 ;; t10) src=t20 ;; esac	# built from the driver of the other chip
 # columns of mutants.txt: SOC PART | what | file, or - for a kernel call that gets no effect, + for one that is made twice | text | its replacement | what the red line must name
 while IFS='|' read -r who what file find put want; do
 	who="${who% } "; [ "${who%% *}" = "$soc" ] || continue
 	p=${who#* }; p=${p% }; case " $parts " in *" $p "*) ;; *) continue ;; esac
 	if [ "$file" = - ] || [ "$file" = + ]; then
 		how=--drop; [ "$file" = - ] || how=--twice
-		python3 "$H/load.py" "$soc" "$D/k" "$H/params_$soc.txt" $how "$find" > "$D/m.log" 2>&1 && red "mutant survived: $what"
+		python3 "$H/load.py" "$soc" "$D/k" "$H/params_$soc.txt" $how "$find" > "$D/m.log" 2>&1 && { no "mutant survived: $what"; continue; }
 	else
 		rm -rf "$D/drv"; cp -r "$H/../../driver" "$D/drv"
-		python3 "$H/plant.py" "$D/drv/$src/$file" "$find" "$put" || red "mutant does not apply: $what"
-		build "$D/m" "$D/drv" > "$D/m.log" 2>&1 || { tail -3 "$D/m.log"; red "mutant did not build: $what"; }
-		part "$p" "$D/m" > "$D/m.log" 2>&1 && red "mutant survived: $what"
+		python3 "$H/plant.py" "$D/drv/$src/$file" "$find" "$put" || { no "mutant does not apply: $what"; continue; }
+		build "$D/m" "$D/drv" > "$D/m.log" 2>&1 || { tail -3 "$D/m.log"; no "mutant did not build: $what"; continue; }
+		part "$p" "$D/m" > "$D/m.log" 2>&1 && { no "mutant survived: $what"; continue; }
 	fi
-	grep -qE "$want" "$D/m.log" || { tail -5 "$D/m.log"; red "mutant noticed for another reason: $what"; }
+	grep -qE "$want" "$D/m.log" || { tail -5 "$D/m.log"; no "mutant noticed for another reason: $what"; continue; }
 	k=$((k + 1)); echo "$N: noticed: $what ($(grep -m1 -E "$want" "$D/m.log" | cut -c1-110))"
 done < "${FLOW_MUTANTS:-$H/mutants.txt}"
 [ $k -gt 0 ] || red "mutants.txt has no row for $soc $parts"
-echo "$N: $k planted faults noticed"
+echo "$N: $k planted faults noticed, $miss not"; [ $miss = 0 ]

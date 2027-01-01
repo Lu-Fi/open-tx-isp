@@ -77,7 +77,7 @@ def main():
         if k.pending: bad.append('load %d: %d work items still queued after the exit' % (i, len(k.pending)))
         on = [k.clkname.get(a, hex(a)) for a, v in k.clk_on.items() if v > 0]
         if on: bad.append('load %d: clocks still on after the exit: %s' % (i, on))
-        if k.fault: bad.append('load %d: %s' % (i, k.fault))
+        if k.fault: bad += ['load %d: %s' % (i, x) for x in k.faults()]
         runs.append((took, [x for x in k.log if x[0] != 'printk'], sorted({v for v in took})))
         k.res.clear(); k.pending.clear()
     if runs[0][:2] != runs[1][:2]: bad.append('second load differs from the first: %s / %s' % (runs[0][:2], runs[1][:2]))

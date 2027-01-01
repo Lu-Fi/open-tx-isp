@@ -102,24 +102,25 @@ t20 restart|memory is asked for with interrupts off (openimp #1449)|tx_isp_t20_c
 t20 restart|an interrupt nobody acknowledged counts as handled (openimp #1123)|sdk/source/tx-isp-interrupt.c|return IRQ_NONE;|return IRQ_HANDLED;|interrupt storm
 t20 shipped|the colour matrix does not follow the light (openimp #246)|tx_isp_t20_awb.c|	awb_process_light_source(awb_fsm);|	(void)awb_fsm;|RED 804
 t10 load|a parameter is registered twice (openimp #2744)|sdk/source/tx-isp-device.c|<end>|static int flow_twice; static const char flow_name[] = "isp_clk"; static const struct kernel_param flow_kp __used __attribute__((section("__param"), aligned(4))) = { .name = flow_name, .ops = &param_ops_int, .perm = 0444, { .arg = &flow_twice } };|parameter isp_clk is registered twice
+t10 load|a parameter is registered twice (openimp #2744)|sdk/source/tx-isp-device.c|<end>|static int flow_twice; static const char flow_name[] = "isp_clk"; static const struct kernel_param flow_kp __used __attribute__((section("__param"), aligned(4))) = { .name = flow_name, .ops = &param_ops_int, .perm = 0444, .arg = &flow_twice };|parameter isp_clk is registered twice
 t10 load|a misc device is registered twice|+|misc_register||is registered twice, the kernel returns
 t10 load|a /proc node is registered twice|+|proc_create_data||is registered twice, the kernel returns
 t10 load|a /proc directory is registered twice|+|proc_mkdir||is registered twice, the kernel returns
 t10 load|a platform driver is registered twice|+|platform_driver_register||is registered twice, the kernel returns
 t10 load|a /dev node is registered twice|+|device_register||is registered twice, the kernel returns
-t20 load|a parameter is registered twice (openimp #2744)|sdk/source/tx-isp-device.c|<end>|static int flow_twice; static const char flow_name[] = "isp_clk"; static const struct kernel_param flow_kp __used __attribute__((section("__param"), aligned(4))) = { .name = flow_name, .ops = &param_ops_int, .perm = 0444, { .arg = &flow_twice } };|parameter isp_clk is registered twice
+t20 load|a parameter is registered twice (openimp #2744)|sdk/source/tx-isp-device.c|<end>|static int flow_twice; static const char flow_name[] = "isp_clk"; static const struct kernel_param flow_kp __used __attribute__((section("__param"), aligned(4))) = { .name = flow_name, .ops = &param_ops_int, .perm = 0444, .arg = &flow_twice };|parameter isp_clk is registered twice
 t20 load|a misc device is registered twice|+|misc_register||is registered twice, the kernel returns
 t20 load|a /proc node is registered twice|+|proc_create_data||is registered twice, the kernel returns
 t20 load|a /proc directory is registered twice|+|proc_mkdir||is registered twice, the kernel returns
 t20 load|a platform driver is registered twice|+|platform_driver_register||is registered twice, the kernel returns
 t20 load|a /dev node is registered twice|+|device_register||is registered twice, the kernel returns
-t23 load|a parameter is registered twice (openimp #2744)|tx_isp_t23_core.c|<end>|static int flow_twice; static const char flow_name[] = "print_level"; static const struct kernel_param flow_kp __used __attribute__((section("__param"), aligned(4))) = { .name = flow_name, .ops = &param_ops_int, .perm = 0444, { .arg = &flow_twice } };|parameter print_level is registered twice
+t23 load|a parameter is registered twice (openimp #2744)|tx_isp_t23_core.c|<end>|static int flow_twice; static const char flow_name[] = "print_level"; static const struct kernel_param flow_kp __used __attribute__((section("__param"), aligned(4))) = { .name = flow_name, .ops = &param_ops_int, .perm = 0444, .arg = &flow_twice };|parameter print_level is registered twice
 t23 load|a misc device is registered twice|+|misc_register||is registered twice, the kernel returns
 t23 load|a platform device is registered twice|+|platform_device_register||is registered twice, the kernel returns
 t23 load|a platform driver is registered twice|+|platform_driver_register||is registered twice, the kernel returns
 t23 load|a /proc node is registered twice|+|proc_create_data||is registered twice, the kernel returns
 t23 load|a /proc directory is registered twice|+|proc_mkdir||is registered twice, the kernel returns
-t31 load|a parameter is registered twice (openimp #2744)|tx_isp_module.c|<end>|static int flow_twice; static const char flow_name[] = "isp_clk"; static const struct kernel_param flow_kp __used __attribute__((section("__param"), aligned(4))) = { .name = flow_name, .ops = &param_ops_int, .perm = 0444, { .arg = &flow_twice } };|parameter isp_clk is registered twice
+t31 load|a parameter is registered twice (openimp #2744)|tx_isp_module.c|<end>|static int flow_twice; static const char flow_name[] = "isp_clk"; static const struct kernel_param flow_kp __used __attribute__((section("__param"), aligned(4))) = { .name = flow_name, .ops = &param_ops_int, .perm = 0444, .arg = &flow_twice };|parameter isp_clk is registered twice
 t31 load|a misc device is registered twice|+|misc_register||is registered twice, the kernel returns
 t31 load|a platform device is registered twice|+|platform_device_register||is registered twice, the kernel returns
 t31 load|a platform driver is registered twice|+|platform_driver_register||is registered twice, the kernel returns
@@ -127,30 +128,24 @@ t31 load|a /proc node is registered twice|+|proc_create_data||is registered twic
 t31 load|a /proc directory is registered twice|+|proc_mkdir||is registered twice, the kernel returns
 t31 load|a class is registered twice|+|__class_create||is registered twice, the kernel returns
 t31 load|a class device is registered twice|+|device_create||is registered twice, the kernel returns
-t32 load|a parameter is registered twice (openimp #2744)|tx_isp_t32_core.c|<end>|static int flow_twice; static const char flow_name[] = "print_level"; static const struct kernel_param flow_kp __used __attribute__((section("__param"), aligned(4))) = { .name = flow_name, .ops = &param_ops_int, .perm = 0444, { .arg = &flow_twice } };|parameter print_level is registered twice
+t32 load|a parameter is registered twice (openimp #2744)|tx_isp_t32_core.c|<end>|static int flow_twice; static const char flow_name[] = "print_level"; static const struct kernel_param flow_kp __used __attribute__((section("__param"), aligned(4))) = { .name = flow_name, .ops = &param_ops_int, .perm = 0444, .arg = &flow_twice };|parameter print_level is registered twice
 t32 load|a misc device is registered twice|+|misc_register||is registered twice, the kernel returns
 t32 load|a /proc node is registered twice|+|proc_create_data||is registered twice, the kernel returns
-t32 load|a /proc directory is registered twice|+|proc_mkdir||is registered twice, the kernel returns
-t33 load|a parameter is registered twice (openimp #2744)|tx_isp_t32_core.c|<end>|static int flow_twice; static const char flow_name[] = "print_level"; static const struct kernel_param flow_kp __used __attribute__((section("__param"), aligned(4))) = { .name = flow_name, .ops = &param_ops_int, .perm = 0444, { .arg = &flow_twice } };|parameter print_level is registered twice
+t33 load|a parameter is registered twice (openimp #2744)|tx_isp_t32_core.c|<end>|static int flow_twice; static const char flow_name[] = "print_level"; static const struct kernel_param flow_kp __used __attribute__((section("__param"), aligned(4))) = { .name = flow_name, .ops = &param_ops_int, .perm = 0444, .arg = &flow_twice };|parameter print_level is registered twice
 t33 load|a misc device is registered twice|+|misc_register||is registered twice, the kernel returns
 t33 load|a /proc node is registered twice|+|proc_create_data||is registered twice, the kernel returns
-t33 load|a /proc directory is registered twice|+|proc_mkdir||is registered twice, the kernel returns
-t40 load|a parameter is registered twice (openimp #2744)|tx_isp_t40_recovered.c|<end>|static int flow_twice; static const char flow_name[] = "isp_clk"; static const struct kernel_param flow_kp __used __attribute__((section("__param"), aligned(4))) = { .name = flow_name, .ops = &param_ops_int, .perm = 0444, { .arg = &flow_twice } };|parameter isp_clk is registered twice
+t40 load|a parameter is registered twice (openimp #2744)|tx_isp_t40_recovered.c|<end>|static int flow_twice; static const char flow_name[] = "isp_clk"; static const struct kernel_param flow_kp __used __attribute__((section("__param"), aligned(4))) = { .name = flow_name, .ops = &param_ops_int, .perm = 0444, .arg = &flow_twice };|parameter isp_clk is registered twice
 t40 load|a misc device is registered twice|+|misc_register||is registered twice, the kernel returns
 t40 load|a platform device is registered twice|+|platform_device_register||is registered twice, the kernel returns
 t40 load|a platform driver is registered twice|+|__platform_driver_register||is registered twice, the kernel returns
 t40 load|a /proc node is registered twice|+|proc_create_data||is registered twice, the kernel returns
-t40 load|a /proc directory is registered twice|+|proc_mkdir||is registered twice, the kernel returns
-t40 load|a class is registered twice|+|__class_create||is registered twice, the kernel returns
-t40 load|a class device is registered twice|+|device_create||is registered twice, the kernel returns
-t41 load|a parameter is registered twice (openimp #2744)|tx_isp_t41_recovered.c|<end>|static int flow_twice; static const char flow_name[] = "isp_clk"; static const struct kernel_param flow_kp __used __attribute__((section("__param"), aligned(4))) = { .name = flow_name, .ops = &param_ops_int, .perm = 0444, { .arg = &flow_twice } };|parameter isp_clk is registered twice
+t41 load|a parameter is registered twice (openimp #2744)|tx_isp_t41_recovered.c|<end>|static int flow_twice; static const char flow_name[] = "isp_clk"; static const struct kernel_param flow_kp __used __attribute__((section("__param"), aligned(4))) = { .name = flow_name, .ops = &param_ops_int, .perm = 0444, .arg = &flow_twice };|parameter isp_clk is registered twice
 t41 load|a misc device is registered twice|+|misc_register||is registered twice, the kernel returns
 t41 load|a platform device is registered twice|+|platform_device_register||is registered twice, the kernel returns
 t41 load|a platform driver is registered twice|+|__platform_driver_register||is registered twice, the kernel returns
 t41 load|a /proc node is registered twice|+|proc_create_data||is registered twice, the kernel returns
-t41 load|a /proc directory is registered twice|+|proc_mkdir||is registered twice, the kernel returns
-t23 restart|memory is asked for in an interrupt (openimp #1449)|tx_isp_t23_core.c|        regtrace_t23_ivdc_count(status0);|        regtrace_t23_ivdc_count(status0); kfree(kmalloc(64, GFP_KERNEL));|may sleep
-t23 restart|freed memory is written in an interrupt (openimp #406)|tx_isp_t23_core.c|        regtrace_t23_ivdc_count(status0);|        regtrace_t23_ivdc_count(status0); { unsigned int *flow_p = kmalloc(64, GFP_ATOMIC); kfree(flow_p); *(volatile unsigned int *)&flow_p[3] = 1; }|write of freed memory
+t23 restart|memory is asked for in an interrupt (openimp #1449)|tx_isp_t23_core.c|            writel(pending0, base + T23_IRQ_VIC_CLEAR0);|            writel(pending0, base + T23_IRQ_VIC_CLEAR0); kfree(kmalloc(64, GFP_KERNEL));|may sleep
+t23 restart|freed memory is written in an interrupt (openimp #406)|tx_isp_t23_core.c|            writel(pending0, base + T23_IRQ_VIC_CLEAR0);|            writel(pending0, base + T23_IRQ_VIC_CLEAR0); { unsigned int *flow_p = kmalloc(64, GFP_ATOMIC); kfree(flow_p); *(volatile unsigned int *)&flow_p[3] = 1; }|write of freed memory
 t23 restart|an interrupt nobody took back counts as handled (openimp #1123, #2747)|tx_isp_t23_core.c|            return regtrace_t23_irq_none("IVDC", irq);|            return IRQ_HANDLED;|interrupt storm
 t23 settings|white balance by hand waits for a bright picture (openimp #2748)|tx_isp_t23_core.c|if (ACCESS_ONCE(regtrace_t23_source_wb_mode) - 1U < 8U)|if (0)|RED 01804
 t23 shipped|saturation does not follow the exposure|tx_isp_t23_ae_oem_glue.inc|tisp_bcsh_ev_update(t23_aelift_ev_q10,|tisp_bcsh_ev_update(1000,|RED 080

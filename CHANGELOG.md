@@ -44,7 +44,7 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - New part "settings": exposure, gain limits, white balance and picture controls by hand, and light without any white, against the stock module.
 - New part "shipped": the module parameters and switches of the image, judged by the values that are reached.
 - All ten chips: a module parameter, /proc node, device or class that is registered twice is refused as the kernel does it, and the test is red (openimp #2744).
-- T31, T40, T41: an interrupt handler that finds no source says so (IRQ_NONE), so a line that stays up no longer hangs the CPU (openimp #2747). Beyond stock.
+- T31, T40, T41, T32 / T33 (IVDC): an interrupt handler that finds no source says so (IRQ_NONE), so a line that stays up no longer hangs the CPU (openimp #2747). Beyond stock.
 - T23: white balance set by hand is written at once, also while the picture is black (openimp #2748).
 - Tested in the emulator against the stock modules; no camera.
 

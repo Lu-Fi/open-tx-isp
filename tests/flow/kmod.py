@@ -111,7 +111,7 @@ dev_err dev_warn dev_info _dev_info jz_flush_cache_all __flush_cache_all flush_c
 mark_page_accessed autoremove_wake_function kernel_mxu_begin_partial kernel_mxu_end remap_pfn_range io_remap_pfn_range set_current_state trace_hardirqs_on trace_hardirqs_off'''.split()
 
 
-# functions that may sleep -> number of the argument with the allocation flags (then only with __GFP_WAIT, 0x10), or None
+# functions that may sleep -> number of the argument with the allocation flags (then only with the flag WAITS), or None
 SLEEPS = dict.fromkeys('''mutex_lock mutex_lock_nested mutex_lock_interruptible mutex_lock_killable msleep usleep_range schedule schedule_timeout down down_interruptible down_timeout
 down_read down_write wait_for_completion wait_for_completion_timeout wait_for_completion_interruptible_timeout vmalloc vzalloc kthread_stop free_irq synchronize_irq disable_irq
 cancel_work_sync flush_work request_firmware filp_open vfs_read vfs_write i2c_transfer cancel_delayed_work_sync flush_delayed_work flush_workqueue destroy_workqueue
@@ -128,6 +128,7 @@ class Kernel:
 
     def __init__(self, path, offs, name='ours', max_insns=80_000_000, extra=None, strict=None):
         if strict is not None: self.STRICT = strict
+        self.WAITS = 0x400000 if name in ('t32', 't33', 't40', 't41') else 0x10          # __GFP_DIRECT_RECLAIM of kernel 4.4, __GFP_WAIT of 3.10
         if not os.path.isfile(path): raise Missing(path)
         self.o = offs; self.name = name; self.log = []; self.unknown = collections.Counter()
         self.e = e = Kseg0(path, max_insns=max_insns, count_insns=False)
@@ -245,7 +246,7 @@ class Kernel:
         sleeps, gfp = n in SLEEPS, SLEEPS.get(n)
 
         def h(emu):
-            if sleeps and self.STRICT and (gfp is None or emu.get_reg(ARGS[gfp]) & 0x10): self.atomic(n)
+            if sleeps and self.STRICT and (gfp is None or emu.get_reg(ARGS[gfp]) & self.WAITS): self.atomic(n)
             r = f(*[emu.get_reg(x) for x in ARGS])
             if isinstance(r, tuple) and r and r[0] == 'jump':
                 for x, v in zip(ARGS, r[2:]): emu.uc.reg_write(x, v & M)
