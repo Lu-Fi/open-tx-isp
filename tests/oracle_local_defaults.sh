@@ -9,6 +9,8 @@ _odef T23_KBUILD_CMD "$_old/delift-ref/tplink_tapo_c500-g1128-192.168.10.23/buil
 _odef T40_OEM_KO "$_old/audit/delift/vendor-ko/tx-isp-t40.ko"
 _odef T40_KBUILD_CMD "$_old/delift-ref/eufy_t8416_t40xp_sc830_aic8800d40-b1255-192.168.10.184/build/open-tx-isp-ea29fe5af271b3c969ad7fa289b26ddb7180eae3/driver/t40/.tx_isp_t40_recovered.o.cmd"
 _odef T23_FLOW_KIT "$_old/flow-kit/t23"
+_odef T32_FLOW_KIT "$_old/flow-kit/t32"
+_odef T33_FLOW_KIT "$_old/flow-kit/t33"
 _odef T40_FLOW_KIT "$_old/flow-kit/t40"
 _odef T41_FLOW_KIT "$_old/flow-kit/t41"
 unset _old

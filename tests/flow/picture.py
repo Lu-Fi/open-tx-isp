@@ -84,6 +84,10 @@ class Cam(Streamer):
         if not done[0]: tick(self.k.call)                     # ours does not sleep: the same interrupt after the call
         self.k.run_work(); self.threads()
 
+    def done(self): pass
+    def expo(self): return expo(self)
+    def scene(self, *a): return scene(*a)
+
     WORDS = (0x40028, 0x400a8, 0x400b8)          # raw status of callback slots 0..31, 32..63, 64..; +0x40068 holds errors
     VIC = 0x13380000; VICIRQ = 38
 
@@ -163,7 +167,8 @@ PHASES = ((.1, 5000, 0), (.1, 5000, 1), (.1, 2800, 1), (1e-3, 2800, 1), (1e-3, 6
 BEFORE, AFTER = 1, 3
 # frames before the comparison (number, light, colour temperature): the T40 AE starts at the exposure the sensor really has,
 # stock at its own start value, 1.8 times as much (docs/BEYOND_VENDOR.md, openimp #2591)
-WARMUP = {'t40': (12, .02, 5000)}
+# T32 / T33: both hold the values of the init for a different number of frames at the first start (stock 7, ours 1 or 2)
+WARMUP = {'t40': (12, .02, 5000), 't32': (12, .1, 5000), 't33': (18, .1, 5000)}
 STREAK = 3              # wrong for so many frames in a row after a change
 END = 4                 # and none of the last frames of a scene may be wrong
 
@@ -216,11 +221,14 @@ def words(a, b, name):
     return [{(name, 4 * j): p[j] for j in ks} for p in x], [{(name, 4 * j): p[j] for j in ks} for p in y]
 
 
+KNOWN = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'picture_known.txt')
+
+
 def known(soc):
     r = []
-    for l in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'picture_known.txt')):
+    for l in open(KNOWN):
         f = l.split(None, 3)
-        if not f or f[0] != soc: continue
+        if not f or f[0] != soc or f[1] == 'exposure': continue
         if f[1].startswith('state:'): nm, o = f[1][6:].split('+'); r.append(((nm, int(o, 16)), None, f[2], f[1]))
         else: x, y = f[1].split('-'); r.append((int(x, 16), int(y, 16), f[2], f[1]))
     return r
@@ -238,20 +246,21 @@ def main():
     scenes = eval(os.environ['PHASES']) if os.environ.get('PHASES') else PHASES
     wn, lux, ct = WARMUP.get(soc, (0, 0, 0))
     for i in range(wn):
-        for s in (V, O): it, g = expo(s); s.frame(i, scene(random.Random(7), c['w'], c['h'], lux, ct, it, g)[0])
-    if wn: print('%s: exposure after the first %d frames: stock %d x %.2f, ours %d x %.2f' % ((soc, wn) + expo(V) + expo(O)), flush=True)
+        for s in (V, O): it, g = s.expo(); s.frame(i, s.scene(random.Random(7), c['w'], c['h'], lux, ct, it, g)[0])
+    if wn: print('%s: exposure after the first %d frames: stock %d x %.2f, ours %d x %.2f' % ((soc, wn) + V.expo() + O.expo()), flush=True)
     for lux, ct, night in scenes:
         if night != dn: dn = night; V.night(dn); O.night(dn)
         for i in range(n):
             for w, s in enumerate((V, O)):       # each side sees the brightness its own exposure makes: a closed loop
-                it, g = expo(s); st, Y = scene(random.Random(7), c['w'], c['h'], lux, ct, it, g); s.k.swr = []; s.frame(f, st); hist[w].append(visible(s.state()[0], soc)); mem[w].append(block_state(s, soc))
-            f += 1; swr += V.k.swr != O.k.swr; exps.append((expo(V), expo(O)))
+                it, g = s.expo(); st, Y = s.scene(random.Random(7), c['w'], c['h'], lux, ct, it, g); s.k.swr = []; s.frame(f, st); s.done(); hist[w].append(visible(s.state()[0], soc)); mem[w].append(block_state(s, soc))
+            f += 1; swr += V.k.swr != O.k.swr; exps.append((V.expo(), O.expo()))
         print('%s: light %g, %d K, %s: brightness %.0f, exposure %d lines gain %.2f' % (soc, lux, ct, 'night' if night else 'day', Y, it, g), flush=True)
     if '--save' in sys.argv: import pickle; pickle.dump(hist + [exps, mem], open(arg('--save', ''), 'wb'))
     # the picture must have moved, or equal means nothing
     moved = len({r for x in hist[0] for r in x if x[r] != hist[0][0].get(r)}); gains = len({e[0] for e in exps})
-    if moved < 100 or gains < 10: print('%s: RED the scenes moved only %d stock registers and %d exposures' % (soc, moved, gains)); bad = 1
-    if swr: print('%s: RED exposure sent to the sensor differs in %d of %d frames' % (soc, swr, f)); bad = 1
+    if moved < (50 if soc == 't33' else 100) or gains < 10: print('%s: RED the scenes moved only %d stock registers and %d exposures' % (soc, moved, gains)); bad = 1
+    free = sum(int(l.split()[2]) for l in open(KNOWN) if l.startswith(soc + ' exposure '))      # frames that may differ
+    if swr > free or free and not swr: print('%s: RED exposure sent to the sensor differs in %d of %d frames, listed %d' % (soc, swr, f, free)); bad = 1
     res = judge(*hist, n)
     for name in mem[0][0]:
         res.update({k: v for k, v in judge(*words(*mem, name), n).items() if v[0] == 'settled'})

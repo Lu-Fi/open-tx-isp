@@ -21,6 +21,7 @@ ISPPHYS, ISPSZ = 0x13300000, 0x00100000
 ko_emu.BASE = 0x08000000                       # the module sits below the registers
 DATA = 0x8e200000                              # kernel data symbols a module reads
 KSTACK = 0x8e100000
+NATIVE = 0x8e2f0000
 s32 = lambda v: v - (1 << 32) if v & 0x80000000 else v
 
 
@@ -46,7 +47,10 @@ class Kseg0(KoEmu):
         self.uc.reg_write(r, v)
     jump = 0
 
+    native = {}         # kernel function -> address of MIPS code in NATIVE (cam32.py): much faster than a call of a Python model
+
     def _stub(self, name):
+        if name in self.native: return self.native[name]
         if name not in KDATA: return KoEmu._stub(self, name)
         self.kdata = getattr(self, 'kdata', {})
         if name == 'mips_dma_map_ops':       # struct dma_map_ops *: alloc, free, then everything that only touches caches
@@ -105,6 +109,7 @@ class Kernel:
         self.e = e = Kseg0(path, max_insns=max_insns, count_insns=False)
         uc = e.uc
         for a, n in ((ARENA & 0x1fffffff, ARENA_SZ), (IOPHYS, IOSZ), (0x0e000000, 0x300000), (RMEM, RMEMSZ)): uc.mem_map(a, n)
+        if e.native: e.write(NATIVE, e.code)
         self.img = [(b, bytes(uc.mem_read(b, e.elf.get_section(i)['sh_size']))) for i, b in e.secbase.items()
                     if e.elf.get_section(i)['sh_flags'] & 1 and e.elf.get_section(i)['sh_size']]
         self._models()

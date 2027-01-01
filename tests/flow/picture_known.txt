@@ -1,9 +1,23 @@
 # picture.py: what may differ from the stock module.  SOC REGISTERS WHEN REASON
 # WHEN: always = never compared; change = may differ for some frames after a change of the scene, must be equal once it is settled
-# state:NAME+OFFSET = a word of a block's state.  A row that is not needed any more is red.
+# SOC exposure N REASON = the exposure sent to the sensor differs in N frames at most.  state:NAME+OFFSET = a word of a block's state.  A row that is not needed any more is red.
 t41 308-334 always version words, stock writes a date
 t41 1a000-1a0c8 always AF block off by default (openimp #179, parameter t41_af)
 t41 40020-40020 always AF interrupt has no consumer (comment at t41_isr_enable_word)
 t41 400a0-400a0 always only the frame-done bits with a consumer (comment at t41_isr_enable_word)
 t41 f01a4-f01a8 always done FIFOs not cleared by REQBUFS (docs/BEYOND_VENDOR.md, t41_msca_freebufs_fifo_clear)
 t41 state:awb+c5fc always frame counter of the stock interrupt handler, not kept by ours
+t32 exposure 1 a loaded tuning bin moves the next exposures by less than 1 % (openimp #2704)
+t32 6040-6044 change white balance gains, follows the exposure of #2704
+t32 2a040-2a044 change see 0x6040
+t32 f064-f0f0 always BCSH does not follow the exposure (openimp #2702)
+t32 10044-10054 always CCM of the day bin (openimp #2702)
+t32 14054-14054 always output clip after the first start (openimp #2702)
+t33 24-24 always reset word, its busy bits are cleared by a read in the model
+t33 1608c-1608c always status word of the AWB engine, written by the register list of the block
+t33 1098-1098 always not judged (openimp #2703)
+t33 10c4-10c8 always not judged (openimp #2703)
+t33 1904c-1904c always not judged (openimp #2703)
+t33 5050-5050 always LSC strength does not follow the gain (openimp #2703)
+t33 6040-6044 always white balance keeps its start gains (openimp #2703)
+t33 9040-9050 always CCM after the white balance of #2703

@@ -7,11 +7,11 @@
 # Everything from outside the repository comes from one directory, <SOC>_FLOW_KIT (make_kit.sh).  Without it the test is red:
 # there is no SKIP, a run without its inputs has not tested anything.
 # --mutate: the faults of mutants.txt are planted one by one and each has to be noticed (own target, not part of the check).
-# FLOW_DIR = keep the builds there.
+# FLOW_DIR = keep the builds there.  FLOW_MUTANTS = another list.
 set -u
 soc=${1:?soc}; shift; mut=; [ "${1:-}" = --mutate ] && { mut=1; shift; }; 
-case $soc in t41) all="load restart picture" ;; *) all="load restart" ;; esac	# picture: T40 and T23 are not finished (openimp #2682)
-parts=${*:-$all}
+case $soc in t41|t32|t33) all="load restart picture" ;; *) all="load restart" ;; esac	# picture: T40 and T23 are not finished (openimp #2682)
+parts=${*:-$all}; case $soc in t32|t33) frames="--frames 12" ;; *) frames= ;; esac
 N=flow_$soc; H=$(cd "$(dirname "$0")" && pwd); D=${FLOW_DIR:-}; U=$(echo "$soc" | tr a-z A-Z)
 [ -n "$D" ] || { D=$(mktemp -d "${TMPDIR:-/tmp}/flow.XXXXXX") || exit 1; trap 'rm -rf "$D"' EXIT; }
 red() { echo "$N: RED: $*"; exit 1; }
@@ -24,6 +24,8 @@ case $soc in		# parameters of the images (package/open-tx-isp, board configs)
 t23) fw="direct_mode=0 isp_memopt=1 print_level=1 fast_start=1" ;;
 t40) fw="isp_clk=300000000 print_level=1" ;;
 t41) fw="clk_name=vpll isp_clk=300000000 clka_name=sclka isp_clka=550000000 clks_name=sclka isp_clks=550000000 direct_mode=0 tx_isp_bringup_level=3" ;;
+t32) fw="print_level=1 clk_name=sclka clks_name=sclka clka_name=sclka clkv_name=sclka isp_clk=300000000 isp_clka=600000000 isp_clks=600000000 isp_clkv=600000000" ;;
+t33) fw="isp_memopt=1 print_level=1 clk_name=mpll isp_clk=325000000 clkv_name=mpll isp_clkv=325000000 direct_mode=1 ivdc_mem_line=1080 ivdc_threshold_line=800 isp_memopt=1500" ;;
 *) red "no flow test for $soc yet" ;;
 esac
 build() { "$H/build_ko.sh" "$soc" "$@" && sh "$H/link_sensor.sh" "$1" "$kit/sensor.ko"; }	# DIR [driver tree]
@@ -34,20 +36,22 @@ part() {	# PART DIR
 			python3 "$H/load.py" "$soc" "$2" "$H/params_$soc.txt" --known "$H/known.txt" &&
 			python3 "$H/load.py" "$soc" "$2" "$H/params_$soc.txt" --known "$H/known.txt" --opts "$fw" ;;
 	restart) python3 "$H/restart.py" "$soc" "$2" "$kit/sensor.bin" ;;
-	picture) python3 "$H/picture.py" "$soc" "$D/stock" "$2" "$kit/sensor.bin" ;;
+	picture) python3 "$H/picture.py" "$soc" "$D/stock" "$2" "$kit/sensor.bin" $frames ;;
 	*) red "no part $1" ;;
 	esac
 }
 build "$D/k" || red "see the lines above"
-mkdir -p "$D/stock" && cp "$kit/stock.ko" "$D/stock/tx-isp.o" && cp "$D/k/cross" "$D/k/offs.txt" "$D/stock/" &&
-	sh "$H/link_sensor.sh" "$D/stock" "$kit/sensor.ko" || red "the stock module does not link with the sensor driver"
+offs=$D/k/offs.txt sen=$kit/sensor.ko	# T32: the stock module is built for another kernel than ours
+[ "$soc" != t32 ] || { offs=$kit/stock-offs.txt sen=$kit/stock-sensor.ko; for f in "$offs" "$sen" "$kit/sensor-night.bin"; do [ -s "$f" ] || red "INPUT MISSING: $f"; done; }
+mkdir -p "$D/stock" && cp "$kit/stock.ko" "$D/stock/tx-isp.o" && cp "$D/k/cross" "$D/stock/" && cp "$offs" "$D/stock/offs.txt" &&
+	sh "$H/link_sensor.sh" "$D/stock" "$sen" || red "the stock module does not link with the sensor driver"
 if [ -z "$mut" ]; then
 	bad=
 	for p in $parts; do part "$p" "$D/k" || bad="$bad $p"; done
 	[ -z "$bad" ] || red "$bad"
 	echo "$N: ok ($parts)"; exit 0
 fi
-k=0
+k=0; src=$soc; [ "$soc" != t33 ] || src=t32	# the T33 module is built from driver/t32
 # columns of mutants.txt: SOC PART | what | file, or - for a kernel call that gets no effect | text | its replacement | what the red line must name
 while IFS='|' read -r who what file find put want; do
 	who="${who% } "; [ "${who%% *}" = "$soc" ] || continue
@@ -56,12 +60,12 @@ while IFS='|' read -r who what file find put want; do
 		python3 "$H/load.py" "$soc" "$D/k" "$H/params_$soc.txt" --drop "$find" > "$D/m.log" 2>&1 && red "mutant survived: $what"
 	else
 		rm -rf "$D/drv"; cp -r "$H/../../driver" "$D/drv"
-		python3 "$H/plant.py" "$D/drv/$soc/$file" "$find" "$put" || red "mutant does not apply: $what"
+		python3 "$H/plant.py" "$D/drv/$src/$file" "$find" "$put" || red "mutant does not apply: $what"
 		build "$D/m" "$D/drv" > "$D/m.log" 2>&1 || { tail -3 "$D/m.log"; red "mutant did not build: $what"; }
 		part "$p" "$D/m" > "$D/m.log" 2>&1 && red "mutant survived: $what"
 	fi
 	grep -qE "$want" "$D/m.log" || { tail -5 "$D/m.log"; red "mutant noticed for another reason: $what"; }
 	k=$((k + 1)); echo "$N: noticed: $what ($(grep -m1 -E "$want" "$D/m.log" | cut -c1-110))"
-done < "$H/mutants.txt"
+done < "${FLOW_MUTANTS:-$H/mutants.txt}"
 [ $k -gt 0 ] || red "mutants.txt has no row for $soc $parts"
 echo "$N: $k planted faults noticed"
