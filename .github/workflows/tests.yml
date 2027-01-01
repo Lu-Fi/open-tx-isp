@@ -1,0 +1,72 @@
+# Host tests on a clean machine, without vendor files. Reports only, blocks nothing.
+# No secrets, no cache, no artifact, no submodule (it holds vendor archives and tuning bins).
+name: tests
+
+on:
+  push:
+    branches: [next, 'claude/**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/next' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  host-tests:
+    # a pull request from our own branch: its push has run already
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    # a red branch is no failed run (no mail): the result is in the commit status; next and pull requests fail normally
+    continue-on-error: ${{ github.event_name == 'push' && github.ref != 'refs/heads/next' }}
+    outputs:
+      state: ${{ steps.result.outputs.state }}
+      text: ${{ steps.result.outputs.text }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    container:
+      image: fedora:45   # gcc 16; the gcc 13 of Ubuntu 24.04 rejects some tests
+      options: --security-opt seccomp=unconfined   # setarch -R in flicker_plus_oracle
+    steps:
+      - name: packages
+        run: |
+          dnf -y -q install --setopt=install_weak_deps=False make gcc gcc-c++ git python3 python3-pip file bc patch perl \
+            binutils diffutils findutils which gawk util-linux zlib-devel
+          python3 -m pip install -q unicorn==2.1.4 pyelftools==0.33
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with:
+          persist-credentials: false
+      - name: history (some tests read old commits, two of them outside next)
+        run: |
+          git config --global --add safe.directory "$PWD"
+          git fetch -q --unshallow origin "$GITHUB_SHA" c3c84b76677e3e32bbba4e5a7845b1492a81de33 90ea4c647210de7a0badbfdf6588149a9cc173da
+      - name: tests
+        run: make -C tests check-par CHECK_JOBS=4 > /tmp/check.log 2>&1 || true
+      - name: result
+        id: result
+        if: always()
+        run: bash tests/ci_result.sh /tmp/check.log tests/ci_needs_vendor.txt   # writes state and text; none = error
+
+  # own job, so that no repository code runs with the write right
+  status:
+    needs: host-tests
+    if: ${{ !cancelled() && github.event_name == 'push' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+    steps:
+      - name: commit status host-tests (state error = the tests did not get to a result)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATE: ${{ needs.host-tests.outputs.state || 'error' }}
+          TEXT: ${{ needs.host-tests.outputs.text || 'no result' }}
+        run: |
+          gh api --silent "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f context=host-tests -f state="$STATE" \
+            -f description="$TEXT" -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

@@ -62,6 +62,8 @@ def main():
             for extra in ("build_local.sh",):
                 if os.path.exists(os.path.join(here, "..", extra)):
                     shutil.copy(os.path.join(here, "..", extra), w)
+            if os.path.isdir(os.path.join(here, "..", ".github")):
+                shutil.copytree(os.path.join(here, "..", ".github"), os.path.join(w, ".github"))
             open(os.path.join(t, "check_zz_unwired_1918.sh"), "w").write("#!/bin/sh\nexit 0\n")
             if verdict(t, True) != 1:
                 print("check_tests_wired_1918: MUTANT SURVIVED: a new unwired check script passes")

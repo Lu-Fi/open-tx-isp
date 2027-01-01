@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2027-01-01: tests: the fast tests also run on GitHub
+
+- `.github/workflows/tests.yml` runs `make -C tests check-par` on every push to `next` and `claude/**` and on pull requests of others, without
+  vendor files. It reports only (commit status `host-tests`). `tests/ci_needs_vendor.txt` lists the tests that need vendor files; a failed test
+  or a skip outside this list is red.
+
 ## 2027-01-01: tests: five checks show SKIP when their vendor part did not run (openimp #2700)
 
 - `t30_msc_off_void_1223_check`, `t30_vic_activate_null_1856_check`, `t31_wdr_state_1813_check`, `t3x_flip_text_1909_check` and `t40_tstp_host` counted as passed without their vendor inputs because their text did not match `tests/skip_detect.sh`. They now print `SKIP (...)`. The T33 flip check falls back to `MIPS_OBJDUMP` when `T33_OBJDUMP` is not set, so the vendor part runs in our environment. New guard `skip_text_2700_check` is red on the old texts. No driver change.
