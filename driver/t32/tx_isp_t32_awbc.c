@@ -200,6 +200,15 @@ static void awbc_recover(int rc)
 		awb_recover_fired++;
 }
 
+/* event 11 (tisp_ct_update) behind this frame's AE events, as in the vendor's queue: the BCSH write request depends on the order (#2702) */
+static u32 ct_new;
+static void awbc_ct_fn(struct work_struct *w)
+{
+	(void)w;
+	t32_ctup_run(READ_ONCE(ct_new));
+}
+static DECLARE_WORK(awbc_ct_work, awbc_ct_fn);
+
 static void awbc_work_fn(struct work_struct *w)
 {
 	unsigned int i;
@@ -248,7 +257,8 @@ static void awbc_work_fn(struct work_struct *w)
 	t32_awbc_stats.gain_r = ai.a.hw->gain_r;
 	t32_awbc_stats.gain_b = ai.a.hw->gain_b;
 	mutex_unlock(&awbc_lock);
-	t32_ctup_run(proc.ev.ct);	/* event 11: tisp_ct_update */
+	WRITE_ONCE(ct_new, proc.ev.ct);
+	schedule_work(&awbc_ct_work);	/* event 11: tisp_ct_update */
 	t33_calgo_awb_tick();	/* a custom AWB library (#2516): the statistics of this frame are ready */
 }
 static DECLARE_WORK(awbc_work, awbc_work_fn);
@@ -298,6 +308,7 @@ void t32_awbc_detach(void)
 {
 	WRITE_ONCE(ready, false);
 	cancel_work_sync(&awbc_work);
+	cancel_work_sync(&awbc_ct_work);
 	mutex_lock(&awbc_lock);
 	awbc_free();
 	mutex_unlock(&awbc_lock);

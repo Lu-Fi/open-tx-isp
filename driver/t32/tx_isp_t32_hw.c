@@ -88,6 +88,9 @@ static void t33_lcepf_ev(u32 lo, u32 hi, u32 bv);
 #include "tx_isp_t32_dpc.h"
 #include "tx_isp_t32_gib.h"
 #include "tx_isp_t32_ccm.h"
+#ifndef TX_ISP_T33
+#define T32_CSC_BIN_MODE	READ_ONCE(t32_csc_bin_mode)	/* tx_isp_t32_ctup.c */
+#endif
 #include "tx_isp_t32_bcsh.h"
 #include "tx_isp_t32_lce.h"
 #include "tx_isp_t32_rdns.h"
@@ -3120,7 +3123,7 @@ static void t32_binsw_refresh(const u8 *req)
  * lib_tisp_set_csccr (vendor tx-isp-t32.ko 0xb043c) for the day/night bin switch (openimp #853):
  * night (mode 1) writes the CSCCR UV clip 0x14054 = 0 and 0x14010 = 0xffffffff at once (grey picture);
  * day (mode 0) sets frame marks, and tisp_top_frame_count (0xafbc4..0xafbf4) then writes
- * 0x14054 = 0x007fff80 and 0x14010 = 0xffffffff one / two frames later.  The T32 per-frame top frame
+ * 0x14054 = 0x007fff80 and 0x14010 = 0xffffffff at the next frame.  The T32 per-frame top frame
  * count is not wired, so the day values are written here at once, inside the VIC hold of the switch
  * (same values, one to two frames earlier than the vendor).  Other modes: vendor -1, nothing written.
  */
@@ -5712,7 +5715,8 @@ static void t32_tisp_init(void)
 	if (coff && off && T32_IQ_SEC_OK(len, T32_CLM_SEC_BYTES) && bin[coff + 0x5b] < 6) {
 		mode = bin[coff + 0x5b];
 #ifndef TX_ISP_T33
-		mode = T32_CSC_API_DEFAULT_MODE;	/* tisp_clm_init -> tisp_csc_api_get: the API image, BT.601 (#1321) */
+		if (!T32_CSC_BIN_MODE)
+			mode = T32_CSC_API_DEFAULT_MODE;	/* tisp_clm_init -> tisp_csc_api_get: the API image, BT.601 (#1321) */
 #endif
 		t32_tisp_flush("clm", t32_clm_init(bin + off, bin + off + len, bytes - off - len, mode,
 						   t32_csc_modes[mode].m, tisp_w));
@@ -6281,6 +6285,7 @@ void t32_hw_stream_on(void)
 	t32_stats_init();
 	t32_tisp_init();
 #ifndef TX_ISP_T33
+	t32_binsw_set_csccr(0, t32_core_start_night());	/* lib_tisp_init ends with it (0x25838) */
 	{
 		u32 mw, mh;
 

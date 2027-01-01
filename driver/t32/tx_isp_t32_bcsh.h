@@ -346,6 +346,9 @@ static const u32 t32_bcsh_csc_tab[6][23] = {
 /* apply the table of mode (0..5) to the colour space section copy cs (T32_BCSH_CSC_BYTES) */
 /* T32: the mode of the CSC API image tisp_csc_api_get hands to BCSH / CLM (vendor .data default, #1321) */
 #define T32_CSC_API_DEFAULT_MODE	0
+#ifndef T32_CSC_BIN_MODE
+#define T32_CSC_BIN_MODE		0	/* the driver: module parameter csc_bin_mode */
+#endif
 
 static inline void t32_bcsh_csc_apply(u8 *cs, unsigned int mode)
 {
@@ -979,7 +982,10 @@ static inline int t32_bcsh_start(struct t32_bcsh *st, u8 *sec, const u8 *lut, u3
 	 * (ctx +8), which tisp_csc_init fills from its .data default (0x93e8: mode 0, BT.601 full range,
 	 * matrix and inverse) and never refreshes from the bin's mode; only tisp_csc_api_set changes it.
 	 */
-	t32_bcsh_csc_apply(st->cs, T32_CSC_API_DEFAULT_MODE);
+	if (!T32_CSC_BIN_MODE)
+		t32_bcsh_csc_apply(st->cs, T32_CSC_API_DEFAULT_MODE);
+	else	/* SDK module 3de22982 (H20260618a): the bin's mode (0x8edd4) */
+		t32_bcsh_csc_apply(st->cs, st->cs[T32_CSC_SEC_MODE]);
 #else
 	t32_bcsh_csc_apply(st->cs, st->cs[T32_CSC_SEC_MODE]);
 #endif

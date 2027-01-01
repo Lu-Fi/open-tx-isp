@@ -578,6 +578,7 @@ static void t33_bst_reset(void)
 	 * day -> curFrame = frame 1, curFrame2 = frame 2, so the CSCCR frame done runs tisp_csccr_set_day and
 	 * tisp_mdns_dn_params_api(2) there (lists 22 / 15 once more at frames 2 / 3, #755)
 	 */
+	t33_dn_start_night[0] = (u8)t32_core_start_night();
 	t33_lib_set_csccr(&t33_dn_st, 0, t33_dn_start_night[0]);
 }
 

@@ -152,6 +152,7 @@ static struct t32_core {
 	u32 tiziano_pa;
 	u32 default_bin;
 	u32 bin_wdr[T32_BIN_VIS], bin_night[T32_BIN_VIS];	/* last SET_TIZIANO_PAR */
+	u32 start_night;		/* mode for lib_tisp_set_csccr at the next ISP init */
 	u32 bypass[T32_BIN_VIS];	/* BYPASS_SENSOR flag per input */
 	unsigned int ioctls;
 	u32 run_mode;			/* RUN_SWITCH 0 normal / 1 one-shot (AOV) */
@@ -718,6 +719,9 @@ static int t32_set_tiziano_par(const struct t32_tiziano_par *par)
 		core.bin_wdr[par->vinum] = par->wdr;
 		core.bin_night[par->vinum] = par->night;
 	}
+	/* lib_tisp_set_csccr before the ISP init (T32 0xb0578, T33 0xdd2bc): only kept for it (openimp #2702) */
+	if (par->vinum == 0 && !core.vi[0].streaming && par->update_csccr)
+		core.start_night = (u8)par->night;
 	/* libimp wrote the bin through an uncached /dev/mem mapping */
 	w = (const u32 *)CKSEG1ADDR(pa);
 	isp_printf(0, "tx-isp-t32: IQ parameters at pa %#x: %08x %08x %08x %08x \n",
@@ -2723,6 +2727,15 @@ u32 t33_core_sensor_dbus(void)
 #endif
 
 /* the MSCA input: the sensor picture of the running input */
+/* start_night of the vendor: read by the ISP init, 0 again with its deinit */
+u32 t32_core_start_night(void)
+{
+	u32 v = core.start_night;
+
+	core.start_night = 0;
+	return v;
+}
+
 int t32_core_sensor_size(u32 *w, u32 *h)
 {
 	struct t32_vi *vi = &core.vi[0];

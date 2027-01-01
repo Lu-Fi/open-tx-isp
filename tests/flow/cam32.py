@@ -107,6 +107,8 @@ def unaligned(k):
 
 
 class Cam32(Cam):
+    NO_TIMEOUT = True           # a thread that waits for the frame start with a limit of 200 ms is never that late: the exposure must not go out between two frames
+
     def __init__(self, soc, d, binf, extra=None, ports=True):
         super().__init__(soc, d, binf, {**(extra or {}), 'kfree': self.kfree}, ports); self.stock = extra is not None; uc = self.k.e.uc
         night = os.path.join(os.path.dirname(binf), 'sensor-night.bin')
@@ -143,15 +145,16 @@ class Cam32(Cam):
 
     def bin(self, night, slot):
         """the library reads the tuning file and hands over its address and size"""
-        b = self.bins[night]; self.k.e.uc.mem_write(self.mem[slot][1], b)
+        b = self.bins[night]
+        self.k.e.uc.mem_write(self.mem[slot][1], b)
         csc = night != self.dn; self.dn = night
         self.io32(0xc00454c8, raw=struct.pack('<4I2B2x', self.mem[slot][1], len(b), 0, night, csc, 0))
 
-    def start(self):
+    def start(self, night=0):
         k, c = self.k, self.c; io = self.io32; k.swr = []; self.dn = 0; k.open('tx-isp')
         n = c['sensor'].encode(); self.info = struct.pack('<32sI20sii8x5iHHIIiII', n, 1, n, 0x30, 0, -1, -1, -1, -1, 0, 0, 0, 0, 0, 0, 25, 1)
         io(0x80745405, raw=self.info); io(0xc00454c9, raw=bytes(880))
-        self.mem = [struct.unpack('<3I', io(0x800c543a, 0, 0, c['cap'])) for _ in range(2)]; self.slot = 1; self.bin(0, 1)
+        self.mem = [struct.unpack('<3I', io(0x800c543a, 0, 0, c['cap'])) for _ in range(2)]; self.slot = 1; self.bin(night, 1)
         io(0xc0085404, 1, 0)
         soc_ipc = self.soc == 't33'
         for get, put, a in ((0x800c5439, 0x800c5438, 0x5c00000), (0x800c5410, 0x800c540f, 0x6000000)):
@@ -243,7 +246,7 @@ class Cam32(Cam):
         for a, v in zip(self.WORDS, (self.ST0, self.ST1[self.soc], 0)): self.wr(a, v)
         self.irq(37)
         for a in self.WORDS: self.wr(a, 0)
-        k.run_work(); self.threads(); k.run_work()
+        self.threads(); k.run_work()       # the AE thread is a real-time one: it runs before the work items of the same interrupt
 
     def done(self):
         for t, w in ((0x22010, 0), (0x22014, 32)): self.lists(t, w)

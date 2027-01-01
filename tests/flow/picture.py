@@ -41,13 +41,15 @@ class Cam(Streamer):
     def wr(self, r, v): self.k.e.uc.mem_write(ISP + r, struct.pack('<I', v & M))
     def dma(self, r, d): self.k.e.uc.mem_write(self.rr(r) & 0x1fffffff, d)
 
+    NO_TIMEOUT = False
+
     def threads(self):
         """every kernel thread runs until it waits with nothing to do"""
         k = self.k
         for a, fn, data in list(k.threads):
             n0 = [0, 0]                                   # sleeps, checks.  Nothing else runs meanwhile, so a sleep means: no work left
             def stop(*_): n0[1] += 1; return int(n0[0] >= 2 or n0[1] > 400)
-            def sleep(*_): n0[0] += 1; return 0
+            def sleep(t=0, *_): n0[0] += 1; return t if self.NO_TIMEOUT else 0
             def wait(c, t=1, *_):
                 n = k.r32(c)
                 if n: k.w32(c, n - 1); return t or 1
@@ -158,7 +160,7 @@ def scene(q, w, h, lux, ct, it, gain):
 
 
 # switches of ours that go beyond the vendor on purpose, set to the vendor's behaviour for the comparison (docs/BEYOND_VENDOR.md)
-VENDOR_MODE = {'t41': {'t41_ae_speed_mode': 0, 't41_awb_dim': 0}, 't40': {}}
+VENDOR_MODE = {'t41': {'t41_ae_speed_mode': 0, 't41_awb_dim': 0}, 't40': {}, 't32': {'t32_csc_bin_mode': 1}}
 # light, colour temperature, night.  The first switch happens at a constant gain (bright, gain 1): a block that is reloaded
 # with a wrong gain keeps the wrong values until the gain moves
 PHASES = ((.1, 5000, 0), (.1, 5000, 1), (.1, 2800, 1), (1e-3, 2800, 1), (1e-3, 6500, 0))
@@ -234,6 +236,19 @@ def known(soc):
     return r
 
 
+def night_start(soc, C, sd, d, binf, ok):
+    """T32, T33: the first start at night.  -> 1 when a register differs once the exposure is settled"""
+    c = SOC[soc]; r = []; wn, lux, ct = WARMUP[soc]
+    for s in (C(soc, sd, binf, STOCK), C(soc, d, binf)):
+        for n_, v in VENDOR_MODE.get(soc, {}).items() if not s.stock else (): s.k.w32(s.k.e.symaddr[n_], v)
+        s.start(1); s.k.run_work()
+        for i in range(wn): it, g = s.expo(); s.frame(i, s.scene(random.Random(7), c['w'], c['h'], lux, ct, it, g)[0]); s.done()
+        r.append(visible(s.state()[0], soc))
+    diff = [x for x in sorted({*r[0], *r[1]}) if r[0].get(x, 0) != r[1].get(x, 0) and not any(a[1] is not None and a[0] <= x - ISP <= a[1] for a in ok)]
+    for x in diff[:20]: print('%s: RED %05x after a start at night: stock %s, ours %s' % (soc, x - ISP, r[0].get(x, 0), r[1].get(x, 0)))
+    print('%s: start at night: %d registers, %d wrong' % (soc, len(r[0]), len(diff))); return int(bool(diff))
+
+
 def main():
     soc, sd, d, binf = sys.argv[1:5]; arg = lambda k, dv: type(dv)(sys.argv[sys.argv.index(k) + 1]) if k in sys.argv else dv
     n = arg('--frames', 16); t = time.time(); C = cam(soc); c = SOC[soc]; bad = 0
@@ -251,6 +266,7 @@ def main():
     for lux, ct, night in scenes:
         if night != dn: dn = night; V.night(dn); O.night(dn)
         for i in range(n):
+            if i == n // 2 and f < n and C.NO_TIMEOUT: V.night(dn); O.night(dn)      # T32, T33: the same tuning bin again (openimp #2704)
             for w, s in enumerate((V, O)):       # each side sees the brightness its own exposure makes: a closed loop
                 it, g = s.expo(); st, Y = s.scene(random.Random(7), c['w'], c['h'], lux, ct, it, g); s.k.swr = []; s.frame(f, st); s.done(); hist[w].append(visible(s.state()[0], soc)); mem[w].append(block_state(s, soc))
             f += 1; swr += V.k.swr != O.k.swr; exps.append((V.expo(), O.expo()))
@@ -275,6 +291,7 @@ def main():
     if len(new) > 40: print('%s: RED and %d more' % (soc, len(new) - 40))
     for k in ok:
         if k not in used and not os.environ.get('PHASES'): print('%s: RED row of picture_known.txt not needed any more: %s' % (soc, k[3])); bad = 1
+    if C.NO_TIMEOUT: bad |= night_start(soc, C, sd, d, binf, ok)
     for s in (V, O):
         if s.k.fault: print('%s: RED %s' % (soc, s.k.fault)); bad = 1
     print('%s: %d frames, %d stock registers moved, %d values wrong, %d rows of the list used, %.0f s' % (soc, f, moved, len(new), len(used), time.time() - t))

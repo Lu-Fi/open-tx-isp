@@ -47,6 +47,10 @@
 /* t32_bcsh_init is noinline in the kernel build and not used here (hw.c uses it) */
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-function"
+unsigned int t32_csc_bin_mode;
+module_param_named(csc_bin_mode, t32_csc_bin_mode, uint, 0644);
+MODULE_PARM_DESC(csc_bin_mode, "colour space of BCSH / CLM: 0 (default) BT.601 as the stock module of 2026-02, 1 the one of the tuning bin as the stock module of 2026-06; at the next stream start");
+#define T32_CSC_BIN_MODE	READ_ONCE(t32_csc_bin_mode)
 #include "tx_isp_t32_bcsh.h"
 #pragma GCC diagnostic pop
 #include "tx_isp_t32_dispatch.h"
