@@ -49922,6 +49922,7 @@ ae_meter:
                                      1024U, 32767U);
         uint32_t deadband = max_t(uint32_t, regtrace_ae_soft_hyst, 2U);
         bool dgain_clamped = dgain > dgain_max;   /* ae_isp_dgain_max lowered at runtime */
+        const uint32_t run_it = it, run_again = again, run_dgain = dgain;   /* the exposure of the measured picture (#2749) */
         uint32_t luma_ae = READ_ONCE(t40_ae_metered) ? READ_ONCE(t40_ae_metered) : luma;
         struct t40_ae_expr ex;
         uint32_t man_it, man_ag, min_again, it_cap, it_floor, af_step, speed;
@@ -50066,15 +50067,22 @@ ae_meter:
                 t40_ae_tune_bank = (uintptr_t)tparamsN[0];
             }
             t40_ae_tune_on = !ex.freeze;
-            if (!ex.freeze && t40_ae_stats_new(irqs, &t40_ae_tune_irqs)) {
+            if (!ex.freeze && !t40_ae_stats_new(irqs, &t40_ae_tune_irqs)) {
+                /* #2749: a new value by hand or limit waits for the next step, which moves the exposure to the other stages */
+                it = run_it;
+                again = run_again;
+                dgain = run_dgain;
+                changed = dgain_changed = false;
+            } else if (!ex.freeze) {
                 struct t40_ae_alloc_lim al = {
                     .it_floor = it_floor, .it_cap = it_fixed ? max_it : it_cap, .af_step = af_step,
                     .lo = ag_fixed ? again : min_again, .hi = ag_fixed ? again : max_again,
                     .dgain_max = dgain_max, .it_fixed = it_fixed, .ag_fixed = ag_fixed, .dg_fixed = dg_fixed,
                 };
                 /* #483: the gain the sensor applies (its alloc_again floor, cached), like the vendor's EV bookkeeping */
-                uint32_t agq = tx_isp_exp2_u32(trade_gain(again), 16, 10);
-                uint32_t ev0 = t40_aet_ev_q10(it, agq ? agq : 1024U, dgain), ev1;
+                uint32_t agq = tx_isp_exp2_u32(trade_gain(run_again), 16, 10);
+                uint32_t ev0 = t40_aet_ev_q10(run_it, agq ? agq : 1024U, run_dgain), ev1;
+                bool moved = it != run_it || again != run_again || dgain != run_dgain;
                 int judge = it_fixed || ag_fixed || dg_fixed ? T40_AEK_STEP :   /* #2533 */
                             t40_ae_keep_judge(&t40_aek, t40_ae_oem_diag[1], t40_ae_oem_diag[3], &it, &again, &dgain);
 
@@ -50100,7 +50108,7 @@ ae_meter:
 
                     ev1 = ev1 > ev0 ? ev0 + dv : (ev0 > dv + 1024U ? ev0 - dv : 1024U);
                 }
-                if (ev1 != ev0) {   /* OEM: no allocation while the step holds the EV */
+                if (ev1 != ev0 || (moved && judge != T40_AEK_RESTART)) {   /* OEM: no allocation while the step holds the EV */
                     uint32_t r = t40_ae_oem_alloc(ev1, &it, &again, &dgain, &al, trade_gain);
 
                     if (r & 1U)

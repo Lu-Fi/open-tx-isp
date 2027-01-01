@@ -426,7 +426,6 @@ def main():
     for s in (V, O): s.start(); s.k.run_work()
     h = lambda v: hex(v) if isinstance(v, int) else 'dma%#x+%#x' % v[1:]
     scenes = eval(os.environ['PHASES']) if os.environ.get('PHASES') else C.SOURCE if source else C.SHIPPED if ship else SCENES.get(soc, PHASES)[:1 if hand else None] + (C.SETTINGS if hand or soc in ('t10', 't20') else ())
-    if hand and soc == 't40': scenes = scenes[:1] + scenes[3:]          # exposure by hand: the gain of ours follows slowly (openimp #2749)
     wn, lux, ct = WARMUP.get(soc, (0, 0, 0))
     start = [x[1:] for x in START.get(soc, ((wn, lux, ct),)) for _ in range(x[0])]; wn = len(start)
     for i, (l, t_) in enumerate(start):

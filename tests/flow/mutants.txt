@@ -33,6 +33,7 @@ t40 load|memory is not given back|-|kfree||RED load
 t40 load|a device node stays|-|misc_deregister||RED load
 t40 load|a platform driver stays|-|platform_driver_unregister||RED load
 t40 load|a register region stays|-|__release_region||RED load
+t40 settings|the exposure is lost when the integration time is set by hand (openimp #2749)|tx_isp_t40_recovered.c|ev0 = t40_aet_ev_q10(run_it,|ev0 = t40_aet_ev_q10(it,|RED
 t40 picture|colour temperature stops at night (openimp #2736)|tx_isp_t40_vawb.h|	t40_vawb_ct = ct;|	if (READ_ONCE(regtrace_running_mode)) return;|RED 0b0
 t40 picture|the anti-flicker steps do not hear of a frame rate set before the stream (openimp #2735)|tx_isp_t40_recovered.c|        t40_ae_rate_changed(packed_fps);|        ;|RED anti-flicker
 t40 picture|the anti-flicker steps assume 25 fps when nobody set a rate (openimp #2735)|tx_isp_t40_recovered.c|static uint regtrace_sensor_fps_packed;|static uint regtrace_sensor_fps_packed = (25U << 16) + 1U;|RED anti-flicker
