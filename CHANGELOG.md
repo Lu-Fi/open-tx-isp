@@ -4,6 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2027-01-01: T41: the DMSC day/night reload goes through the stock call (openimp #2666)
+
+- The reload with the last gain now calls `tisp_dmsc_all_reg_refresh(channel, info +8)` as stock does (0x42534), so that the stock-comparison
+  oracle sees the call again. Same registers as before; a missing info block still ends with `-ENODEV`. Host-tested, no behaviour change.
+
+## 2027-01-01: tests: `t41_core_remove_2146` follows the typed `main_fs_work` (openimp #2657)
+
+- Test only, no driver change.
+
 ## 2027-01-01: tests: the fast tests also run on GitHub
 
 - `.github/workflows/tests.yml` runs `make -C tests check-par` on every push to `next` and `claude/**` and on pull requests of others, without
