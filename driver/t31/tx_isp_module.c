@@ -3832,6 +3832,8 @@ static irqreturn_t isp_vic_interrupt_service_routine(int irq, void *dev_id)
     writel(pend1, vic_regs + VIC_IRQ_CLEAR1);
     writel(pend2, vic_regs + VIC_IRQ_CLEAR2);
     wmb();
+    if (!(pend1 | pend2))	/* not ours: a line that stays up ends as "nobody cared", not as an endless interrupt */
+        return IRQ_NONE;
 
     /* OEM HLIL: if (zx.d(vic_start_ok) != 0) */
     if (vic_start_ok != 0) {

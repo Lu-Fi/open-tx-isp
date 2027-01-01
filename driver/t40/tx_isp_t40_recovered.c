@@ -36736,6 +36736,9 @@ static long regtrace_irq_frame_done_event(int channel, uint32_t source)
                                         index, false);
 }
 
+/* the block is ours but nothing is pending: IRQ_NONE, so a line that stays up ends as "nobody cared", not as an endless interrupt */
+#define T40_IRQ_NO_SOURCE	(-1)
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d600 origin=model_output original=isp_irq_handle */
 static int32_t regtrace_vic_irq_ack_filter(int32_t irq, void *dev_id)
 {
@@ -36874,7 +36877,7 @@ static int32_t regtrace_vic_irq_ack_filter(int32_t irq, void *dev_id)
         printk(KERN_INFO "tx_isp_t40_recovered: VIC irq ack logging suppressed\n");
     }
     log_count++;
-    return IRQ_HANDLED;
+    return pending0 | pending1 ? IRQ_HANDLED : T40_IRQ_NO_SOURCE;
 }
 
 /*
@@ -37085,7 +37088,7 @@ static int32_t regtrace_isp_irq_ack_only_filter(int32_t irq, void *dev_id)
     }
     log_count++;
 
-    return IRQ_HANDLED;
+    return status0 | status1 | err0 | err1 | sec_status0 ? IRQ_HANDLED : T40_IRQ_NO_SOURCE;
 }
 
 static void regtrace_isp_irq_post_dispatch_ack(int32_t irq, void *dev_id)
@@ -37787,11 +37790,15 @@ int32_t isp_irq_handle(int32_t irq, void *dev_id)
 
     filter_ret = regtrace_vic_irq_ack_filter(irq, dev_id);
     regtrace_fr_mark(0x19, (uint32_t)filter_ret);
+    if (filter_ret == T40_IRQ_NO_SOURCE)
+        return IRQ_NONE;
     if (filter_ret != IRQ_NONE)
         return filter_ret;
 
     filter_ret = regtrace_isp_irq_ack_only_filter(irq, dev_id);
     regtrace_fr_mark(0x1a, (uint32_t)filter_ret);
+    if (filter_ret == T40_IRQ_NO_SOURCE)
+        return IRQ_NONE;
     if (filter_ret != IRQ_NONE)
         return filter_ret;
 
@@ -37820,7 +37827,7 @@ int32_t isp_irq_handle(int32_t irq, void *dev_id)
             regtrace_fr2_ev(0x02, (uint32_t)result,
                             (uint32_t)(base - REGTRACE_IRQ_TABLE_SUBDEV_OFF),
                             0, 0);
-            if (result != IRQ_WAKE_THREAD)
+            if (result != IRQ_WAKE_THREAD && result != IRQ_NONE)
                 result = IRQ_HANDLED;
         }
         regtrace_fr_mark(0x1c, (uint32_t)result);
@@ -65808,7 +65815,8 @@ primary_ack:
         t40_isr_output2_done(a0, tbl, 1, &y, &uv);
     t40_isr_count_stats(status1, 1, a0);
 
-    return t40_isr_dispatch(status0, status1);
+    spin = t40_isr_dispatch(status0, status1);
+    return status0 | status1 | err ? spin : IRQ_NONE;
 }
 #line 138399
 

@@ -8646,7 +8646,7 @@ int64_t isp_vic_interrupt_service_routine(uintptr_t a0, uint32_t a1, uint32_t a2
     if (active1 & 0x8)
         t41_vic_err[10]++;
     trace_count++;
-    return IRQ_HANDLED;
+    return active0 | active1 ? IRQ_HANDLED : IRQ_NONE;
 }
 
 
@@ -14627,7 +14627,7 @@ int32_t isp_irq_handle(int32_t irq_no, void *irq_info_arg)
     static unsigned int trace_count;
     struct t41_irq_subdev *owner;
     unsigned int slot;
-    int32_t result = IRQ_HANDLED;
+    int32_t result = IRQ_NONE, ret;
 
     if (!t41_kernel_data_ptr(irq_info_arg))
         return IRQ_NONE;
@@ -14652,8 +14652,10 @@ int32_t isp_irq_handle(int32_t irq_no, void *irq_info_arg)
                    "t41: irq call slot=%u subdev=%p "
                    "core_ops=%p handler=%p\n",
                    slot, subdev, core_ops, core_ops->interrupt);
-        if (core_ops->interrupt(subdev, irq_no, NULL) == IRQ_WAKE_THREAD)
-            result = IRQ_WAKE_THREAD;
+        /* no source in any block: IRQ_NONE, so a line that stays up ends as "nobody cared", not as an endless interrupt */
+        ret = core_ops->interrupt(subdev, irq_no, NULL);
+        if (ret == IRQ_WAKE_THREAD || (ret && result == IRQ_NONE))
+            result = ret;
         if (trace_count < 16)
             t41_note(
                    "t41: irq return slot=%u result=%d\n",
@@ -43934,7 +43936,7 @@ int64_t ispcore_interrupt_service_routine(uintptr_t a0)
                trace_epoch, status0, error, status2, status3);
 
     trace_count++;
-    return IRQ_HANDLED;
+    return status0 | error | status2 | status3 ? IRQ_HANDLED : IRQ_NONE;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000074cc0 origin=fragment_seed original=init_module */
