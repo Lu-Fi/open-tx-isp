@@ -11094,6 +11094,7 @@ int tisp_ccm_param_array_get(int param_id, void *out_buf, int *size_buf)
 {
     void *src;
     int len;
+    uint32_t blob[5];    /* copied out behind the switch */
     if (!out_buf || !size_buf) {
         pr_err("tisp_ccm_param_array_get: NULL buffer pointers\n");
         return -EINVAL;
@@ -11106,11 +11107,7 @@ int tisp_ccm_param_array_get(int param_id, void *out_buf, int *size_buf)
     src = NULL; len = 0;
 
     switch (param_id) {
-        case 0xa9: {
-            uint32_t blob[5] = {0, 0, 0, 0, 0};
-            tisp_ccm_dp_blob_get(blob);
-            src = blob; len = 0x14; break;
-        }
+        case 0xa9: tisp_ccm_dp_blob_get(blob); src = blob; len = sizeof(blob); break;
         case 0xaa: src = tiziano_ccm_a_linear; len = 0x24; break;
         case 0xab: src = tiziano_ccm_t_linear; len = 0x24; break;
         case 0xac: src = tiziano_ccm_d_linear; len = 0x24; break;
@@ -27746,9 +27743,10 @@ int tisp_adr_wdr_en(int enable)
         adr_blp2_list_now = adr_blp2_list;
     }
 
+    /* stock 0x4e098: no strength step here, the refresh runs it when a strength is set */
     tiziano_adr_params_refresh();
     tiziano_adr_params_init();
-    return tisp_s_adr_str_internal(adr_ratio);
+    return 0;
 }
 
 static int defog_wdr_en = 0;
