@@ -25,6 +25,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Kernel 7.3 needs an `external/ingenic-sdk` whose `v4l2-shim-core.h` picks the form of `set_fmt` by kernel version
   (Lu-Fi/thingino-ingenic-sdk, branch `claude/2759-set-fmt-7.3`). Linux 7.4 added an argument to that call (7eef49c16461, v7.4-rc1).
 
+## 2027-01-01: T32, T33: white balance (openimp #2751)
+
+- T33: white balance set by hand has the same gains as stock. `tisp_s_awb_attr` took over the measured colour temperature with every call (right on
+  T32); stock T33 does so only while the white balance is frozen and otherwise keeps 5000 K, which selects the gain offsets. Red was up to 3 %,
+  blue up to 12 % too low, colour matrix and lens shading followed the same temperature. T40 and T41 had the condition already, T32 stock has none.
+  Flow test `settings` of the T33 is green without the three exceptions. Emulator only.
+
 ## 2027-01-01: T10, T20: the firmware file is cut into theme files, part 3 (openimp #1958)
 
 - The rest moves too: frame channels, tuning commands, IQ tables, sensor state machine, interrupts and threads, start of the ISP.
@@ -958,8 +965,6 @@ Not tested on a camera yet. Guard: `session_faults_0101_check`.
   compares; elsewhere only offsets into the shorter `.rodata` changed (all by the 80 bytes of the table). The emulator check needs a module built with `TX_ISP_GC=n`, as before.
 - Guard: `tests/check_t23_ram_2505.sh` (2 new mutants).
 
-
-
 ## 2026-12-29: T33 shortest exposure 0 of a sensor becomes 1 line (openimp #2181)
 - As stock (0x2ad4c..0x2ad60). cv2005 has 1 in its data, so nothing changes there. The T32 has no such rule.
 - `antiflicker_auto` has no effect while an exposure list is on: documented.
@@ -1006,8 +1011,6 @@ Not tested on a camera yet. Guard: `session_faults_0101_check`.
   a profile with other points was ignored before.
 - Vendor oracle: 600 cases, 0 mismatches (112 before). Guard: `tests/t23_msca_slope_1911.py` (7 mutants, two of them the old constants).
 
-
-
 ## 2026-12-29: T23 module parameters that do harm at run time are read only (openimp #2107)
 
 - All parameters that could be written under `/sys/module/tx_isp_t23/parameters` were checked (73; the stock module has
@@ -1020,8 +1023,6 @@ Not tested on a camera yet. Guard: `session_faults_0101_check`.
   could stop the kernel in the interrupt.
 - Guard: `tests/t23_param_modes_2107.py` (15 mutants, red on the old code); a new writable parameter fails it until it
   is reviewed.
-
-
 
 ## 2026-12-29: T23 dead-code: the unused stock tuning node and seven more functions (openimp #2108)
 
@@ -1051,8 +1052,6 @@ Not tested on a camera yet. Guard: `session_faults_0101_check`.
   Dark room (IR lamp off, IR filter in), restart after 2 s 26 25 26 27 41 40 (before 25 22 25 24 37 37), after 30 s 23 16 18
   35 46 45; IR lamp on after 30 s 141 203 202 111 112.
 - Tests: `check_t23_ae_session_keep_2529` (22 mutants), `t23_ae_lightstep_2593_check` (14 mutants).
-
-
 
   A dark room was not available on the camera; this case is in the closed loop test only.
 
@@ -1174,8 +1173,6 @@ Not tested on a camera yet. Guard: `session_faults_0101_check`.
 - .24, luma of the first pictures: restart in a lit room 4 90 93 99 98 98 (before 1 155 163 93 102 102), in the dark
   1 14 16 16 16 (before 0 14 15 19 17).
 - Test: `t21_ae_session_2533.py` (42 mutants).
-
-
 
 ## 2026-12-29: T41 CPM SRBC changes with the interrupts off (openimp #2609)
 
@@ -2286,7 +2283,6 @@ Not tested on a camera yet. Guard: `session_faults_0101_check`.
   was reloaded; the next streamer ran with them (T40 .184: mean 9..18 instead of 35..70). The last close of /dev/tx-isp
   resets them, stock reads the bin again in every core init (tisp_main_init). Values given as module parameters stay.
 
-
 ## 2026-12-26: T21 driver package: AF metric, exposure time, tuning bin, error paths, error counters (openimp #1972, #1984, #1985, #1986, #1988, #1997, #2531)
 - #1972 The AF statistics interrupt of the stock module runs (`af_interrupt_static` 0x2e1a4 with `tisp_af_get_statistics`
   and `Tiziano_af_fpga`, new `tx_isp_t21_af.inc` on the T31 AF code): the AF metric was a constant. Same results as the
@@ -2425,7 +2421,6 @@ Not tested on a camera yet. Guard: `session_faults_0101_check`.
   the written table and applies it to the new bank. The library still reads the bank's own table, so a second set does not add
   up. Other table edits end at the switch as before, and a new session starts without the old strength.
 - Guard: `tests/t30_dn_strength_2546.py`, 19 mutants. Host proof only, no T30 camera.
-
 
 ## 2026-12-27: T21 SET_FORMAT refuses a picture larger than its buffer (openimp #2542)
 - `driver/t21/tx_isp_t21_recovered.c`: the channel writes the crop, else the scaler output, else the sensor size, while the
@@ -3828,7 +3823,6 @@ Host proofs only (no camera); device / QEMU proofs owed where named.
   `tools/check_changed.sh` / `tools/premerge.sh` (`SKIP (` / `SKIP:`) did not match, so a run without the oracle env
   passed without the fresh-rows proof. The line is now `t3x_alias_1453_check: SKIP (fresh t32 rows: T32_OEM_KO not set)`.
 
-
 ## 2026-12-24: T41 suspend ack wait bounded; PM vendor weaknesses documented; IRQ_NOAUTOEN guard widened (openimp #1894, #1895, #1896, #1900)
 - `ispcore_suspend_module` waits for the frame-stop ack (0x204 bit 0) at most 100000 reads and warns
   "t41: ispcore suspend idle timeout"; stock polls forever (0x72c70..0x72c7c). Beyond vendor (BEYOND_VENDOR row);
@@ -4302,7 +4296,6 @@ All in `driver/t40/tx_isp_t40_recovered.c`, vendor = tx-isp-t40.ko md5 b311092b.
   `tiziano_bcsh_Tccm_RGBYUV` (tx-isp-t23.ko 0x24bcc) and ours run in Unicorn with every hue 0..255; our hue step
   helper (stock has it inline, the generated caller spec kept the hue fixed) is equal, 6 built source mutations
   of the helper are killed. Test only, no driver change.
-
 
 ## 2026-12-24: T40 core ISR loads the channel table only in the frame legs; stock addresses in comments (openimp #1899, #1901)
 - `ispcore_interrupt_service_routine` loads `st+628` only when a frame leg needs it (status0 bits 1/2 or status1 bits
@@ -5347,7 +5340,6 @@ Findings of the T10 / T20 driver review (`6e1514f1c`); T10 shares the T20 source
   (tx-isp-t40.ko e48557c2 0x3a7c..0x3aa4: memset + memcpy of count - 5, no length test), as T41 #1732; before, our
   `count > 5` test left it unchanged. Shorter writes keep our guard (stock would copy ~4 GB). Guard
   `t40_procfs_1103_check`: new pattern + mutant (17 mutants). Host only (module object build), not device-tested.
-
 
 ## 2026-12-22: T40 ispcore_activate_module / ispcore_slake_module return -EINVAL for NULL / ERR_PTR (openimp #1682)
 - Stock `tx-isp-t40.ko` (0x7953c / 0x7ab34) sets v0 = -22 in the delay slot of `beqz a0` and leaves through a bare `jr ra`;
@@ -8807,7 +8799,6 @@ README completeness date set to 2026-12-18 (numbers unchanged); wiki Beyond-the-
 - `driver/t21/tx_isp_t21_recovered.c`: same mechanical class as T23/T41 (LIFT_LIKELY). Goto lines 134 -> 128;
   645 SAME after the change. The backward-loop class (do/while) finds nothing convertible in this file.
 
-
 ## 2026-12-09: OIMP Plus `dn_vis` figure on T10, T20, T30, T32, T33, T40 (openimp #1307, follow-up of #1162; beyond vendor, default 0 = off)
 
 - `dn_vis` (oimp_dn_plus visible-light figure, figure only, the decision stays in timps) with the T31 sysfs names and
@@ -11222,7 +11213,6 @@ QEMU-tested on -M ingenic-t10 (jxh42) and -M ingenic-t20 (jxf23), old vs new mod
 ## 2026-11-24: T21 lowered max_again cap with the next frame + SetAeComp on the AE target (openimp #827, #775, beyond vendor)
 - Merged `claude/t21-aecomp`: a lowered `max_again` cap is applied with the next frame and writes an applied gain above it down at once; `IMP_ISP_Tuning_SetAeComp` moves the AE target (vendor T21 libimp has no SetAeComp). Light-box T21 .24 gate run 2026-11-23/24 ran with this branch (a604173c): GATE PASS at 3000 K and 5000 K.
 
-
 ## 2026-11-22: T21 IMP_ISP_Tuning_SetAeComp and an immediate max_again cap (beyond the vendor, user OK 2026-11-22)
 - The T21 tuning dispatcher answers CID 0x08000023 (set / get, 0..255, 128 neutral). The value is kept beside the brightness compensation and both scale the AE luma target: `t21_ae_comp_combine(brightness, aecomp)` = product / 128 (either alone unchanged), used by `L_tisp_ae_target` and the converged-AE refresh in `ae_tune2` (`tx_isp_t21_adr_oem.inc`). The vendor libimp 1.0.33 has no such call; OpenIMP's T21 libimp already sends it.
 - SetMaxAgain: a lowered cap now takes effect with the next frame (trig / force_trig after the stock store, as `tisp_ae_param_array_set`; openimp #775: a converged AE kept 1837 > cap 1024). Raised or equal caps are unchanged.
@@ -12121,7 +12111,6 @@ The thingino kernel-7 branch carried these as numbered package patches (0050, 00
 
 - Found by triaging the vendor mutation fuzz of the de-lift (#539) against the vendor `tx-isp-t10.ko` disassembly. `dis_update_stats` zero-extended the signed DIS vector bytes (vendor sign-extends); `dis_update_settings` stored the grid columns / rows one word too low (settings[0..1], vendor [1..2]); `dis_analyze_stats` passed overlapping out-parameters to `dis_analyze` (the second words clobbered a saved register; now two 2-word arrays like the vendor); `validate_motion_vectors` stepped 6 bytes instead of 24 per block record; `sharpening_update` used the thresholds 2 and 3 for the wrong percentile loops; `register_value` truncated the written value to a signed char at the call (vendor passes the full word). Shared T10 / T20 file; DIS is off in the shipped images, so no picture change expected.
 - Proof: new vdiff fuzz `fuzz_dis` (private contexts, random registers and statistics bank) 0 of 3000 differing for `dis_update_stats`, `dis_update_settings`, `validate_motion_vectors` (before: 583 / 892 / 1019); the other three from the vendor disassembly (compiled call sites and loop order); whole objects T10 and T20 identical except the six touched functions, vdiff scenario 0, host oracle, mutant caught, `make -C tests check`, T10 camera run.
-
 
 ## 2026-11-15: T33 wiring group 9: MDNS compression, memory and frame done run the proven vendor entry points on the vendor-layout mdnsInfo (openimp #99, #504; host + QEMU)
 
@@ -15085,8 +15074,6 @@ Release note with the full per-SoC text: [OpenIMP docs/RELEASE_NOTES_RC2.md](htt
 - `GetSensorFPS` answers the rate the set recorded (was the boot rate: 12 fps delivered, 20/1 read back).
 - Device proof (test ko = next 091e1fa2 + these patches, 3 runs, 0 oops): LSC bypass through ModuleControl (corner/centre luma 0.971 -> 0.836), ISP flip modes 4/4, mask cover (Y 146 -> 255), WdrOutputMode 0/1/2 readback, SensorFPS 12/1.
 - Still open on T40: AeTargetComp/HLC/BLC and AE caps are stored but never reach the open AE; Sinter/Temper/DRC ratios are stored without visible effect; CCM/CSC are refused; sensor flip modes do not change the picture.
-
-
 
 ## 2026-10-24 (8): T40 module size (`claude/t40-size2`; Eufy T40 device-tested)
 

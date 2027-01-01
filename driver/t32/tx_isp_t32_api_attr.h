@@ -120,7 +120,11 @@ static inline int t32_s_awb_attr(const struct t32_api_attr_ops *op, u8 *attr, u3
 	if (t32_aa_rd32(buf + 64) == 1)
 		op->awb_set_start(ch, buf + 68);
 	op->awb_set_frz(ch, buf[12]);
-	op->awb_set_ct(ch, buf + 16);
+#ifdef TX_ISP_T33
+	/* stock tx-isp-t33.ko 0xf92a4: only while frozen, else the gains by hand keep the 5000 K of the init (openimp #2751) */
+	if (t32_aa_rd32(buf + 12) == 1)
+#endif
+		op->awb_set_ct(ch, buf + 16);
 	for (i = 0; i < 44; i++)
 		a44[i] = buf[20 + i];
 	t32_aa_wr32(a76 + 1924, t32_aa_rd32(buf + 64));
