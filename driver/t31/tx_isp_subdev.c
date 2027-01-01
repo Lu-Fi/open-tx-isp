@@ -383,11 +383,6 @@ extern struct tx_isp_dev *ourISPdev;
 /* No external function dependencies needed - using safe direct implementation */
 
 /* Subdevice initialization */
-#define TX_ISP_LINKFLAG_DYNAMIC 0x1
-#define TX_ISP_PADLINK_VIC     0x1
-#define TX_ISP_PADLINK_DDR     0x2
-#define TX_ISP_PADLINK_ISP     0x4
-
 static int tx_isp_subdev_init_pads(struct tx_isp_subdev *sd,
                                    struct tx_isp_subdev_platform_data *pdata)
 {

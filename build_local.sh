@@ -87,7 +87,8 @@ EXTRA_CFLAGS="-I$KDIR/arch/mips/xburst/soc-${SOC:-t31}/include \
 -I$KDIR/arch/mips/xburst/common/include"
 
 # Per-SoC ISP driver (driver/<SOC>/, default t31) -> tx-isp-<soc>.ko
-make -C "$KDIR" M="$HERE/driver/${SOC:-t31}" DIR=. \
+# C=1: a macro with two values breaks the build (openimp #2742)
+make -C "$KDIR" M="$HERE/driver/${SOC:-t31}" DIR=. C=1 CHECKFLAGS= CHECK="sh $HERE/tests/macro_redef.sh ${CROSS}gcc" \
      ARCH="$ARCH" CROSS_COMPILE="$CROSS" KCFLAGS="$KCFLAGS" EXTRA_CFLAGS="$EXTRA_CFLAGS" "$GOAL"
 
 # Shared SoC-agnostic diagnostics (driver/) -> tx_isp_trace.ko
