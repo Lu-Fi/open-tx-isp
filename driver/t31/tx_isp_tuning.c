@@ -16655,6 +16655,7 @@ static void tisp_ae1_process(void);
 
 /* AE processing functions - Forward declarations */
 static int tiziano_ae_init_exp_th(void);
+static void t31_ae_keep_it_limit(uint32_t limit);
 static void tisp_set_sensor_integration_time(uint32_t time);
 static uint32_t tisp_set_sensor_analog_gain(uint32_t requested_gain);
 static uint32_t tisp_set_sensor_digital_gain_short(uint32_t requested_gain);
@@ -17031,6 +17032,20 @@ static void tisp_ae1_process(void)
 }
 #line 17169
 
+static uint32_t t31_ae_bin_it;	/* integration time limit the last bank load left in tisp_ae_ctrls[7] */
+
+/* A day / night switch keeps the integration time limit of the frame rate (or of the user) that was in force; stock
+ * falls back to the limit of the bank until the next frame rate change (docs/BEYOND_VENDOR.md). */
+static void t31_ae_keep_it_limit(uint32_t limit)
+{
+	if (!limit)
+		return;
+	if (limit > tisp_sensor_ctrl.max_integration_time)
+		limit = tisp_sensor_ctrl.max_integration_time;
+	ae_exp_th.data[0] = limit;
+	tisp_ae_ctrls[7] = limit;
+}
+
 /* Initialize the two eight-word AE exposure groups exactly as stock T31 does.
  * The tuning blob owns the requested limits; the shared sensor-control object
  * supplies the physical bounds.  tisp_ae_ctrls is then the mutable control
@@ -17058,6 +17073,7 @@ static int tiziano_ae_init_exp_th(void)
     if (ae_exp_th.data[6] < 0x400)
         ae_exp_th.data[6] = 0x400;
 
+    t31_ae_bin_it = ae_exp_th.data[0];
     tisp_ae_ctrls[7] = ae_exp_th.data[0];
     tisp_ae_ctrls[5] = ae_exp_th.data[1];
     tisp_ae_ctrls[6] = ae_exp_th.data[2];
@@ -31906,7 +31922,7 @@ EXPORT_SYMBOL(tisp_ae_s_comp);
  */
 int tiziano_ae_dn_params_refresh(void)
 {
-	uint32_t fps, total_height, total_width;
+	uint32_t fps, total_height, total_width, it_limit;
 
 	IspAeFlag = 1;		/* IspAeFlag[0] */
 	data_a0de4 = 1;		/* [1] */
@@ -31930,7 +31946,9 @@ int tiziano_ae_dn_params_refresh(void)
 			       total_width, _deflick_lut.data,
 			       (uint32_t *)&_nodes_num.data[0]);
 
+	it_limit = tisp_ae_ctrls[7] == t31_ae_bin_it ? 0 : tisp_ae_ctrls[7];
 	tiziano_ae_init_exp_th();
+	t31_ae_keep_it_limit(it_limit);
 	tiziano_ae_para_addr();
 	tiziano_ae_set_hardware_param(0, _ae_parameter.data, 1);
 	tiziano_ae_set_hardware_param(1, _ae_parameter.data, 1);

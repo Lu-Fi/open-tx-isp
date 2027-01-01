@@ -4,6 +4,13 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2027-01-01: T31: a day / night switch keeps the exposure time limit (openimp #2739)
+
+- After a switch the exposure stopped at the limit of the tuning bank (sc4336p at 15 fps: 2246 lines by day, 1796 at night, sensor limit 2996) until
+  the next frame rate change or restart: higher gain, picture 3 to 4 levels darker in the light box. Stock does the same. The limit of the frame
+  rate or of the user stays now.
+- Test: `t31_dn_it_limit_check` (7 mutants). No camera run yet.
+
 ## 2027-01-01: T31: a frame rate the active crop has no time for is refused (openimp #2729, #2733)
 
 - The clock budget of a front crop or auto zoom (#2707) is checked again when the frame rate changes. If the scaler has no time at the new rate, the

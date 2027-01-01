@@ -6271,6 +6271,12 @@ t31_ae_lightstep_2591_check:
 	sh ./t31_ae_lightstep_2591_check.sh
 	sh ./t31_ae_lightstep_2591_check.sh --mutate
 
+# openimp #2739 (beyond vendor): T31 integration time limit over a day / night switch
+.PHONY: t31_dn_it_limit_check
+CHECK_TARGETS += t31_dn_it_limit_check
+t31_dn_it_limit_check:
+	sh ./t31_dn_it_limit_check.sh --mutate
+
 # openimp #2604: every EXPORT_SYMBOL of driver/t31 names a function that exists (TX_ISP_T31_EXPORT_ALL=y builds)
 .PHONY: t31_exports_2604_check
 CHECK_TARGETS += t31_exports_2604_check
