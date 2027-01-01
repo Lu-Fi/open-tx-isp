@@ -26822,10 +26822,6 @@ int32_t tisp_ae_deinit(uint32_t ch)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002a0d4 origin=fragment_seed original=tisp_ae_param_array_set */
-/* Per-channel AE context (ae_info[channel]): the blocks the parameter
- * getter/setter expose, in their in_buf order. */
-#define T41_AE_CACHE_BYTES 452U
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002a178 origin=fragment_seed original=api_ae_dn_par_refresh */
 /*
  * Stock api_ae_dn_par_refresh (called by tisp_day_or_night_s_ctrl right after

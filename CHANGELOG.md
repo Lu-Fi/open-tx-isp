@@ -90,6 +90,15 @@ Only with `t20_simple_awb=0`; the shipped setting does not use this code.
 - A frame rate set before the stream starts lost its limit when the AE started. Stock starts its AE once, before the setter, and keeps it; so do we now.
 - Read only: T10, T20, T30, T32 and T33 do not depend on the order. Guard `t23_dn_it_limit_check` (9 mutants), no camera run yet.
 
+## 2027-01-01: one macro, one value (openimp #2742)
+
+- Fixed on T32: `csc_bin_mode=1` (colour space of the tuning bin) did not reach the start values of the BCSH block. A header gave the switch its
+  default 0 before the driver set it, and `-w` hid the warning. CLM and the colour temperature update used the right value. The default (0) is unchanged.
+- All names of T31 (11), T40 (6) and T41 (3) checked: no other use takes a wrong value. 16 of them are defaults of a header that the driver sets
+  before it includes the header. The rest was never used and is removed (`driver/t31/include/txx_isp.h`, three link flags, the AE histogram
+  offsets with the guessed base 0x1000, the second `T41_AE_CACHE_BYTES`).
+- `build_local.sh` runs `tests/macro_redef.sh` on every source: a macro with a second value breaks the build. Guard `macro_redef_check`.
+
 ## 2027-01-01: T10, T20: the flow tests notice more real faults (openimp #2682)
 
 - Tests only. Earlier faults of the driver were put back one at a time to see whether the flow tests notice them. What was missing is added:

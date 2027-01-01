@@ -32,6 +32,10 @@
 #include "tx_isp_t32_vic.h"
 #include "tx_isp_t32_rcfg.h"
 #include "tx_isp_t32_rcfg33.h"
+/* before the first header that includes tx_isp_t32_bcsh.h, else its default 0 counts there (openimp #2742) */
+#ifndef TX_ISP_T33
+#define T32_CSC_BIN_MODE	READ_ONCE(t32_csc_bin_mode)	/* tx_isp_t32_ctup.c */
+#endif
 #include "tx_isp_t33_blk.h"
 #include "tx_isp_t33_dmsc.h"
 #include "tx_isp_t33_dpc.h"
@@ -88,9 +92,6 @@ static void t33_lcepf_ev(u32 lo, u32 hi, u32 bv);
 #include "tx_isp_t32_dpc.h"
 #include "tx_isp_t32_gib.h"
 #include "tx_isp_t32_ccm.h"
-#ifndef TX_ISP_T33
-#define T32_CSC_BIN_MODE	READ_ONCE(t32_csc_bin_mode)	/* tx_isp_t32_ctup.c */
-#endif
 #include "tx_isp_t32_bcsh.h"
 #include "tx_isp_t32_lce.h"
 #include "tx_isp_t32_rdns.h"
