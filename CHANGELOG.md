@@ -12,6 +12,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 - The T23 chain once listed `t23_delift_g_539_check` in `CHECK_TARGETS` without a rule, so `make check` would have stopped. That range never reached next, but nothing guarded the class. New `target_rules_1875_check` asks make for every listed name and is red for a name without a rule (its selftest leg adds one). No driver change.
 
+## 2027-01-01: tests: T32 oracle mutants cut off by the time limit are no detections (openimp #2677)
+
+- `tests/t32_oracle/run.sh` counted a mutant that hit the time limit (rc 124, often only because the host was busy) as detected. Such a mutant is now run again alone with a five times larger limit: exit 0 is "NOT detected" (red), a mutant that still does not end stays in the crash-only list. New guard `t32_mut_verdict_2677_check` (fake mutants: slow once, never ends, clean detection). `t32_ccm_oracle` still passes, 21/21. No driver change.
+
 ## 2026-12-31: tests: the defog cost test plants its third mutant again (openimp #2692)
 
 - `t33_defogcost_host` stopped with "mutation text not found" after the filter loops were changed for #1322. The same mutant (a range check in

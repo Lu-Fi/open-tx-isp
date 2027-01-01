@@ -881,6 +881,11 @@ CHECK_TARGETS += target_rules_1875_check
 target_rules_1875_check:
 	sh ./check_target_rules_1875.sh
 
+.PHONY: t32_mut_verdict_2677_check
+CHECK_TARGETS += t32_mut_verdict_2677_check
+t32_mut_verdict_2677_check:
+	sh ./check_t32_mut_verdict_2677.sh
+
 .PHONY: skip_detect_selftest
 skip_detect_selftest:
 	sh ./skip_detect_selftest.sh
