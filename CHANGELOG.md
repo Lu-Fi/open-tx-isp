@@ -83,6 +83,13 @@ Only with `t20_simple_awb=0`; the shipped setting does not use this code.
   Returned buffers now go to the bank that is written next. With all buffers returned in time nothing changes.
 - Guard `tests/check_t20_bank_hole_2746.sh` (the stock order stops in the model as on the camera).
 
+## 2027-01-01: T23: a day / night switch and a stream start keep the exposure time limit (openimp #2739)
+
+- The day / night switch took the integration time limit of the tuning bank, as on T31 before bebfe7d86, and dropped the one of the frame rate.
+  It now stays (beyond stock).
+- A frame rate set before the stream starts lost its limit when the AE started. Stock starts its AE once, before the setter, and keeps it; so do we now.
+- Read only: T10, T20, T30, T32 and T33 do not depend on the order. Guard `t23_dn_it_limit_check` (9 mutants), no camera run yet.
+
 ## 2027-01-01: T10, T20: the flow tests notice more real faults (openimp #2682)
 
 - Tests only. Earlier faults of the driver were put back one at a time to see whether the flow tests notice them. What was missing is added:

@@ -49,6 +49,9 @@ struct regtrace_t23_ev_info { uint32_t line_us; };
 static uint8_t oem__ae_result[24], oem_IspAeFlag[44], oem_total_gain_old[4], oem_again_old[4], oem_tisp_ae_ctrls[176];
 static uint32_t regtrace_t23_source_sensor_width = 1280, regtrace_t23_source_sensor_height = 720, held_fps = 0x10019;
 static void t23_algo_gates_open(void) { }	/* openimp #2708, check_gate_1462.sh */
+#define T23_AE_WORDS(obj) ((uint32_t *)(void *)(obj))
+static uint8_t oem_sensor_ctrl[180];
+static uint32_t regtrace_t23_sensor_fps_request;	/* openimp #2739, t23_dn_it_limit_check.sh */
 static bool regtrace_t23_source_ae_oem = true, regtrace_t23_sensor_session_reinit = true, t23_aelift_new_session, t23_aelift_ev_seen, t23_aelift_inited, t23_aelift_flicker_pend, t23_aelift_expo_dirty;
 static uint32_t t23_aelift_last[2], t23_aelift_it, t23_aelift_again, t23_aelift_init_w, t23_aelift_init_h, t23_aelift_init_fps, t23_aelift_tgain, t23_aelift_max_set[4];
 static unsigned t23_tgain_keep, t23_aelift_ev_count, regtrace_t23_ae_flicker_mode, regtrace_t23_source_ae_compensation = 128U;

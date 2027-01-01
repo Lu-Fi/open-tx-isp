@@ -635,6 +635,25 @@ struct la_ae_dn_frame {
 	uint32_t saved_ra;
 } __aligned(8);
 
+/* integration time limit the last bank load left in tisp_ae_ctrls word 7; own section: the .bss layout stays (check-soc) */
+static uint32_t t23_ae_bin_it __attribute__((section(".bss.t23_2739")));
+
+/*
+ * A day / night switch keeps the integration time limit of the frame rate that was in force; stock falls back to the
+ * limit of the bank until the next frame rate change (docs/BEYOND_VENDOR.md).
+ */
+static void t23_ae_keep_it_limit(uint32_t limit)
+{
+	uint32_t max = T23_AE_WORDS(oem_sensor_ctrl)[11];
+
+	if (!limit)
+		return;
+	if (limit > max)
+		limit = max;
+	T23_AE_WORDS(oem_ae_exp_th)[0] = limit;
+	T23_AE_WORDS(oem_tisp_ae_ctrls)[7] = limit;
+}
+
 /*
  * OEM tiziano_ae_dn_params_refresh: refresh the day/night AE parameter set.
  * Raises the AE reload flag words, reloads the tuning blocks through
@@ -658,6 +677,7 @@ LA_tiziano_ae_dn_params_refresh(uint32_t flicker_hz, uint32_t fps,
 	uint32_t nodes_num_va;
 	uint32_t deflick_lut_va;
 	uint32_t comp_target;
+	uint32_t it_limit;
 	uint32_t result;
 	uint32_t result_high;
 
@@ -721,12 +741,16 @@ LA_tiziano_ae_dn_params_refresh(uint32_t flicker_hz, uint32_t fps,
 
 	(void)LIFT_XLATE(T23_AE_DN_INIT_EXP_TH_VA);
 	(void)LIFT_XLATE(T23_AE_DN_SET_HW_PARAM_VA);
+	it_limit = T23_AE_WORDS(oem_tisp_ae_ctrls)[7];
+	if (it_limit == t23_ae_bin_it)
+		it_limit = 0u;
 	{
 		uint64_t q = LA_tiziano_ae_init_exp_th(flicker_hz, fps,
 			height, width, frame_va);
 		result = (uint32_t)q;
 		result_high = (uint32_t)(q >> 32);
 	}
+	t23_ae_keep_it_limit(it_limit);
 
 	(void)LIFT_XLATE(T23_AE_DN_PARA_ADDR_VA);
 	{
@@ -1193,6 +1217,7 @@ L_49b28:
 	r_v0 = (uint32_t)(0x19020000u);
 	r_v0 = (uint32_t)(LIFT_XLATE(r_v0 + (uint32_t)-3712));
 	*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)28) = r_v1;
+	t23_ae_bin_it = r_v1;
 	r_v1 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)4));
 	r_v1 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_v1 + (uint32_t)0));
 	*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)20) = r_v1;
