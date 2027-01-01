@@ -56,7 +56,12 @@ mkdir -p "$D/stock" && cp "$kit/stock.ko" "$D/stock/tx-isp.o" && cp "$D/k/cross"
 	sh "$H/link_sensor.sh" "$D/stock" "$sen" "$kobj" || red "the stock module does not link with the sensor driver"
 if [ -z "$mut" ]; then
 	bad=
-	for p in $parts; do part "$p" "$D/k" || bad="$bad $p"; done
+	case $soc in
+	t10|t20)	# side by side: the longest part decides the time
+		for p in $parts; do { part "$p" "$D/k"; echo $? > "$D/$p.rc"; } > "$D/$p.log" 2>&1 & done; wait
+		for p in $parts; do cat "$D/$p.log"; [ "$(cat "$D/$p.rc")" = 0 ] || bad="$bad $p"; done ;;
+	*) for p in $parts; do part "$p" "$D/k" || bad="$bad $p"; done ;;
+	esac
 	[ -z "$bad" ] || red "$bad"
 	echo "$N: ok ($parts)"; exit 0
 fi
