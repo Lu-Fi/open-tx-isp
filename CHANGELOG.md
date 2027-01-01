@@ -22,6 +22,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   output of both real module builds). 106 of the 422 single-function T32 oracles tested only headers that neither
   module includes; they are removed with their configuration, Makefile targets and 19 helper scripts. No driver
   change, the modules are byte-identical. The other oracles stay until the decision on the flow tests.
+- The 71 lifted headers that only those oracles used and that no module build includes are removed too
+  (11890 lines), and 7 rows of `docs/BEYOND_VENDOR.md` that described them (code the module does not contain).
+  `tx-isp-t32.ko` and `tx-isp-t33.ko` built before and after are byte-identical. 18 more headers of this kind stay
+  because a remaining oracle still includes them (list: `driver/t32/audit/test_only_headers_1228.tsv`).
 
 ## 2026-12-31: tests: the defog cost test plants its third mutant again (openimp #2692)
 

@@ -1048,7 +1048,7 @@ void t32_pf_start(void)
 
 /* stream-off: no more per-frame runs, the contexts (LCE state included) are freed */
 /*
- * lib_tisp_refresh_para (vendor tx-isp-t32.ko 0xc0714, tx_isp_t32_librefresh.h) on the live per-frame
+ * lib_tisp_refresh_para (vendor tx-isp-t32.ko 0xc0714) on the live per-frame
  * contexts (openimp #534): tisp_bin_data_parse puts the new bin's sections into tparamsP, then the blocks'
  * dn_params_refresh run in the vendor order.  Here each block's new section is a private copy, handed to
  * the ported tisp_<blk>_dn_params_refresh as tparamsP + the vendor offset (the T33 pattern), the old copy
