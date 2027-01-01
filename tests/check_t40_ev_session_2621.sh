@@ -15,6 +15,7 @@ run() { # recovered.c vawb.h
 		grep -h '^static .*\bt40_ev_last;' "$2"
 		grep -h '^static .*\bt40_ev_stale;' "$1" || echo 'static uint32_t t40_ev_stale;'
 		grep -h '^static bool t40_tgain_keep;' "$1" || echo 'static bool t40_tgain_keep;'
+		grep -h '^static uint32_t ta_custom_[a-z_]*\[2\];' "$1"
 		fn "$1" 'static void regtrace_t40_ev_fanout('
 		fn "$1" 'static void regtrace_gc4653_tuning_again_update('
 		grep -q '^static void t40_session_gates_open(void)' "$1" && fn "$1" 'static void t40_session_gates_open(' || echo 'static void t40_session_gates_open(void) { }'

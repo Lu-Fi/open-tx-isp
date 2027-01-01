@@ -3455,6 +3455,7 @@ static uint32_t data_b0dfc = 0;  /* AE1 interrupt flag */
 static uint32_t ta_custom_en = 0; /* Custom AE enable flag */
 /* custom AE library: last EV / total gain / analog gain pushed (OEM ta_custom_*) */
 static uint32_t ta_custom_ev, ta_custom_tgain, ta_custom_again;
+static uint32_t awb_history_reset;	/* stock first_frame, 1 at the load */
 
 /* OEM: ae_ev_init_en / ae_ev_init_strict — set by tisp_s_ev_start (ctrl 0x80000e6).
  * When ae_ev_init_en == 1, the AE algorithm's per-frame function uses
@@ -7161,6 +7162,12 @@ int tisp_init(void *sensor_info_arg, char *param_name)
         total_gain_old = T31_GAIN_NONE;
         again_old = T31_GAIN_NONE;
         t31_ev_stale = true;
+        /* openimp #2708: the same for the white balance (its init loaded the gains of the bin, and an unchanged scene
+         * ends the run without a gain write) and for a custom AE library (gains are Q10, never 0) */
+        awb_history_reset = 1;
+        ta_custom_ev = 0;
+        ta_custom_tgain = 0;
+        ta_custom_again = 0;
     }
 
     /* Binary Ninja: WDR initialization if enabled */

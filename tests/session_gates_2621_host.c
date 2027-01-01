@@ -27,6 +27,7 @@ static u32 block_gain, ccm_runs, bcsh_runs, gain_runs;
 static int t41_ccm_update(uint32_t ct, uint32_t ev, int f) { (void)ct; (void)f; ccm_runs++; *(u32 *)((u8 *)ccm_mem + 136) = ev; return 0; }
 static int t41_bcsh_update(uint32_t ct, uint32_t ev, int f) { (void)ct; (void)f; bcsh_runs++; *(u32 *)((u8 *)bcsh_mem + 320) = ev; return 0; }
 static int t41_apply_safe_gain_fanout(uint32_t ch, uint32_t g, uint32_t m) { (void)ch; (void)m; gain_runs++; block_gain = g; t41_safe_gain_last_q16 = g; return 0; }
+static void t41_custom_ae_gates_open(uint32_t ch) { (void)ch; }	/* check_gate_1462.sh */
 #include "sg.inc"
 static void init(uint32_t channel)
 {

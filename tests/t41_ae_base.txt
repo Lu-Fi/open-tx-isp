@@ -27,3 +27,5 @@ patch ecbf4e06cdd21c0c856cdfbf1f94e8f6f5e3b1e0 T41: TOP bypass word under one lo
 patch 630d3a88bd4d5b009f539677aa0d2ca336cf4010 T41: four small tables instead of two copies of the vendor .rodata (openimp #2505)
 # #2621 the EV gate of the CCM / BCSH follow-up in tx_isp_t41_vae.h opens at a session start; the AE itself unchanged
 patch 501f404776090625fd8801b21a0c66727d406c00 T41 / T33: three last-value gates open again at a session start (openimp #2621)
+# #2708 tisp_init clears the custom-AE last values (vae_ta_custom_*) at a stream start (tx_isp_t41_vae.h); only with a custom AE library, the AE itself unchanged
+patch ac2f3f2bebf0bced233a16483686b05836f43f95 t21/t23/t31/t40/t41: open the remaining last-value gates at a stream start (openimp #2708)

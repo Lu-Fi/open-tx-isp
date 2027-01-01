@@ -25,6 +25,17 @@ static u32 vae_tisp_ae_hist[2104 / 4];
 static u32 vae_ta_custom_en[2];
 /* custom AE library (#76): last values tisp_ae_algo_handle applied (event push only on a change), per channel */
 static u32 vae_ta_custom_again[2], vae_ta_custom_ev[2], vae_ta_custom_ev_short[2], vae_ta_custom_tgain[2], vae_ta_custom_tgain_short[2];
+/* openimp #2708: tisp_init rebuilt the gain blocks, the library's first answer must reach them (Q10 values, never 0) */
+static void t41_custom_ae_gates_open(u32 ch)
+{
+	if (ch > 1)
+		return;
+	vae_ta_custom_ev[ch] = 0;
+	vae_ta_custom_tgain[ch] = 0;
+	vae_ta_custom_again[ch] = 0;
+	vae_ta_custom_ev_short[ch] = 0;
+	vae_ta_custom_tgain_short[ch] = 0;
+}
 static u32 vae_ae_ceguang[320 / 4];
 /* no code takes these locks any more (api_ae_long_process is C with irq-off sections); kept for the test harness and the oracle's data list */
 static u32 vae_slock[4] __attribute__((used));

@@ -12746,6 +12746,9 @@ static void t40_session_gates_open(void)
     if (t40_tgain_keep)
         return;
     mutex_lock(&t40_ae_pass_mutex);     /* the gain fan-out belongs to the AE pass */
+    /* openimp #2708: a custom AE library's first answer must reach the rebuilt blocks as well (Q10 values, never 0) */
+    ta_custom_ev[0] = ta_custom_tgain[0] = ta_custom_again[0] = 0;
+    ta_custom_ev_short[0] = ta_custom_tgain_short[0] = 0;
     regtrace_gc4653_tuning_again_update(regtrace_ae_soft_cur_again);
     mutex_unlock(&t40_ae_pass_mutex);
     WRITE_ONCE(t40_ev_stale, 1U);       /* the next AWB pass runs the EV fan-out */
