@@ -5,7 +5,7 @@
 # makes no allocation).  Nothing between local_irq_save(dn_flags) and local_irq_restore(dn_flags)
 # may sleep, and the file-local helpers it calls must not allocate with GFP_KERNEL.
 d=${1:-$(dirname "$0")/../driver/t20}
-f=$d/sdk/source/apical-isp/tx-isp-core-tuning.c
+f=$("$(dirname "$0")/t20_fw/corefile.sh" "$d")
 [ -f "$f" ] || { echo "usage: $0 [driver/t20]" >&2; exit 2; }
 fail=0
 reg=$(awk '/local_irq_save\(dn_flags\);/{p=1} p{print} /local_irq_restore\(dn_flags\);/{if(p)exit}' "$f")

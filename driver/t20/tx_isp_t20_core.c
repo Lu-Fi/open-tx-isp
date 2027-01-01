@@ -1,0 +1,15 @@
+/* The ISP core of the SDK as one compile unit: the themes call each other like static functions (size).  Kbuild: TX_ISP_ONE_UNIT */
+#define TX_ISP_ONE_UNIT
+#include "tx_isp_t20_core_module.c"
+#include "tx_isp_t20_core_ae.c"
+#include "tx_isp_t20_core_af.c"
+#include "tx_isp_t20_core_awb.c"
+#include "tx_isp_t20_core_chan.c"
+#include "tx_isp_t20_core_color.c"
+#include "tx_isp_t20_core_debug.c"
+#include "tx_isp_t20_core_iqbin.c"
+#include "tx_isp_t20_core_irq.c"
+#include "tx_isp_t20_core_noise.c"
+#include "tx_isp_t20_core_raw.c"
+#include "tx_isp_t20_core_tone.c"
+#include "tx_isp_t20_core_tunctl.c"

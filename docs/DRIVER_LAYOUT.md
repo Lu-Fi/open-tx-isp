@@ -1,7 +1,7 @@
 # Files of a driver
 
-One file per theme, the same names on every chip: `driver/<soc>/tx_isp_<soc>_<theme>.c`. Done so far: the Apical firmware of T10 / T20.
-Each file is a compile unit of its own. T10 builds the T20 files through one-line files in `driver/t10`.
+One file per theme, the same names on every chip: `driver/<soc>/tx_isp_<soc>_<theme>.c`. Done so far: the Apical firmware of T10 / T20 and the ISP
+core of their SDK. Each firmware file is a compile unit of its own. T10 builds the T20 files through one-line files in `driver/t10`.
 
 | Theme | Contents |
 |---|---|
@@ -19,7 +19,15 @@ Each file is a compile unit of its own. T10 builds the T20 files through one-lin
 | debug | self test, test pattern |
 | osdep, util | register, memory and bus access; fixed point, logarithm, interpolation |
 
-The parts of T10 / T20 that come from the SDK are still in `driver/t20/sdk/source` under the names of the SDK.
+The ISP core that comes from the SDK (before: `tx-isp-core.c`, `tx-isp-core-tuning.c`) has the same themes, with `core` in the name:
+`tx_isp_t20_core_<theme>.c` and `tx_isp_t20_core_int.h`. It has types and headers of its own, so it does not share files with the
+firmware. These themes are built together as one compile unit, `tx_isp_t20_core.c`:
+
+- A function that was `static` in the SDK file and is called from another theme is written with `T20_CORE_FN`. In the one unit this
+  means `static`, so the compiler merges small functions as before. One unit per theme costs 6.5 KB of code (+2.9 %), one unit costs 0.2 KB.
+- `make ... TX_ISP_ONE_UNIT=n` (T20 only) builds one unit per theme: proof that every theme declares what it uses.
+
+The smaller parts of the SDK (sensor input, MIPI, VIC, buffers, device) are in `driver/t20/sdk/source` under the names of the SDK.
 
 Rules:
 
@@ -28,7 +36,7 @@ Rules:
 - A variable used by one theme is `static` there. A shared one is defined in one theme, and `int.h` names that theme.
 - Functions keep their names: they are the key to the stock binary and to the tests.
 - Tests name a function, not its file: `tests/t20_fw/onefile.sh` prints the path of one text with all units of the T20 firmware,
-  `tests/t20_fw/fw_all.c` builds them as one unit. A new unit goes into `fw_all.c` and into `TX_ISP_T20_FW` of both Kbuild files.
+  `tests/t20_fw/fw_all.c` builds them as one unit. `tests/t20_fw/corefile.sh` does the same for the ISP core. A new unit goes into `fw_all.c` and into `TX_ISP_T20_FW` of both Kbuild files.
 
 The cut is made by a script, not by hand:
 
@@ -36,3 +44,5 @@ The cut is made by a script, not by hand:
 
 `t20_firmware.tsv` is the list of moves (theme, function). Variables, types and macros follow the functions that use them.
 Proof of a cut: both trees built without inlining, each function compared word by word after the relocations are resolved.
+
+The ISP core uses `t20_core.tsv` and `t20_core_desc.tsv` in the same directory.

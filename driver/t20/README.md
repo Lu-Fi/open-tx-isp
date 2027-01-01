@@ -88,7 +88,9 @@ only on thingino/ingenic-sdk (k7 images use 7124fe88); that line and the
 themactep line (3.10 images, fb8d2ee) split at b7a7e791 and no single commit
 serves both.  So a plain submodule checkout builds the 3.10 modules only; a
 T10 / T20 7.x build needs `external/ingenic-sdk` (or its `7.x`) linked to the
-thingino ingenic-sdk checkout of the firmware build, as thingino does:
+thingino ingenic-sdk checkout of the firmware build, as thingino does.
+Kernels: 7.3.11 and 7.4.  For 7.3 the checkout needs the `set_fmt` fix of
+`v4l2-shim-core.h` (openimp #2759).  How it works:
 
 - headers and the SDK-only units (calibrations, log, system_*, debug) come
   from the SDK's own 7.x port in `7.x/isp/t20`, with its compat headers;

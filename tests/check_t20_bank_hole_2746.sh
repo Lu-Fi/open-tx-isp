@@ -4,7 +4,7 @@
 # --mutate: with the stock order the model must stop.
 set -e
 d=$(cd "$(dirname "$0")" && pwd)
-SRC=$d/../driver/t20/sdk/source/apical-isp/tx-isp-core.c
+SRC=$("$d/t20_fw/corefile.sh")
 N=check_t20_bank_hole_2746
 CC=${HOSTCC:-cc}
 command -v "$CC" >/dev/null 2>&1 || { echo "$N: FAIL (no C compiler: the check cannot run)"; exit 1; }

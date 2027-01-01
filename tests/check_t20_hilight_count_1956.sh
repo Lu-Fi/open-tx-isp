@@ -4,7 +4,7 @@
 # check in each function and must fail.  Beyond vendor (docs/BEYOND_VENDOR.md).
 set -e
 d=$(cd "$(dirname "$0")" && pwd)
-SRC=$d/../driver/t20/sdk/source/apical-isp/tx-isp-core-tuning.c
+SRC=$("$d/t20_fw/corefile.sh")
 CC=${HOSTCC:-cc}
 w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
 awk '/^static int apical_isp_hi_light_depress_[sg]_ctrl\(/{f=1} f{print} f&&/^}/{f=0}' "$SRC" > "$w/fn.c"

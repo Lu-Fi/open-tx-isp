@@ -8,7 +8,7 @@
 # apical_process() directly, with no preprocessor conditional in between or around it.  Optional:
 # TX_ISP_T20_KO=<built .ko> also checks that the firmware loop of the module references apical_cmd_process.
 set -e
-SRC=${1:-"$(dirname "$0")/../driver/t20/sdk/source/apical-isp/tx-isp-core.c"}
+SRC=${1:-$("$(dirname "$0")/t20_fw/corefile.sh")}
 [ -f "$SRC" ] || { echo "FAIL: $SRC missing"; exit 1; }
 body=$(awk '/^static int isp_fw_process\(void \*data\)/{f=1} f{print} f&&/^}/{exit}' "$SRC" |
 	sed -e 's://.*$::' | awk 'BEGIN{c=0} { line=$0; out="";

@@ -4,7 +4,7 @@
 # new core (no stale static after unbind/bind on 3.10).  Host test on the real text; --mutate must fail.
 set -e
 d=$(cd "$(dirname "$0")" && pwd)
-SRC=$d/../driver/t20/sdk/source/apical-isp/tx-isp-core.c
+SRC=$("$d/t20_fw/corefile.sh")
 SEN=$d/../driver/t20/tx_isp_t20_sensor_ctrl.c
 CC=${HOSTCC:-cc}
 w=$(mktemp -d); trap 'rm -rf "$w"' EXIT

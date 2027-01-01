@@ -1,0 +1,15 @@
+chip	T10 / T20
+what	ISP core of the SDK
+ae	exposure commands: target, limits, flicker, histogram, weights, manual values
+af	focus commands
+awb	white balance commands: mode, gains, zone statistics, weights
+chan	frame channels: DMA writer banks, formats, crop, scaler, stream on / off
+color	saturation, colour effect, scene, colour space commands
+debug	the files below /proc/jz/isp
+iqbin	day / night switch of the tuning file, tables and tuning values
+irq	interrupt routine, interrupt thread, firmware thread, frame done
+module	start and stop: clock, top control, input port, core subdevice
+noise	noise reduction (2D, 3D) and sharpening commands
+raw	black level, lens shading, green balance, defect pixel commands
+tone	DRC, WDR, gamma, contrast, brightness, anti fog, highlight commands
+tunctl	dispatch of the tuning commands, the tuning device node

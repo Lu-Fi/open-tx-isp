@@ -5,7 +5,7 @@
 # sections without a common lock (docs/BEYOND_VENDOR.md).
 set -e
 d=$(cd "$(dirname "$0")" && pwd)
-SRC=$d/../driver/t20/sdk/source/apical-isp/tx-isp-core.c
+SRC=$("$d/t20_fw/corefile.sh")
 CC=${HOSTCC:-cc}
 w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
 cut_fn() { awk '/^static int isp_core_frame_channel_streamoff_locked\(/{f=1} /^static int isp_core_frame_channel_queue_buffer\(/{f=0} f' "$SRC" > "$1"; }
