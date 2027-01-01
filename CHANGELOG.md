@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2027-01-01: tests: flow tests for T32 and T33 (openimp #2682, tests only)
+
+- New targets `t32_flow_check` and `t33_flow_check`, part of `make check`: module loads and unloads, a later stream start sets the hardware like
+  the first one, and 60 frames (day, night, warm light, dark) through the stock module and ours with the same registers and sensor writes.
+  About 90 s (T32) and 105 s (T33) with the build.
+- T32 is compared with the SDK firmware 3de22982, the reference of the driver. That module is built for kernel 4.4.94, so its structure offsets and
+  sensor driver come from the kit (`stock-offs.txt`, `stock-sensor.ko`).
+- `tests/flow/cam32.py` holds the calls of the 2.x library and the statistics of these chips, `mxhook.c` runs the MXU2 instructions.
+- Known differences are listed with their issue: #2702, #2703, #2704. `t32_flow_mutate`: seven planted faults of the driver and four of the load.
+
 ## 2026-12-31: T40: night mode works after a streamer restart (openimp #2690)
 
 - After a stream restart at night the picture ran with the day settings but without colour, and setting night mode again did nothing
