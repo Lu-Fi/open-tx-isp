@@ -393,8 +393,9 @@ static void ev_block(enum t32_lev_blk blk, u32 ch, u64 ev, u32 x, u32 y)
 		return;
 	case T32_LEV_BCSH:
 		if (bcsh_on && t32_pp_on(T32_PP_EV)) {
-			t32_bcsh_ev_update(&bcsh, (u32)ev, (u32)(ev >> 32), x, y);
+			/* stock writes at the next frame end, with the colour temperature of this frame in it: ct_bcsh, or here (openimp #2750) */
 			ct_flush(t32_bcsh_frame_done(&bcsh, ct_w));
+			t32_bcsh_ev_update(&bcsh, (u32)ev, (u32)(ev >> 32), x, y);
 		}
 		return;
 	case T32_LEV_DEFOG:	/* tisp_defog_ev_update(ch, ev lo, ev hi, x, y) (tx_isp_t32_defogd.c, #854) */

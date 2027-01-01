@@ -46,7 +46,6 @@ t31 a02c-a048 always statistics buffers of the AE: ours are 8 KB larger
 t31 a82c-a848 always statistics buffers of the AE: ours are 8 KB larger
 t31 e01f0-e01f0 always interrupt status of the sensor input in the model
 t31:settings 7a9c-7aac settled exposure by hand, 300 lines: the gains stand one step of the sensor apart (5.63 / 5.75, see TIE); temporal noise filter between two rows of its table
-t32:settings f064-f078 near:4 colour matrix of BCSH misses the last small step after a jump of the exposure, 3 of 1024 (openimp #2750)
 t32:settings 1304c-1305c settled spatial noise reduction by hand: ours follows SDK 2.1.0 (tisp_sdns_intp scales two bytes with the ratio), the stock module here is 2.0.0 and ignores it
 t40:settings a11c-a11c change demosaic: ours takes the gain in steps of three pictures, one step beside stock right after the exposure is set by hand
 t41:settings 8000-8004 near:1 white balance on its way back from the values by hand: the average is rounded down once more

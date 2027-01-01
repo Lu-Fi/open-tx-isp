@@ -156,6 +156,7 @@ t32 restart|memory is asked for in an interrupt (openimp #1449)|tx_isp_t32_hw.c|
 t32 restart|freed memory is written in an interrupt (openimp #406)|tx_isp_t32_hw.c|	isp_wr(T32_INT_CLR, sta);|	isp_wr(T32_INT_CLR, sta); { unsigned int *flow_p = kmalloc(64, GFP_ATOMIC); kfree(flow_p); *(volatile unsigned int *)&flow_p[3] = 1; }|write of freed memory
 t32 restart|an interrupt nobody took back counts as handled (openimp #1123, #2747)|tx_isp_t32_hw.c|	isp_wr(T32_CHDONE_CLR, done);|	;|interrupt storm
 t32 settings|red gain by hand takes the value of blue|tx_isp_t32_awb.h|		r = st->man_r;|		r = st->man_b;|RED 06040
+t32 settings|the matrix is written before the colour temperature of the same picture (openimp #2750)|tx_isp_t32_ctup.c|			t32_bcsh_ev_update(&bcsh, (u32)ev, (u32)(ev >> 32), x, y);|			t32_bcsh_ev_update(&bcsh, (u32)ev, (u32)(ev >> 32), x, y); ct_flush(t32_bcsh_frame_done(&bcsh, ct_w));|RED 0f0
 t32 shipped|white balance gets no exposure|tx_isp_t32_ctup.c|t32_awbc_ev((u32)ev)|t32_awbc_ev(0)|RED 06040
 t33 restart|memory is asked for in an interrupt (openimp #1449)|tx_isp_t32_hw.c|	isp_wr(T32_INT_CLR, sta);|	isp_wr(T32_INT_CLR, sta); kfree(kmalloc(64, GFP_KERNEL));|may sleep
 t33 restart|freed memory is written in an interrupt (openimp #406)|tx_isp_t32_hw.c|	isp_wr(T32_INT_CLR, sta);|	isp_wr(T32_INT_CLR, sta); { unsigned int *flow_p = kmalloc(64, GFP_ATOMIC); kfree(flow_p); *(volatile unsigned int *)&flow_p[3] = 1; }|write of freed memory
