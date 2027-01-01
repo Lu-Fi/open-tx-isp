@@ -970,6 +970,7 @@ static void t23_aelift_start(void)
 		memset(oem_total_gain_old, 0xff, sizeof(oem_total_gain_old));
 		memset(oem_again_old, 0xff, sizeof(oem_again_old));
 		t23_aelift_ev_seen = false;
+		t23_algo_gates_open();	/* openimp #2708: the same for a custom AE library */
 	}
 	/* #749 (beyond vendor, user decisions 2026-11-21 / 2026-12-12): the first stream start of a NEW tx-isp
 	 * session (first open after the last close: a new or restarted streamer process) runs the AE in auto.

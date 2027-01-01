@@ -4,6 +4,20 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2027-01-01: the first picture values after a stream restart are the measured ones (openimp #2708)
+
+- After a restart with an unchanged scene the white balance (T21, T31) kept the gains of the tuning file and T21 the daylight colour matrix, and
+  with a custom AE library (T23, T31, T40, T41) noise filter and sharpening stayed at the values for the lowest gain. Now the first result after
+  each start is always written. Stock has the same fault; `tgain_keep=1` brings it back.
+- Found by reading the code. Guard `check_gate_1462`, no camera test yet.
+
+## 2027-01-01: T31: a front crop the scaler has no time for is refused (openimp #2707)
+
+- Up to 2.0x was always accepted. A large picture at a high frame rate (2560x1440 at 30 fps) or a low ISP clock does not have the time for that; the
+  ISP would then stop on all channels until the next boot. The driver now compares the needed pixels with the ISP clocks per sensor line.
+- Auto zoom had no limit for the enlargement at all and now has both.
+- Calculated from the clock, no camera test yet. A frame rate raised after the crop is not checked.
+
 ## 2027-01-01: tests: the fast tests also run on GitHub
 
 - `.github/workflows/tests.yml` runs `make -C tests check-par` on every push to `next` and `claude/**` and on pull requests of others, without

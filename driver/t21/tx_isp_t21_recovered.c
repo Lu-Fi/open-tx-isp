@@ -16293,6 +16293,10 @@ int32_t tisp_init(int32_t *sensor_info_arg)
 	if (!t21_tgain_keep) {
 		total_gain_old = T21_GAIN_NONE;
 		again_old = T21_GAIN_NONE;
+		/* openimp #2708: an unchanged scene must still write the white balance (the init loaded the bank) and,
+		 * with the first CT event, the colour matrix (the init wrote the daylight one); 0xffff as stock T23 */
+		first_frame = 1;
+		ccm_real.last_ct = 0xffff;
 	}
 	system_reg_write(0x104, 0x10);
 	system_reg_write(0x100, 1);

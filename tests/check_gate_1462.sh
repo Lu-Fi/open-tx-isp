@@ -48,5 +48,25 @@ done
 rm -f /tmp/gate1462.$$
 awk '/t23_aelift_state_copy\(false\);/ {c = NR} /if \(!ret && !resume && !t23_tgain_keep\)/ {k = NR} END {exit !(c && k > c)}' "$f" ||
 	err "T23 gates must be reset after the AE init / state restore"
+# openimp #2708: white balance, T21 colour matrix and the gates of a custom AE library open at the same place
+need() { # file function block-start words...
+	f=$1 fn=$2 k=$3; shift 3
+	blk=$(body "$d/$f" "$fn" | awk -v k="$k" 'index($0, k) {on = 1} on {print} on && /^[[:space:]]*}[[:space:]]*$/ {exit}')
+	for w in "$@"; do
+		case $blk in *"$w"*) ;; *) err "$f ${fn% *} does not reset: $w (#2708)";; esac
+	done
+}
+need t31/tx_isp_tuning.c 'int tisp_init(void *sensor_info_arg' 'if (!t31_tgain_keep)' 'awb_history_reset = 1;' \
+	'ta_custom_ev = 0;' 'ta_custom_tgain = 0;' 'ta_custom_again = 0;'
+need t21/tx_isp_t21_recovered.c 'int32_t tisp_init(int32_t *' 'if (!t21_tgain_keep)' 'first_frame = 1;' 'ccm_real.last_ct = 0xffff;'
+need t23/tx_isp_t23_core.c 'static void t23_algo_gates_open(void)' '{' 'WRITE_ONCE(t23_algo_ae_ev, 0);' 'WRITE_ONCE(t23_algo_ae_tgain, 0);'
+grep -A5 'if (!ret && !resume && !t23_tgain_keep) {' "$d/t23/tx_isp_t23_ae_oem_glue.inc" | grep -q 't23_algo_gates_open();' ||
+	err "T23 fresh start keeps the custom AE gates (#2708)"
+need t40/tx_isp_t40_recovered.c 'static void t40_session_gates_open(void)' 'mutex_lock(&t40_ae_pass_mutex)' \
+	'ta_custom_ev[0] = ta_custom_tgain[0] = ta_custom_again[0] = 0;' 'ta_custom_ev_short[0] = ta_custom_tgain_short[0] = 0;'
+need t41/tx_isp_t41_vae.h 'static void t41_custom_ae_gates_open(u32 ch)' 'return;' 'vae_ta_custom_ev[ch] = 0;' \
+	'vae_ta_custom_tgain[ch] = 0;' 'vae_ta_custom_again[ch] = 0;' 'vae_ta_custom_ev_short[ch] = 0;' 'vae_ta_custom_tgain_short[ch] = 0;'
+body "$d/t41/tx_isp_t41_recovered.c" 'int64_t tisp_init(uint32_t channel, uintptr_t config' | grep -B1 't41_custom_ae_gates_open(channel);' |
+	grep -q 'if (!t41_tgain_keep)$' || err "T41 tisp_init keeps the custom AE gates (#2708)"
 [ $fail -eq 0 ] && echo "check_gate_1462: ok"
 exit $fail

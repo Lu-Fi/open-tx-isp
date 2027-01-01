@@ -2426,6 +2426,7 @@ static inline bool t41_gate_take(unsigned int bit)
 {
 	return test_and_clear_bit(__ffs(bit), &t41_gate_stale);
 }
+static void t41_custom_ae_gates_open(uint32_t ch);	/* tx_isp_t41_vae.h */
 static unsigned char tpm_cb_storage[336] __attribute__((aligned(4)));
 #define tpm_cb (*(uint32_t *)(void *)tpm_cb_storage)
 /* openimp #1568: a block init stores its PM hooks {get_regsize, suspend, resume} in the tpm_cb entry at
@@ -24776,6 +24777,8 @@ int64_t tisp_init(uint32_t channel, uintptr_t config, uintptr_t param_path)
     /* #1462: the blocks hold init values now, the first AE gain / EV event of the stream must reach them */
     if (!t41_tgain_keep)
         WRITE_ONCE(t41_gate_stale, T41_GATE_TG | T41_GATE_STG | T41_GATE_EV | T41_GATE_SEV);
+    if (!t41_tgain_keep)
+        t41_custom_ae_gates_open(channel);	/* openimp #2708 */
     /* openimp #2621: the fan-out that runs (t41_vae_calc_process) has gates of its own */
     if (!t41_tgain_keep && channel == 0) {
         WRITE_ONCE(t41_safe_gain_last_q16, ~0U);

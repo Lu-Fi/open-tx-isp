@@ -18931,6 +18931,7 @@ static int regtrace_t23_source_apply_total_gain(void)
 }
 
 #include "tx_isp_t23_ae_runtime.inc"
+static void t23_algo_gates_open(void);
 #include "tx_isp_t23_ae_oem_glue.inc"
 #include "tx_isp_t23_adr_oem_glue.inc"
 
@@ -20643,6 +20644,12 @@ static void t23_algo_reinit(struct completion *c)
 #endif
 }
 static uint32_t t23_algo_ae_ev, t23_algo_ae_tgain;
+/* The rebuilt gain blocks must get the library's first answer even if it is the last one again (Q10 values, never 0). */
+static void t23_algo_gates_open(void)
+{
+	WRITE_ONCE(t23_algo_ae_ev, 0);
+	WRITE_ONCE(t23_algo_ae_tgain, 0);
+}
 
 static uint32_t t23_algo_q10_mul(uint32_t a, uint32_t b)
 {
