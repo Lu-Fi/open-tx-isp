@@ -65949,8 +65949,6 @@ static void regtrace_apply_t40_bringup_profile(void)
     if (regtrace_t40_profile_force_vic_mdma_qbuf_ring)
         regtrace_enable_vic_mdma_qbuf_rearm_irq = true;
     regtrace_csi_direct_stage_limit = 4;
-    if (!regtrace_csi_settle_override)
-        regtrace_csi_settle_override = 0x1b;
 
     regtrace_enable_core_event_tisp_main_init = true;
     regtrace_enable_core_event_oem_state_sequence = true;

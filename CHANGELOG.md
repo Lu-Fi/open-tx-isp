@@ -99,6 +99,12 @@ Only with `t20_simple_awb=0`; the shipped setting does not use this code.
   offsets with the guessed base 0x1000, the second `T41_AE_CACHE_BYTES`).
 - `build_local.sh` runs `tests/macro_redef.sh` on every source: a macro with a second value breaks the build. Guard `macro_redef_check`.
 
+## 2027-01-01: T40: the MIPI settle time follows the clock of the sensor (openimp #2738)
+
+- The start profile fixed it at 0x1b for every sensor; now the table of stock counts (`settle_time_cal`, 0x87ac). On the T40 camera (sc830ai,
+  2 lanes, 1080 Mbit/s) that is 30 instead of 27, the emulator runs the 4 lane mode of the driver (clock 360) and gets 8.
+  `csi_settle_override` still sets a value by hand.
+
 ## 2027-01-01: T10, T20: the flow tests notice more real faults (openimp #2682)
 
 - Tests only. Earlier faults of the driver were put back one at a time to see whether the flow tests notice them. What was missing is added:
