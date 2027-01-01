@@ -11,6 +11,17 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   rate or of the user stays now.
 - Test: `t31_dn_it_limit_check` (7 mutants). No camera run yet.
 
+## 2027-01-01: T10, T20: flow tests with the stock module (openimp #2682)
+
+- New `t20_flow_check` and `t10_flow_check`: the module that ships is loaded, started, stopped, killed and unloaded in the emulator with a real
+  sensor driver (jxf23, jxh42) and the kernel's own V4L2 core. The stock module runs through the same calls.
+- Registers and sensor writes are equal to stock after every start, stop, kill and day / night switch. Ours sends the last exposure before the
+  stream start, which is known (docs/BEYOND_VENDOR.md).
+- 324 calls of the ISP, tuning and frame nodes run in six states; the known differences have their reason in `tests/flow/calls_known.txt`. A
+  second program also calls while the first one stops. No oops found.
+- Picture: 60 frames by day, by night, in warm light and in the dark, with the stock white balance (`t20_simple_awb=0`): every register is equal.
+- No fault found in the driver, so no driver change. Emulator only, no camera test.
+
 ## 2027-01-01: T31: a frame rate the active crop has no time for is refused (openimp #2729, #2733)
 
 - The clock budget of a front crop or auto zoom (#2707) is checked again when the frame rate changes. If the scaler has no time at the new rate, the

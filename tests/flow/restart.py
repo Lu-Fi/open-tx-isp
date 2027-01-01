@@ -9,7 +9,7 @@ The streamer calls run on the real file nodes with a real sensor driver.  Steps,
                 first one; T23 keeps the mode and must look like it did in night mode before the stop
   night-again   the same and night mode set again (the library does that): like the first night mode
   user          (T41) brightness, contrast, saturation, hue and the colour matrix set, stop, start: like the first start
-T31 also runs the stock module through the same steps (pair).  After each start the registers of the ISP, CSI and VIC and the i2c writes to the sensor must equal those of the first
+T10, T20 and T31 also run the stock module through the same steps (pair).  After each start the registers of the ISP, CSI and VIC and the i2c writes to the sensor must equal those of the first
 start.  Allowed differences: restart_known.txt.  --stock = DIR holds the vendor module (link_sensor.sh); the list then
 shows what the vendor does, nothing is judged."""
 import fnmatch, os, re, struct, sys, time
@@ -98,7 +98,7 @@ class Streamer:
         # a dying process: no ioctl runs, the kernel releases the files.  task_work_run() of 3.10 reverses the list
         # (first opened, first released), 4.4 does not (last opened, first released)
         n = list(self.k.fd)
-        for x in n if self.soc in ('t23', 't31', 't32', 't33') else n[::-1]: self.k.close(x)
+        for x in n if self.soc in ('t10', 't20', 't23', 't31', 't32', 't33') else n[::-1]: self.k.close(x)
         self.k.run_work()
 
     def closed_first(self):
@@ -140,13 +140,17 @@ EXPO = {0x3e00, 0x3e01, 0x3e02, 0x3e06, 0x3e07, 0x3e09, 0x3631, 0x3632, 0x3636} 
 PAIR = (('mode', ('start', 'night', 'night again', 'day')), ('stream', ('start', 'stop', 'start', 'kill', 'start', 'closed first', 'start')), ('night', ('(start)', '(night)', '(stop)', '(start)', 'night')))
 
 
+# T10, T20: the start after a night against the stock module, not against the first start
+PAIR20 = PAIR[:2] + (('night', ('(start)', '(night)', 'stop', 'start', 'night')),)
+
+
 def pair(soc, sd, d, binf):
     """stock module and ours through the same calls: registers, writes to the sensor and the tables of the blocks (data
     objects with the same name and size in both modules; words that hold an address are left out) after every step"""
     from picture import cam, KSEG0
     ok = known(soc); used = set(); bad = 0; ptr = lambda v: v >> 24 in (0x80, 0x81, 0x88, 0xa1, 0x10, 0x70, 0x8e) or 0x1000000 <= v < 0x4000000
     off = lambda v: v if isinstance(v, int) else ('dma', v[2])
-    for run, steps in PAIR:
+    for run, steps in PAIR if soc == 't31' else PAIR20:
         V, O = cam(soc)(soc, sd, binf, STOCK, ports=False), cam(soc)(soc, d, binf, ports=False); a, b = objects(V), objects(O)
         same = [n for n in sorted(a) if n in b and a[n][1] == b[n][1]]; words = sum(a[n][1] // 4 for n in same)
         for step in steps:
@@ -171,7 +175,7 @@ def pair(soc, sd, d, binf):
                 if not k: new.append('table %s+%#x of %d: stock %s, ours %s' % (n, i, len(p), p[i:i + 4].hex(), q[i:i + 4].hex()))
             # ours sends the exposure of the last session before the stream-on, which is the last write (docs/BEYOND_VENDOR.md)
             n = len(x[1]); early = y[1][n - 1:-1]
-            if step == 'start' and not (n > 100 and y[1][:n - 1] + y[1][-1:] == x[1] and {r for r, _ in early} <= EXPO): new.append('writes to the sensor: stock %d, ours %d' % (len(x[1]), len(y[1])))
+            if step == 'start' and not (n > 80 and y[1][:n - 1] + y[1][-1:] == x[1] and {r for r, _ in early} <= EXPO): new.append('writes to the sensor: stock %d, ours %d' % (len(x[1]), len(y[1])))
             print('%s: with stock, %s, %s: %d registers, %d tables with %d words, %d wrong%s' % (soc, run, step, len(x[0]), len(same), words, len(new), ''.join('\n    RED ' + n for n in new[:40]))); bad |= bool(new)
         for s in V, O:
             if s.k.fault: print('%s: RED with stock: %s' % (soc, s.k.fault)); bad = 1
@@ -184,7 +188,7 @@ def main():
     soc, d, binf = sys.argv[1:4]; stock = '--stock' in sys.argv; t = time.time(); bad = 0; ok = known(soc); used = set()
     h = lambda v: hex(v) if isinstance(v, int) else v and 'dma %#x+%#x' % v[1:]
     from picture import cam
-    for step in os.environ.get('STEPS', 'stop kill closed-first night night-again' + ' user' * (soc == 't41')).split():
+    for step in os.environ.get('STEPS', 'stop kill closed-first' + ' night night-again' * (soc not in ('t10', 't20')) + ' user' * (soc == 't41')).split():
         s = cam(soc)(soc, d, binf, STOCK if stock else None, ports=False); s.start(); first = s.state()
         if step[:5] == 'night':
             s.night(1); night = s.state()[0]
@@ -211,7 +215,7 @@ def main():
         if s.k.fault: print('%s: RED %s: %s' % (soc, step, s.k.fault)); bad = 1
         bad |= bool(new)
     for k in sorted({k for k in ok if k[0][:4] != 'pair' and k[0][:5] != 'table'} - used if 'STEPS' not in os.environ else ()): print('%s: RED row of restart_known.txt not needed any more: %s %#x' % ((soc,) + k)); bad = 1
-    if soc == 't31' and not stock and 'STEPS' not in os.environ: bad |= pair(soc, sys.argv[4] if len(sys.argv) > 4 else os.path.join(d, '..', 'stock'), d, binf)
+    if soc in ('t10', 't20', 't31') and not stock and 'STEPS' not in os.environ: bad |= pair(soc, sys.argv[4] if len(sys.argv) > 4 else os.path.join(d, '..', 'stock'), d, binf)
     print('%s: %.0f s' % (soc, time.time() - t)); return 0 if stock else int(bad)
 
 

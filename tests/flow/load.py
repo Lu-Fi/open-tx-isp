@@ -20,7 +20,9 @@ def params(k):
     size = next((z for z in (16, 20, 24) if n % z == 0 and all(re.fullmatch(r'[\w.]+', k.cstr(k.r32(a + i * z), 64)) for i in range(n // z))), None)
     if n and size is None: raise Missing('__param layout of this kernel not known')
     for i in range(n // size if n else 0):
-        w = struct.unpack('<%dI' % (size // 4), e.read(a + i * size, size)); nm = k.cstr(w[0], 64); t = types.get(nm, 'own handler'); p = w[-1]
+        w = struct.unpack('<%dI' % (size // 4), e.read(a + i * size, size)); nm = k.cstr(w[0], 64)
+        if '.' in nm: continue          # a parameter of the kernel's own objects
+        t = types.get(nm, 'own handler'); p = w[-1]
         if t in ('int', 'uint', 'long', 'ulong'): v = struct.unpack('<i' if t in ('int', 'long') else '<I', e.read(p, 4))[0]
         elif t in ('bool', 'byte'): v = e.read(p, 1)[0]
         elif t in ('short', 'ushort'): v = struct.unpack('<h' if t == 'short' else '<H', e.read(p, 2))[0]
@@ -41,7 +43,8 @@ def documented(d):
 
 def main():
     soc, d, plist = sys.argv[1:4]; bad = []; t = time.time()
-    k = Kernel(d + '/tx-isp.ko', offsets(d + '/offs.txt'), soc)
+    if soc in ('t10', 't20'): from cam20 import Load20; k = Load20(d + '/ship.o', offsets(d + '/offs.txt'), soc)          # with the V4L2 core of the kernel
+    else: k = Kernel(d + '/tx-isp.ko', offsets(d + '/offs.txt'), soc)
     pa = params(k)
     if '--drop' in sys.argv: k.trap(sys.argv[sys.argv.index('--drop') + 1], lambda *_: 0)      # planted fault: the call has no effect
     if '--write' in sys.argv:

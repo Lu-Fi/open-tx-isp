@@ -46,6 +46,9 @@ t23_bl_1426_oracle
 t23_clm_lut2reg_1935_check
 t23_deep_oracle_1491_check
 t23_dmsc_init_1820_check
+t31_flow_check red
+t20_flow_check red
+t10_flow_check red
 t23_flow_check red
 t23_frame_drop_2090_check
 t23_hand_2505_oracle

@@ -21,6 +21,7 @@ ISPPHYS, ISPSZ = 0x13300000, 0x00100000
 ko_emu.BASE = 0x08000000                       # the module sits below the registers
 DATA = 0x8e200000                              # kernel data symbols a module reads
 KSTACK = 0x8e100000
+TRAMP = 0x8e2c0000                              # jumps from the kernel's own objects (cam20.py) to the models
 NATIVE = 0x8e2f0000
 s32 = lambda v: v - (1 << 32) if v & 0x80000000 else v
 
@@ -36,7 +37,7 @@ class Stopped(Exception):
 class Kseg0(KoEmu):
     """module, data and stack at KSEG0 addresses, like a loaded module"""
     def _symbols(self):
-        KoEmu._symbols(self)
+        KoEmu._symbols(self); self.tramp = {}
         self.syms = [(n, None if a is None else a | KSEG0) for n, a in self.syms]
         self.symaddr = {n: a | KSEG0 for n, a in self.symaddr.items()}
 
@@ -46,6 +47,14 @@ class Kseg0(KoEmu):
         if r == UC_MIPS_REG_PC and self.jump: v, self.jump = self.jump, 0      # a kernel model continues in a callback
         self.uc.reg_write(r, v)
     jump = 0
+
+    def _relocate_rel(self, data, base, size):
+        KoEmu._relocate_rel(self, data, base, size)         # the kernel calls with jal, which does not reach the stubs
+        for off, info in struct.iter_unpack('<II', data):
+            n, a = self.syms[info >> 8]
+            if info & 255 != 4 or a is not None: continue
+            t = self.tramp.setdefault(n, TRAMP + 16 * len(self.tramp)); w = struct.unpack('<I', self.uc.mem_read(base + off, 4))[0]
+            self.uc.mem_write(base + off, struct.pack('<I', w & 0xfc000000 | t >> 2 & 0x3ffffff))
 
     native = {}         # kernel function -> address of MIPS code in NATIVE (cam32.py): much faster than a call of a Python model
 
@@ -110,6 +119,7 @@ class Kernel:
         uc = e.uc
         for a, n in ((ARENA & 0x1fffffff, ARENA_SZ), (IOPHYS, IOSZ), (0x0e000000, 0x300000), (RMEM, RMEMSZ)): uc.mem_map(a, n)
         if e.native: e.write(NATIVE, e.code)
+        for n, t in e.tramp.items(): a = e._stub(n); e.write(t, struct.pack('<4I', 0x3c190000 | a >> 16, 0x37390000 | a & 65535, 0x03200008, 0))      # lui, ori, jr t9
         self.img = [(b, bytes(uc.mem_read(b, e.elf.get_section(i)['sh_size']))) for i, b in e.secbase.items()
                     if e.elf.get_section(i)['sh_flags'] & 1 and e.elf.get_section(i)['sh_size']]
         self._models()
@@ -344,6 +354,7 @@ class Kernel:
         def bind(p):
             d = next((x for x in self.res['platform driver'] if self.cstr(self.r32(x + o['platform_driver.driver'] + o['device_driver.name'])) == key(p)), None)
             if d is None or p in self.bound: return 0
+            self.w32(p + o['platform_device.dev'] + o['device.driver'], d + o['platform_driver.driver'])
             self.bound[p] = d; pr = self.r32(d + o['platform_driver.probe'])
             return ('jump', pr, p) if pr else 0
 

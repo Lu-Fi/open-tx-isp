@@ -54,3 +54,25 @@ t33 picture|a start at night forgets the grey picture|tx_isp_t32_core.c|core.sta
 t32 picture|colour temperature reaches the blocks before the exposure|tx_isp_t32_awbc.c|schedule_work(&awbc_ct_work);|t32_ctup_run(proc.ev.ct);|RED 0f0
 t32 picture|no output clip at the start|tx_isp_t32_hw.c|t32_binsw_set_csccr(0, t32_core_start_night());|t32_core_start_night();|RED 14054
 t32 picture|a tuning bin with a wrong checksum is taken|tx_isp_t32_core.c|return crc == w[4];|return true;|RED
+t10 load|an exported function without a body (openimp #1166, #1600, #1601)|sdk/source/tx-isp-device.c|<end>|extern void flow_gone(void); void *flow_ref(void) { return flow_gone; } EXPORT_SYMBOL(flow_ref);|unresolved
+t10 load|an interrupt is not given back|-|free_irq||RED load
+t10 load|memory is not given back|-|kfree||RED load
+t10 load|a video node stays|-|device_unregister||RED load
+t10 load|a register region stays|-|__release_region||RED load
+t10 restart|the colour planes of a frame go to the address of the luma plane|sdk/source/apical-isp/tx-isp-core.c|buf->addr + offset);|buf->addr);|RED 0x13380
+t10 restart|the night tables of the tuning file are not loaded|sdk/source/apical-isp/tx-isp-core-tuning.c|core->isp_daynight_switch = 1;|core->isp_daynight_switch = 0;|RED 0x1338
+t10 calls|a mode that does not exist is taken|sdk/source/apical-isp/tx-isp-core-tuning.c|if ((unsigned int)dn >= ISP_CORE_RUNING_MODE_BUTT)|if (0)|mode 7
+t10 calls|the input ioctl reads a list without an entry (openimp #1950)|sdk/source/tx-isp-video-in.c|if (!vi->active)|if (0)|RED .*get input
+t10 picture|the brightness histogram is read wrong|tx_isp_t20_firmware.c|uint32_t exponent = (word >> 12) & 15;|uint32_t exponent = (word >> 12) & 1;|RED
+t10 picture|the white balance gains of red and blue are swapped|tx_isp_t20_firmware.c|awb->red_gain = (uint16_t)awb->rg_avg;|awb->red_gain = (uint16_t)awb->bg_avg;|RED
+t20 load|an exported function without a body (openimp #1166, #1600, #1601)|sdk/source/tx-isp-device.c|<end>|extern void flow_gone(void); void *flow_ref(void) { return flow_gone; } EXPORT_SYMBOL(flow_ref);|unresolved
+t20 load|an interrupt is not given back|-|free_irq||RED load
+t20 load|memory is not given back|-|kfree||RED load
+t20 load|a video node stays|-|device_unregister||RED load
+t20 load|a register region stays|-|__release_region||RED load
+t20 restart|the colour planes of a frame go to the address of the luma plane|sdk/source/apical-isp/tx-isp-core.c|buf->addr + offset);|buf->addr);|RED 0x13380
+t20 restart|the night tables of the tuning file are not loaded|sdk/source/apical-isp/tx-isp-core-tuning.c|core->isp_daynight_switch = 1;|core->isp_daynight_switch = 0;|RED 0x1338
+t20 calls|a mode that does not exist is taken|sdk/source/apical-isp/tx-isp-core-tuning.c|if ((unsigned int)dn >= ISP_CORE_RUNING_MODE_BUTT)|if (0)|mode 7
+t20 calls|the input ioctl reads a list without an entry (openimp #1950)|sdk/source/tx-isp-video-in.c|if (!vi->active)|if (0)|RED .*get input
+t20 picture|the brightness histogram is read wrong|tx_isp_t20_firmware.c|uint32_t exponent = (word >> 12) & 15;|uint32_t exponent = (word >> 12) & 1;|RED
+t20 picture|the white balance gains of red and blue are swapped|tx_isp_t20_firmware.c|awb->red_gain = (uint16_t)awb->rg_avg;|awb->red_gain = (uint16_t)awb->bg_avg;|RED

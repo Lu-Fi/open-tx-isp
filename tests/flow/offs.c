@@ -11,6 +11,8 @@
 #include <linux/workqueue.h>
 #include <linux/i2c.h>
 #include <linux/sched.h>
+#include <linux/cdev.h>
+#include <linux/semaphore.h>
 #ifdef FLOW_COMMON
 #include <mach/platform.h>
 #include <mach/txx-funcs.h>
@@ -28,6 +30,7 @@ void flow_offsets(void)
 	F(work_struct, func); F(delayed_work, work); F(delayed_work, timer); F(inode, i_size); F(inode, i_rdev);
 	F(i2c_client, addr); F(i2c_client, adapter); F(i2c_client, dev); F(module, name); O("module", sizeof(struct module));
 	F(timer_list, function);
+	F(cdev, ops); F(inode, i_cdev); F(device, devt); F(device, release); F(device, class); F(class, dev_release); F(semaphore, count); F(thread_info, preempt_count); F(file, f_op);
 #if LINUX_VERSION_CODE < KERNEL_VERSION(3, 16, 0)
 	F(i2c_client, driver);
 #endif

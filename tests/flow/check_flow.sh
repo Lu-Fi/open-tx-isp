@@ -3,7 +3,7 @@
 #   load     check_ko_symbols.sh: every symbol it needs is exported by that kernel.  load.py: load, probe, unload, load again,
 #            with the default parameters and with the ones the firmware passes; nothing it took may be left
 #   restart  restart.py: every later stream start sets the hardware like the first one
-#   calls    calls.py (T31): every call in every state of the stream, stock module against ours; a second program during a stop
+#   calls    calls.py (T10, T20, T31): every call in every state of the stream, stock module against ours; a second program during a stop
 #   picture  picture.py: day, night, warm light, dark: the same registers and sensor writes as the stock module
 # Everything from outside the repository comes from one directory, <SOC>_FLOW_KIT (make_kit.sh).  Without it the test is red:
 # there is no SKIP, a run without its inputs has not tested anything.
@@ -11,8 +11,8 @@
 # FLOW_DIR = keep the builds there.  FLOW_MUTANTS = another list.
 set -u
 soc=${1:?soc}; shift; mut=; [ "${1:-}" = --mutate ] && { mut=1; shift; }; 
-case $soc in t41|t32|t33) all="load restart picture" ;; t31) all="load restart calls" ;; *) all="load restart" ;; esac	# picture: T31, T40 and T23 are not finished (openimp #2682)
-parts=${*:-$all}; case $soc in t32|t33) frames="--frames 12" ;; *) frames= ;; esac
+case $soc in t41|t32|t33) all="load restart picture" ;; t31) all="load restart calls" ;; t10|t20) all="load restart calls picture" ;; *) all="load restart" ;; esac	# picture: T31, T40 and T23 are not finished (openimp #2682)
+parts=${*:-$all}; case $soc in t10|t20|t32|t33) frames="--frames 12" ;; *) frames= ;; esac
 N=flow_$soc; H=$(cd "$(dirname "$0")" && pwd); D=${FLOW_DIR:-}; U=$(echo "$soc" | tr a-z A-Z)
 [ -n "$D" ] || { D=$(mktemp -d "${TMPDIR:-/tmp}/flow.XXXXXX") || exit 1; trap 'rm -rf "$D"' EXIT; }
 red() { echo "$N: RED: $*"; exit 1; }
@@ -21,7 +21,9 @@ kit=$(printenv "${U}_FLOW_KIT") || red "INPUT MISSING: ${U}_FLOW_KIT is not set 
 for f in linux/Module.symvers linux/scripts/mod/modpost host/bin/mipsel-linux-gcc stock.ko sensor.ko sensor.bin; do
 	[ -s "$kit/$f" ] || red "INPUT MISSING: $kit/$f (made by tests/flow/make_kit.sh)"
 done
-case $soc in		# parameters of the images (package/open-tx-isp, board configs)
+need=; case $soc in		# parameters of the images (package/open-tx-isp, board configs)
+t10) fw="" need="kernel.o" ;;
+t20) fw="isp_clk=100000000" need="kernel.o" ;;
 t23) fw="direct_mode=0 isp_memopt=1 print_level=1 fast_start=1" ;;
 t31) fw="isp_clk=200000000 print_level=1 isp_memopt=1" ;;
 t40) fw="isp_clk=300000000 print_level=1" ;;
@@ -30,7 +32,8 @@ t32) fw="print_level=1 clk_name=sclka clks_name=sclka clka_name=sclka clkv_name=
 t33) fw="isp_memopt=1 print_level=1 clk_name=mpll isp_clk=325000000 clkv_name=mpll isp_clkv=325000000 direct_mode=1 ivdc_mem_line=1080 ivdc_threshold_line=800 isp_memopt=1500" ;;
 *) red "no flow test for $soc yet" ;;
 esac
-build() { "$H/build_ko.sh" "$soc" "$@" && sh "$H/link_sensor.sh" "$1" "$kit/sensor.ko"; }	# DIR [driver tree]
+kobj=; [ -z "$need" ] || kobj=$kit/$need; [ -z "$kobj" ] || [ -s "$kobj" ] || red "INPUT MISSING: $kobj (KERNEL_OBJS of tests/flow/make_kit.sh)"
+build() { "$H/build_ko.sh" "$soc" "$@" && sh "$H/link_sensor.sh" "$1" "$kit/sensor.ko" "$kobj"; }	# DIR [driver tree]
 part() {	# PART DIR
 	case $1 in
 	load)
@@ -47,14 +50,14 @@ build "$D/k" || red "see the lines above"
 offs=$D/k/offs.txt sen=$kit/sensor.ko	# T32: the stock module is built for another kernel than ours
 [ "$soc" != t32 ] || { offs=$kit/stock-offs.txt sen=$kit/stock-sensor.ko; for f in "$offs" "$sen" "$kit/sensor-night.bin"; do [ -s "$f" ] || red "INPUT MISSING: $f"; done; }
 mkdir -p "$D/stock" && cp "$kit/stock.ko" "$D/stock/tx-isp.o" && cp "$D/k/cross" "$D/stock/" && cp "$offs" "$D/stock/offs.txt" &&
-	sh "$H/link_sensor.sh" "$D/stock" "$sen" || red "the stock module does not link with the sensor driver"
+	sh "$H/link_sensor.sh" "$D/stock" "$sen" "$kobj" || red "the stock module does not link with the sensor driver"
 if [ -z "$mut" ]; then
 	bad=
 	for p in $parts; do part "$p" "$D/k" || bad="$bad $p"; done
 	[ -z "$bad" ] || red "$bad"
 	echo "$N: ok ($parts)"; exit 0
 fi
-k=0; src=$soc; [ "$soc" != t33 ] || src=t32	# the T33 module is built from driver/t32
+k=0; src=$soc; case $soc in t33) src=t32 ;; t10) src=t20 ;; esac	# built from the driver of the other chip
 # columns of mutants.txt: SOC PART | what | file, or - for a kernel call that gets no effect | text | its replacement | what the red line must name
 while IFS='|' read -r who what file find put want; do
 	who="${who% } "; [ "${who%% *}" = "$soc" ] || continue

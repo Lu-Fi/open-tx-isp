@@ -12,7 +12,7 @@ P = lambda *w: struct.pack('<%dI' % len(w), *[v & M for v in w])
 
 def table(s):
     """(name, node, ioctl or None, argument bytes or None = null pointer)"""
-    c = s.c; n = c['sensor'].encode(); io = s.io; f = s.FS; sen = struct.pack('<32sI20sIIHHI', n, 1, n, 0x30, 0, 0, 0, 0).ljust(c['info'], b'\0'); big = bytes(256)
+    c = s.c; n = c['sensor'].encode(); io = s.io; f = s.FS; sen = struct.pack('<32sI20sIIHHI', n, 1, n, c.get('addr', 0x30), 0, 0, 0, 0).ljust(c['info'], b'\0'); big = bytes(256)
     t = [(x, 'tx-isp', io[y], P(0, 0)) for x, y in (('sensor on', 'on'), ('sensor off', 'off'), ('link', 'link'), ('unlink', 'unlink'), ('link on', 'lon'), ('link off', 'loff'), ('select 0', 'inp'), ('get input', 'get'))]
     t += [('select none', 'tx-isp', io['inp'], P(-1)), ('select 7', 'tx-isp', io['inp'], P(7)), ('link 9', 'tx-isp', io['link'], P(9)), ('enum 0', 'tx-isp', io['enum'], P(0).ljust(80, b'\0')), ('enum 5', 'tx-isp', io['enum'], P(5).ljust(80, b'\0')),
           ('register', 'tx-isp', io['reg'], sen), ('register unknown', 'tx-isp', io['reg'], b'nosuch'.ljust(80, b'\0')), ('release', 'tx-isp', io['rel'], sen), ('release unknown', 'tx-isp', io['rel'], b'nosuch'.ljust(80, b'\0'))]
@@ -25,7 +25,7 @@ def table(s):
     seen = set()
     for x in list(t):
         if x[1:3] not in seen and not seen.add(x[1:3]): t.append(('null ' + x[0], x[1], x[2], None))
-    return t + [('unknown ioctl', d, 0xc0045ffe, big) for d in ('tx-isp', 'isp-m0', 'framechan0')] + [('open, close', d, None, None) for d in ('tx-isp', 'isp-m0', 'framechan0', 'framechan1', 'framechan2')]
+    return t + [('unknown ioctl', d, 0xc0045ffe, big) for d in ('tx-isp', 'isp-m0', 'framechan0')] + [('open, close', d, None, None) for d in ('tx-isp', 'isp-m0', 'framechan0', 'framechan1') + ('framechan2',) * (s.soc == 't31')]
 
 
 bad_ = lambda r: isinstance(r, str) or r < 0          # refused, whichever error number
@@ -98,8 +98,12 @@ def second(s):
             k.trap('msleep', lambda *_: point('sleep %s' % k.where(k.e.get_reg(UC_MIPS_REG_RA))) or 0)
         other = {}
         mine = dict(k.fd)
-        for d in ('tx-isp', 'isp-m0', 'framechan0', 'framechan1'): k.fd = {}; k.open(d); other[d] = k.fd[d]
-        k.fd = mine; traps(); k.fault = None
+        for d in ('tx-isp', 'isp-m0', 'framechan0', 'framechan1'):
+            k.fd = {}
+            try: k.open(d); other[d] = k.fd[d]
+            except Stopped as x:          # T10, T20: the tuning node takes one program only
+                if 'returns -16' not in str(x): raise
+        calls = [c for c in calls if c[1] in other]; k.fd = mine; traps(); k.fault = None
         try: s.stop()
         except Stopped as x: k.fault = k.fault or (None if 'returns -' in str(x) else str(x))
         if at is None: points = count[0]; todo = [(i, c) for c in calls for i in range(0, points, max(1, points // 6))]

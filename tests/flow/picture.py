@@ -41,6 +41,10 @@ class Cam(Streamer):
     def wr(self, r, v): self.k.e.uc.mem_write(ISP + r, struct.pack('<I', v & M))
     def dma(self, r, d): self.k.e.uc.mem_write(self.rr(r) & 0x1fffffff, d)
 
+    def poke(self, n, v):
+        """a switch of the module, by its symbol"""
+        y = self.k.e.elf.get_section_by_name('.symtab').get_symbol_by_name(n); self.k.e.write(self.k.e.symaddr[n], struct.pack('<I', v & M)[:y[0]['st_size'] if y else 4])
+
     NO_TIMEOUT = False
 
     def threads(self):
@@ -54,6 +58,7 @@ class Cam(Streamer):
                 n = k.r32(c)
                 if n: k.w32(c, n - 1); return t or 1
                 return sleep()
+            self.slept = sleep
             k.trap('kthread_should_stop', stop); k.trap('schedule_timeout', sleep); k.trap('schedule', sleep)
             for x in ('wait_for_completion_timeout', 'wait_for_completion_interruptible_timeout'): k.trap(x, wait)
             k.call(fn, data)
@@ -111,6 +116,7 @@ class Cam(Streamer):
 
 def cam(soc):
     if soc == 't31': from cam31 import Cam31; return Cam31
+    if soc in ('t10', 't20'): from cam20 import Cam20; return Cam20
     if soc not in ('t32', 't33'): return Cam
     from cam32 import Cam32; return Cam32
 
@@ -161,7 +167,7 @@ def scene(q, w, h, lux, ct, it, gain):
 
 
 # switches of ours that go beyond the vendor on purpose, set to the vendor's behaviour for the comparison (docs/BEYOND_VENDOR.md)
-VENDOR_MODE = {'t41': {'t41_ae_speed_mode': 0, 't41_awb_dim': 0}, 't40': {}, 't32': {'t32_csc_bin_mode': 1}}
+VENDOR_MODE = {'t41': {'t41_ae_speed_mode': 0, 't41_awb_dim': 0}, 't40': {}, 't32': {'t32_csc_bin_mode': 1}, 't20': {'t20_simple_awb': 0}, 't10': {'t20_simple_awb': 0}}
 # light, colour temperature, night.  The first switch happens at a constant gain (bright, gain 1): a block that is reloaded
 # with a wrong gain keeps the wrong values until the gain moves
 PHASES = ((.1, 5000, 0), (.1, 5000, 1), (.1, 2800, 1), (1e-3, 2800, 1), (1e-3, 6500, 0))
@@ -241,7 +247,7 @@ def night_start(soc, C, sd, d, binf, ok):
     """T32, T33: the first start at night.  -> 1 when a register differs once the exposure is settled"""
     c = SOC[soc]; r = []; wn, lux, ct = WARMUP[soc]
     for s in (C(soc, sd, binf, STOCK), C(soc, d, binf)):
-        for n_, v in VENDOR_MODE.get(soc, {}).items() if not s.stock else (): s.k.w32(s.k.e.symaddr[n_], v)
+        for n_, v in VENDOR_MODE.get(soc, {}).items() if not s.stock else (): s.poke(n_, v)
         s.start(1); s.k.run_work()
         for i in range(wn): it, g = s.expo(); s.frame(i, s.scene(random.Random(7), c['w'], c['h'], lux, ct, it, g)[0]); s.done()
         r.append(visible(s.state()[0], soc))
@@ -255,8 +261,8 @@ def main():
     n = arg('--frames', 16); t = time.time(); C = cam(soc); c = SOC[soc]; bad = 0
     if n < AFTER + 2 * END: print('%s: RED %d frames per scene are too few' % (soc, n)); return 1
     V = C(soc, sd, binf, STOCK); O = C(soc, d, binf); f = swr = dn = 0; hist = [[], []]; mem = [[], []]; exps = []
-    for n_, v in VENDOR_MODE.get(soc, {}).items(): O.k.w32(O.k.e.symaddr[n_], v)
-    for x in filter(None, os.environ.get('POKE', '').split(',')): O.k.w32(O.k.e.symaddr[x.split('=')[0]], int(x.split('=')[1], 0))
+    for n_, v in VENDOR_MODE.get(soc, {}).items(): O.poke(n_, v)
+    for x in filter(None, os.environ.get('POKE', '').split(',')): O.poke(x.split('=')[0], int(x.split('=')[1], 0))
     for s in (V, O): s.start(); s.k.run_work()
     h = lambda v: hex(v) if isinstance(v, int) else 'dma%#x+%#x' % v[1:]
     scenes = eval(os.environ['PHASES']) if os.environ.get('PHASES') else PHASES

@@ -26,3 +26,27 @@ t31 | selected|refused | stream on framechan0 | value | no format and no buffers
 t31 | selected|streaming|refused | channel 1 stream on framechan1 | value | no format and no buffers yet: refused
 t31 | selected|refused | stream off framechan0 | value | switching off what is off is no error
 t31 | streaming | (query 0|dequeue) framechan0 | data | ours fills in the size of the picture, stock 0
+t10 | (loaded|stopped|killed|refused) | enum 0 tx-isp | value | no sensor in the list: refused; stock answers 0 and fills in nothing (docs/BEYOND_VENDOR.md, video-in input ioctls)
+t10 | (selected|streaming) | set mode 7 isp-m0 | value | a mode that does not exist is refused; stock takes it as index of its tables
+t10 | (selected|streaming) | set fps 0 isp-m0 | value | a frame rate of 0 is refused, stock hands it to the sensor driver (docs/BEYOND_VENDOR.md)
+t10 | (selected|streaming) | get 0x80000(07|20|2c|42) isp-m0 | data | fields stock never fills in (rest of its stack), the exposure limit is 0xffff until somebody sets one, stock shows the limit of the sensor
+t10 | (selected|streaming) | (get|set) 0x8000161.* isp-m0 | value | table number 0 or 1 with no length: refused (docs/BEYOND_VENDOR.md, tuning ioctls)
+t10 | selected | scaler limits framechan1 | data | ours knows the limits of the scaler before the first stream start, stock says 0
+t10 | (selected|streaming) | format framechan\d | value|registers | the format of a scaler channel sets its scaler too; stock refuses it until the scaler was set (docs/BEYOND_VENDOR.md, capture path)
+t10 | (stopped|killed) | .* framechan1 | registers | the open of a second channel does not touch the stopped ISP (docs/BEYOND_VENDOR.md, crop and scaler requests)
+t10 | (stopped|killed) | scaler limits framechan1 | data | no limits while the ISP is stopped, see above
+t10 | (stopped|killed) | format framechan0 | data | bytes per line of the luma plane; stock counts the 12 bits of a pixel
+t10 | (streaming|stopped|killed) | query 0 framechan0 | data | length field the V4L2 core of the kernel leaves unset until the buffer is done
+t20 | (loaded|stopped|killed|refused) | enum 0 tx-isp | value | no sensor in the list: refused; stock answers 0 and fills in nothing (docs/BEYOND_VENDOR.md, video-in input ioctls)
+t20 | (selected|streaming) | set mode 7 isp-m0 | value | a mode that does not exist is refused; stock takes it as index of its tables
+t20 | (selected|streaming) | set fps 0 isp-m0 | value | a frame rate of 0 is refused, stock hands it to the sensor driver (docs/BEYOND_VENDOR.md)
+t20 | (selected|streaming) | get 0x80000(07|20|2c|42) isp-m0 | data | fields stock never fills in (rest of its stack), the exposure limit is 0xffff until somebody sets one, stock shows the limit of the sensor
+t20 | (selected|streaming) | (get|set) 0x8000161.* isp-m0 | value | table number 0 or 1 with no length: refused (docs/BEYOND_VENDOR.md, tuning ioctls)
+t20 | selected | scaler limits framechan1 | data | ours knows the limits of the scaler before the first stream start, stock says 0
+t20 | (selected|streaming) | format framechan\d | value|registers | the format of a scaler channel sets its scaler too; stock refuses it until the scaler was set (docs/BEYOND_VENDOR.md, capture path)
+t20 | (stopped|killed) | .* framechan1 | registers | the open of a second channel does not touch the stopped ISP (docs/BEYOND_VENDOR.md, crop and scaler requests)
+t20 | (stopped|killed) | scaler limits framechan1 | data | no limits while the ISP is stopped, see above
+t20 | (stopped|killed) | format framechan0 | data | bytes per line of the luma plane; stock counts the 12 bits of a pixel
+t20 | (streaming|stopped|killed) | query 0 framechan0 | data | length field the V4L2 core of the kernel leaves unset until the buffer is done
+t20 | (selected|streaming) | (get 0x8000025|set 0x8000025, ones) isp-m0 | data|value | stock has 0 microseconds per line here and refuses a time in microseconds
+t20 | selected | format unknown framechan0 | registers | see format

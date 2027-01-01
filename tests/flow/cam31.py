@@ -10,6 +10,7 @@ NV12 = 0x3231564e
 class Dev31(Dev):
     """the stock module calls the kernel through the table of get_driver_common_interfaces(); offsets: kernel header (offs.c)"""
     PRE = 'jz_driver_common_interfaces.'
+    TABLE = True
 
     def _models(self):
         super()._models(); T, o = self.trap, self.o; zero = lambda *_: 0
@@ -87,7 +88,7 @@ class Dev31(Dev):
             m = k[len(self.PRE):].removeprefix('priv_'); n += 1
             self.w32(self.common + off, self.e._stub('printk') if m[:5] == 'flags' else self.e._stub(m))
             if m[:5] != 'flags' and m not in self.e.hle: self.trap(m, self._nomodel(m))
-        if n < 90: raise Missing('the function table of the kernel (txx-funcs.h) in %s' % self.name)
+        if n < 90 and self.TABLE: raise Missing('the function table of the kernel (txx-funcs.h) in %s' % self.name)
 
     def read_proc(self, name):
         """cat of a proc file: open, show, release.  -> text"""
@@ -112,7 +113,7 @@ class Cam31(Cam):
     def sensor(self):
         """the sensor is registered and selected, the library hands over the buffer for the temporal denoise"""
         k, c, io = self.k, self.c, self.io; n = c['sensor'].encode(); k.open('tx-isp')
-        self.io_('tx-isp', io['reg'], raw=struct.pack('<32sI20sIIHHI', n, 1, n, 0x30, 0, 0, 0, 0).ljust(c['info'], b'\0'))
+        self.io_('tx-isp', io['reg'], raw=struct.pack('<32sI20sIIHHI', n, 1, n, c.get('addr', 0x30), 0, 0, 0, 0).ljust(c['info'], b'\0'))
         self.io_('tx-isp', io['inp'], 0, 0); n = struct.unpack('<2I', self.io_('tx-isp', 0x800856d5, 0, 0)[1])[1]
         if n: self.io_('tx-isp', 0x800856d4, 0x6000000, n)
 
@@ -141,7 +142,7 @@ class Cam31(Cam):
 
     def release(self):
         c = self.c; n = c['sensor'].encode(); self.io_('tx-isp', self.io['inp'], -1 & M, 0)
-        self.io_('tx-isp', self.io['rel'], raw=struct.pack('<32sI20sIIHHI', n, 1, n, 0x30, 0, 0, 0, 0).ljust(c['info'], b'\0'))
+        self.io_('tx-isp', self.io['rel'], raw=struct.pack('<32sI20sIIHHI', n, 1, n, c.get('addr', 0x30), 0, 0, 0, 0).ljust(c['info'], b'\0'))
 
     # ---- hardware: frame addresses, statistics, interrupts ----
     # scaler channel n at 0x9900 + 0x100 * n: +0x6c takes the address of a free buffer, +0x74 gives the address of a finished
