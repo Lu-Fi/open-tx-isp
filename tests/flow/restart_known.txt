@@ -3,7 +3,6 @@
 t41 * 0x13300200 stock leaves the stop request set as well (stock module in the same harness)
 t41 * 0x13300204 answer to 0x200, see there
 t41 * 0x1331e030 stock: 0xffffffff after the first start, 0 after the later ones as well
-t41 night-again 0x0 stock ignores the first night request after such a restart as well: the session stays in day mode (openimp #2691)
 t40 * 0x13300200 stock leaves the stop request set as well (stock module in the same harness)
 t40 * 0x13300204 answer to 0x200, see there
 t32 * 0x133f0148 stock writes the same: channel 0 is taken down at the stop, first start finds it untouched (stock module in the same harness)

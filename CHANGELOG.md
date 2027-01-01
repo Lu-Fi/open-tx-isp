@@ -69,6 +69,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   (stock 2.87, off 3.41). Price: the picture runs past the final value by 3.4-4.5 % in the mean (limit 5 %), largest single step 10.4 %
   (stock 14.3 %, off 2.1 %). Exposure rows, steady light and noise not worse. Measured with the code before the size change.
   The defaults stay 0.
+## 2027-01-01: T41: night mode works after a streamer restart (openimp #2691)
+
+- After a stream restart at night the picture stayed in day mode with colour, and night mode set again did nothing until day was set once.
+  The stock module has the same fault, the fix is beyond vendor (`docs/BEYOND_VENDOR.md`).
+- Cause: the mode word kept "night" over the end of the session while the new session loads the day settings. The mode now starts as day
+  with every session; night mode set before or after the stream start is applied.
+- Test: `check_t41_night_restart_2691` (9 mutants); the restart flow of T41 has no known night fault any more.
 
 ## 2026-12-31: tests: the defog cost test plants its third mutant again (openimp #2692)
 
