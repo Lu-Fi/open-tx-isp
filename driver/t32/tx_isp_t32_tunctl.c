@@ -438,6 +438,8 @@ int t32_tx_os_tisp_s_autozoom_control(u32 ch, void *buf)
 {
 	if (!t32_zoom_ok(buf, t32_tc_sw, t32_tc_sh))	/* beyond vendor, as T40 / T41 */
 		return -EINVAL;
+	if (!ch && !t32_fs_zoom_req_ok(buf))	/* the scaler would stop (openimp #2716) */
+		return -EINVAL;
 #ifdef TX_ISP_T33
 	if (!t33_msca_autozoom_set(ch, buf))
 		return 0;

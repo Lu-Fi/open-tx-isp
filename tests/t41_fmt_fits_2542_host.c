@@ -39,6 +39,7 @@ static uint32_t isp_nv12_wbit[1] = { 32 }, isp_nv12_hbit[1] = { 16 };
 static int direct_mode, t41_runtime_trace, t41_msca_cfg_update, t41_msca_fmt_refused, touched, events;
 static uint32_t t41_msca_ch1_max_w, t41_msca_ch1_max_h, msca_storage[20], mscaler_storage[4], tisp_par_info_storage[4];
 static bool t41_kernel_data_ptr(const void *p) { return p != NULL; }
+#define t41_msca_fmt_zoom_ok(ch, f, h) true	/* check_zoom_time_2716.sh */
 static int t41_msca_fmt_gate(uint32_t c, int m, u32 a, u32 b, u32 d, u32 e, u32 f, u32 g, u32 h) { return 0; }
 static int private_copy_from_user(void *d, const void *s, size_t n) { memcpy(d, s, n); return 0; }
 static int private_copy_to_user(void *d, const void *s, size_t n) { memcpy(d, s, n); return 0; }

@@ -29,6 +29,7 @@ static int t32_ivdc_set_fmt(const u8 *d) { ivdc++; return 0; }
 static int t32_fsfmt_set(u8 *st, u8 *d) { memcpy(st, d, 116); return 0; }
 static void t32_fsfmt_get(const u8 *st, u32 b, u8 *d) { }
 static u32 t32_core_bypass(u32 i) { return 0; }
+static bool t32_fs_zoom_fmt_ok(u32 ch, const u8 *f) { return true; }	/* check_zoom_time_2716.sh */
 static struct { u32 in_w, in_h, w, h; bool on; } curve_geom[3];
 static u32 pic_w, pic_h, starts, vendor, fail_vendor, joint;
 static u32 reg[64], step_n, step[4];

@@ -48,6 +48,7 @@ bool t41_dfg_ready(void);
 #include "tx_isp_t41_tuning_ctl.h"
 #include "../include/tx_isp/tx_isp_tuning_buf.h"
 #include "tx_isp_t41_msca_shadow.h"
+#include "../common/tx_isp_zoom_time.h"
 #include "tx_isp_t41_msca_ctl.h"
 #include "tx_isp_t41_msca_fifo.h"
 #include "tx_isp_t41_osd.h"
@@ -858,6 +859,7 @@ module_param_named(msca_ctl_failed, t41_msca_ctl_failed, uint, 0444);
 /* last accepted AutoZoom request (re-imposed after the late-start SET_FMT) */
 static unsigned char t41_msca_zoom_req[T41_MSCA_ZOOM_BYTES]
     __attribute__((section(".data")));
+static uint32_t t41_msca_clk_mhz __attribute__((section(".data")));	/* scaler clock (clks[2]) */
 static struct t41_msca_mask_state t41_msca_mask
     __attribute__((section(".data")));
 /* own section: the recovered .data / .bss objects keep their place */
@@ -879,6 +881,7 @@ static struct t41_msca_scaler_lv t41_msca_lv[3]
     __attribute__((section(".data")));
 static int t41_msca_mask_flush(unsigned int chan_mask, int restart);
 static void t41_msca_zoom_impose(unsigned int ch);
+static bool t41_msca_zooms_ok(const unsigned char *req, unsigned int fch, const uint32_t *f);
 /* Last word written to the staged 0xf002c (flip/mirror/algorithm). */
 static struct t41_msca_staged t41_msca_algo_staged
     __attribute__((section(".data")));
@@ -12377,6 +12380,13 @@ static int t41_tuning_sensor_fps_set(unsigned int channel, uint32_t fps)
     }
     *(uint32_t *)(void *)(video + 68) = fps;
     *(uint32_t *)(void *)(tisp_par_info_storage + 48) = fps;
+    if (!t41_msca_zooms_ok(NULL, 0, NULL)) {    /* openimp #2716: a shorter line, the zoom would stop the scaler */
+        event_arg[1] = current_fps;
+        ispcore_sensor_ops_ioctl((uintptr_t)ispcore_sd, 0x0200000aU, (uintptr_t)event_arg);
+        *(uint32_t *)(void *)(video + 68) = current_fps;
+        *(uint32_t *)(void *)(tisp_par_info_storage + 48) = current_fps;
+        return -EINVAL;
+    }
     t41_note("t41: sensor fps %u/%u applied, vts %u -> %u\n",
            fps >> 16, fps & 0xffffU, old_vts, *(uint16_t *)(void *)(attr + 182));
     t41_note("t41: sensor fps %u/%u vts %u->%u\n",
@@ -23963,6 +23973,7 @@ int tisp_deinit(int channel)
     tisp_tmo_deinit(channel);
     tisp_lce_deinit(channel);
     tisp_msca_deinit(channel);
+    memset(t41_msca_zoom_req, 0, sizeof(t41_msca_zoom_req));    /* the next init has no zoom window (openimp #2716) */
     ((int (*)(uint32_t))(uintptr_t)tisp_raw_deinit)(channel);
     tisp_top_deinit(channel);
 
@@ -40366,6 +40377,55 @@ unlock:
     return ret;
 }
 
+/*
+ * openimp #2716: has the scaler time for the windows?  req: an auto zoom request, or NULL for the windows set now.
+ * f: a new format of output fch (out_w, out_h, win_h), or NULL.  Each running output needs its time per sensor line,
+ * and all together at most 7/4 of it (tx_isp_zoom_time.h).
+ */
+static bool t41_msca_zooms_ok(const unsigned char *req, unsigned int fch, const uint32_t *f)
+{
+    const unsigned char *desc = (const unsigned char *)(const void *)&msca;
+    const unsigned char *core = (const unsigned char *)(uintptr_t)*(uint32_t *)(void *)g_ispcore;
+    const uint32_t *par = (const uint32_t *)(const void *)tisp_par_info_storage;
+    const unsigned char *attr;
+    uint32_t line, sum = 0;
+    unsigned int ch, enlarge = 0;
+
+    if (!t41_kernel_data_ptr(core))
+        return true;
+    attr = (const unsigned char *)(uintptr_t)*(const uint32_t *)(const void *)(core + 308 + 52);
+    if (!t41_kernel_data_ptr(attr))
+        return true;
+    line = tx_isp_zoom_line_ns(*(const uint32_t *)(const void *)(core + 308 + 68),
+                               *(const uint16_t *)(const void *)(attr + 182));
+    for (ch = 0; ch < T41_MSCA_OUTPUTS; ++ch, desc += T41_MSCA_DESC_STRIDE) {
+        uint32_t out_w = t41_msca_rd16(desc + 4), out_h = t41_msca_rd16(desc + 6), win_h = t41_msca_rd16(desc + 16);
+        uint32_t need;
+
+        if (f && ch == fch) {
+            out_w = f[0];
+            out_h = f[1];
+            win_h = f[2];
+        } else if (!(desc[0] & 1U)) {
+            continue;
+        } else if (req) {
+            win_h = t41_msca_zoom_field(req, 0, ch) == 1 ? (uint32_t)t41_msca_zoom_field(req, 4, ch) : par[1];
+        }
+        need = tx_isp_zoom_need_t41(par[0], out_w, t41_msca_clk_mhz);
+        enlarge |= out_h > win_h;
+        sum += win_h ? out_h * need / win_h : 0;
+        if (tx_isp_zoom_time_ok(out_h, win_h, need, line))
+            continue;
+        printk(KERN_WARNING "t41: channel %u: %u lines from a window of %u need %u ns each, a sensor line has %u ns\n",
+               ch, out_h, win_h, need, line);
+        return false;
+    }
+    if (!enlarge || !line || (unsigned long long)sum * 4 <= (unsigned long long)line * 7)
+        return true;
+    printk(KERN_WARNING "t41: the zoom windows together need %u ns per sensor line, at most %u ns\n", sum, line / 4 * 7);
+    return false;
+}
+
 /* Re-impose the stored AutoZoom window of one output on its descriptor. */
 static void t41_msca_zoom_impose(unsigned int ch)
 {
@@ -40480,7 +40540,7 @@ static int t41_tuning_autozoom(unsigned int vinum, unsigned int is_get,
                                     sizeof(req)) ? -EFAULT : 0;
     }
     ret = t41_msca_zoom_check(req, par[0], par[1]);
-    if (ret)
+    if (ret || !t41_msca_zooms_ok(req, 0, NULL))
         return -EINVAL;
     __private_spin_lock_irqsave((uint32_t)(uintptr_t)&msca_slock,
                                 (uintptr_t)&flags);
@@ -41543,6 +41603,16 @@ static bool t41_msca_fmt_fits(const struct tx_isp_frame_format_wire *f, uint32_t
     return false;
 }
 
+/* openimp #2716: a format that enlarges its window (auto zoom, else front crop) needs the time for it */
+static bool t41_msca_fmt_zoom_ok(uint32_t ch, const struct tx_isp_frame_format_wire *f, uint32_t sensor_h)
+{
+    uint32_t a[3] = { f->scaler_out_width, f->scaler_out_height, f->fcrop_enable ? f->fcrop_height : sensor_h };
+
+    if (t41_msca_zoom_field(t41_msca_zoom_req, 0, ch) == 1)
+        a[2] = (uint32_t)t41_msca_zoom_field(t41_msca_zoom_req, 4, ch);
+    return !f->scaler_enable || t41_msca_zooms_ok(NULL, ch, a);
+}
+
 /* the same for frame channel ch (its MSCA output) and the sensor size the core has now */
 static bool t41_core_fmt_fits(uint32_t ch, const struct tx_isp_frame_format_wire *f)
 {
@@ -41551,7 +41621,8 @@ static bool t41_core_fmt_fits(uint32_t ch, const struct tx_isp_frame_format_wire
 
     if (!t41_kernel_data_ptr(core) || ch >= 3)
         return true;
-    return t41_msca_fmt_fits(f, core->video[0].vi_max_width, core->video[0].vi_max_height);
+    return t41_msca_fmt_fits(f, core->video[0].vi_max_width, core->video[0].vi_max_height) &&
+           t41_msca_fmt_zoom_ok(ch, f, core->video[0].vi_max_height);
 }
 
 /*
@@ -41766,6 +41837,7 @@ int32_t ispcore_clks_ops(uintptr_t sd, uint32_t enable)
 		private_clk_set_rate(clks[2], get_isp_clks());
 	if (count > 3 && private_clk_get_rate(clks[3]) != get_isp_clka())
 		private_clk_set_rate(clks[3], get_isp_clka());
+	t41_msca_clk_mhz = count > 2 ? private_clk_get_rate(clks[2]) / 1000000U : 0;
 
 	for (i = 0; i < count; ++i)
 		private_clk_prepare_enable((uint32_t)(uintptr_t)clks[i]);

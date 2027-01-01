@@ -22,6 +22,16 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Picture: 60 frames by day, by night, in warm light and in the dark, with the stock white balance (`t20_simple_awb=0`): every register is equal.
 - No fault found in the driver, so no driver change. Emulator only, no camera test.
 
+## 2027-01-01: T32, T33, T41: a zoom window the scaler has no time to enlarge is refused (openimp #2716)
+
+- A small auto zoom window stopped the stream: on T32 until the module was loaded again, on T33 and T41 until the zoom was switched off. The
+  driver took every window, like stock. Now the call fails with -EINVAL and a log line with the numbers, and the stream goes on.
+- The limit is time: each output line costs the scaler one whole sensor line. 1920x1080 on the cameras here: T32 (gc4653, 250 / 500 MHz) 3.3x,
+  T33 (cv2005, 325 MHz) 4.0x, T41 (sc5336, 368 MHz) 1.7x. Only the height of the window counts.
+- T41: two enlarged outputs take time from each other (together at most 7/4 of a line); on T32 and T33 three outputs run at their limits at once.
+- Checked for a new window, a new channel size or front crop, and a new frame rate. A zoom window on T41 no longer outlives the session.
+- Measured and proven on all three cameras. Test: `zoom_time_2716_check` (21 mutants).
+
 ## 2027-01-01: T31: a frame rate the active crop has no time for is refused (openimp #2729, #2733)
 
 - The clock budget of a front crop or auto zoom (#2707) is checked again when the frame rate changes. If the scaler has no time at the new rate, the
