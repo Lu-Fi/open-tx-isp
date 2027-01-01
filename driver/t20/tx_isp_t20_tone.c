@@ -924,7 +924,7 @@ int32_t iridix_fsm_process_event(int32_t *fsm_ptr, int32_t event)
 }
 
 /* openimp #1337 oimp_gamma_plus: EV event from the AE exposure, rewrites the three LUT blocks only when the strength changed */
-noinline void t20_gamma_plus_hook(int32_t exposure_log2, uint32_t wdr_mode)
+T20_FW_FN noinline void t20_gamma_plus_hook(int32_t exposure_log2, uint32_t wdr_mode)
 {
 	uint16_t buf[TX_ISP_GAMMA_PLUS_POINTS];
 	const uint16_t *lut, *lut_out;
@@ -1076,7 +1076,7 @@ static void t20_antifog_apply(void)
 }
 
 /* frame-start IRQ 0 (apical_isp_process_interrupt) */
-void t20_antifog_hw_apply(void)
+T20_FW_FN void t20_antifog_hw_apply(void)
 {
 	uint32_t want = t20_antifog_hw_want;
 	uint32_t cur;

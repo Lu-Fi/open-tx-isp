@@ -1,7 +1,6 @@
 obj-m += tx-isp-t10.o
-# the Apical firmware, one unit per theme (docs/DRIVER_LAYOUT.md)
-TX_ISP_T20_FW := ae af awb chan color debug input iqbin irq lsc module noise osdep raw sharp tone tunctl util wdr
-# the ISP core of the SDK, one unit of the theme files tx_isp_t20_core_<theme>.c
+# the Apical firmware and the ISP core of the SDK, one unit each of the theme files in driver/t20 (docs/DRIVER_LAYOUT.md)
+TX_ISP_T20_FW := fw
 TX_ISP_T20_CORE := core
 tx-isp-t10-objs := \
 	sdk/tx-isp-vic.o \

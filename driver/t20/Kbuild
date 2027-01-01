@@ -1,11 +1,12 @@
 obj-m += tx-isp-t20.o
-# the Apical firmware, one unit per theme (docs/DRIVER_LAYOUT.md)
-TX_ISP_T20_FW := ae af awb chan color debug input iqbin irq lsc module noise osdep raw sharp tone tunctl util wdr
-# the ISP core of the SDK, cut the same way; built as one unit (tx_isp_t20_core.c), the code is 7 KB larger with one unit per theme
+# The Apical firmware and the ISP core of the SDK: one file per theme, each group built as one unit (tx_isp_t20_fw.c,
+# tx_isp_t20_core.c).  TX_ISP_ONE_UNIT=n builds one unit per theme, the code is then 13 KB larger (docs/DRIVER_LAYOUT.md).
 TX_ISP_ONE_UNIT ?= y
 ifeq ($(TX_ISP_ONE_UNIT),y)
+TX_ISP_T20_FW := fw
 TX_ISP_T20_CORE := core
 else
+TX_ISP_T20_FW := ae af awb chan color debug input iqbin irq lsc module noise osdep raw sharp tone tunctl util wdr
 TX_ISP_T20_CORE := core_module core_ae core_af core_awb core_chan core_color core_debug core_iqbin core_irq core_noise core_raw core_tone core_tunctl
 endif
 tx-isp-t20-objs := \

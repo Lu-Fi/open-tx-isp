@@ -6,7 +6,7 @@
  * *ret = 0 first (bne delay slot); dir 1 (GET) returns the stab field,
  * dir 0 (SET) stores it, any other direction returns 2 without a store.
  */
-int32_t t20_api_stab_u8(uint32_t val, uint32_t dir, int32_t *ret, uint32_t off)
+T20_FW_FN int32_t t20_api_stab_u8(uint32_t val, uint32_t dir, int32_t *ret, uint32_t off)
 {
 	*ret = 0;
 	if ((uint8_t)dir == 1) {
@@ -19,7 +19,7 @@ int32_t t20_api_stab_u8(uint32_t val, uint32_t dir, int32_t *ret, uint32_t off)
 	return 0;
 }
 
-int32_t t20_api_stab_u16(uint32_t val, uint32_t dir, int32_t *ret, uint32_t off)
+T20_FW_FN int32_t t20_api_stab_u16(uint32_t val, uint32_t dir, int32_t *ret, uint32_t off)
 {
 	*ret = 0;
 	if ((uint8_t)dir == 1) {
@@ -32,7 +32,7 @@ int32_t t20_api_stab_u16(uint32_t val, uint32_t dir, int32_t *ret, uint32_t off)
 	return 0;
 }
 
-int32_t t20_api_stab_u32(uint32_t val, uint32_t dir, int32_t *ret, uint32_t off)
+T20_FW_FN int32_t t20_api_stab_u32(uint32_t val, uint32_t dir, int32_t *ret, uint32_t off)
 {
 	*ret = 0;
 	if ((uint8_t)dir == 1) {

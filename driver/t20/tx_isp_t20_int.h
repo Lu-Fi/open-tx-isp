@@ -2,6 +2,13 @@
 #ifndef TX_ISP_T20_INT_H
 #define TX_ISP_T20_INT_H
 
+/* A function that was static in the one firmware file: static again when the themes are one compile unit, see docs/DRIVER_LAYOUT.md */
+#ifdef TX_ISP_ONE_UNIT
+#define T20_FW_FN static
+#else
+#define T20_FW_FN extern
+#endif
+
 /*
  * Apical firmware of the T10 / T20 ISP: exposure, white balance, IQ tables,
  * state machines.  Read from the stock tx-isp-t20.ko (3.10.14); the SDK parts
@@ -231,7 +238,7 @@ extern int32_t AE_fsm_clear(void *fsm_ptr);
 extern int32_t AE_fsm_switch_state(int32_t *fsm, int32_t new_state);
 extern int32_t AE_fsm_process_state(int32_t *fsm);
 extern int32_t AE_fsm_process_event(int32_t *fsm_ptr, int32_t event);
-extern void t20_compact_ae_reset(void);
+T20_FW_FN void t20_compact_ae_reset(void);
 extern int32_t AE_fsm_process_interrupt(int32_t *fsm_ptr, char irq);
 extern int32_t au_read_histogram(int32_t *fsm);
 
@@ -375,7 +382,7 @@ extern int32_t apical_process(void);
 extern int32_t apical_fw_init(int32_t *fw_words);
 extern uint32_t apical_fw_raise_event(void *fw, int32_t event);
 extern uint32_t apical_isp_raise_event(void *isp, int32_t event);
-extern void t20_wait_isp_state_clear(uint32_t reg);
+T20_FW_FN void t20_wait_isp_state_clear(uint32_t reg);
 extern int32_t apical_isp_process_interrupt(void *ctx, char event);
 extern int32_t flash_fsm_clear(void *fsm_ptr);
 extern void flash_fsm_switch_state(int32_t *fsm_ptr, int32_t new_state);
@@ -388,7 +395,7 @@ extern int32_t general_fsm_process_state(int32_t *fsm);
 /* tx_isp_t20_lsc.c */
 extern int32_t mesh_shading_modulate_strength(int32_t *fsm_ptr);
 extern int32_t shading_mesh_load(int32_t mode);
-extern void t20_mesh_scale_hw_apply(void);
+T20_FW_FN void t20_mesh_scale_hw_apply(void);
 
 /* tx_isp_t20_module.c */
 extern int32_t isp_system_state(void *api, int32_t value, char direction, int32_t *result_out);
@@ -479,15 +486,15 @@ extern uint32_t iridix_fsm_clear(void *fsm_ptr);
 extern void iridix_fsm_switch_state(int32_t *fsm_ptr, int32_t new_state);
 extern void iridix_fsm_process_state(int32_t *fsm);
 extern int32_t iridix_fsm_process_event(int32_t *fsm_ptr, int32_t event);
-extern void t20_gamma_plus_hook(int32_t exposure_log2, uint32_t wdr_mode);
+T20_FW_FN void t20_gamma_plus_hook(int32_t exposure_log2, uint32_t wdr_mode);
 extern uint32_t luts_fetch(uint32_t pos, uint32_t start, uint32_t end, uint32_t step, uint16_t *lut, uint16_t count);
-extern void t20_antifog_hw_apply(void);
+T20_FW_FN void t20_antifog_hw_apply(void);
 extern uint32_t histogramspace_to_gamma_space(int32_t value);
 
 /* tx_isp_t20_tunctl.c */
-extern int32_t t20_api_stab_u8(uint32_t val, uint32_t dir, int32_t *ret, uint32_t off);
-extern int32_t t20_api_stab_u16(uint32_t val, uint32_t dir, int32_t *ret, uint32_t off);
-extern int32_t t20_api_stab_u32(uint32_t val, uint32_t dir, int32_t *ret, uint32_t off);
+T20_FW_FN int32_t t20_api_stab_u8(uint32_t val, uint32_t dir, int32_t *ret, uint32_t off);
+T20_FW_FN int32_t t20_api_stab_u16(uint32_t val, uint32_t dir, int32_t *ret, uint32_t off);
+T20_FW_FN int32_t t20_api_stab_u32(uint32_t val, uint32_t dir, int32_t *ret, uint32_t off);
 extern uint16_t t20_api2frm_idx[140];
 extern int32_t apical_api_init_idx_array(void);
 extern int32_t apical_command(uint32_t cmd, uint32_t sub, uint32_t val, uint32_t type, uint32_t *data);
@@ -514,7 +521,7 @@ extern int32_t compute_weight(int32_t ratio, int32_t offset, void *valid_flags, 
 /* tx_isp_t20_wdr.c */
 extern int32_t apical_interrupt_fpga_frame_wdr(int32_t *fsm_ptr);
 extern int32_t wdr_mode(void *ctx, int32_t value, char direction, int32_t *result);
-extern int32_t cmos_update_wdr_mode(void);
+T20_FW_FN int32_t cmos_update_wdr_mode(void);
 extern int32_t apical_switch_wdr_mode(uint32_t wdr_mode);
 extern int32_t general_set_wdr_mode(int32_t *fsm);
 extern uint32_t stitching_error_calculate(int32_t *fsm);

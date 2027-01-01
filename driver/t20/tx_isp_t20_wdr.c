@@ -74,7 +74,7 @@ int32_t wdr_mode(void *ctx, int32_t value, char direction, int32_t *result)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001fe10 origin=model_output original=cmos_update_wdr_mode */
-int32_t cmos_update_wdr_mode(void)
+T20_FW_FN int32_t cmos_update_wdr_mode(void)
 {
 	int32_t wdr_mode = 0;
 	return wdr_mode;

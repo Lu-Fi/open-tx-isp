@@ -142,7 +142,7 @@ int t20_mesh_scale_request(uint32_t scale)
 	return 0;
 }
 
-void t20_mesh_scale_hw_apply(void)
+T20_FW_FN void t20_mesh_scale_hw_apply(void)
 {
 	uint32_t req = t20_mesh_scale_req;
 	uint32_t cur;

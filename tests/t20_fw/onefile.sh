@@ -10,8 +10,8 @@ t=$o.$$
 trap 'rm -f "$t"' EXIT
 l=$(sed -n 's|^#include "../../driver/t20/\(.*\)"$|\1|p' "$h/fw_all.c")
 if [ -f "$d/tx_isp_t20_int.h" ]; then
-	cat "$d/tx_isp_t20_int.h" > "$t"
-	for f in $l; do grep -v '^#include "tx_isp_t20_int.h"$' "$d/$f" >> "$t"; done
+	sed 's/^T20_FW_FN /extern /' "$d/tx_isp_t20_int.h" > "$t"
+	for f in $l; do grep -v '^#include "tx_isp_t20_int.h"$' "$d/$f" | sed 's/^T20_FW_FN /static /' >> "$t"; done
 else
 	cat "$d/tx_isp_t20_firmware.c" > "$t" # a tree from before the split
 fi
