@@ -37,4 +37,3 @@ t20 * 0x13380a10 size of the crop in front of the scaler, set when the first ses
 t20 * 0x13380a14 size of the crop in front of the scaler, set when the first session ends (stock the same)
 t20 * 0x13380a24 size of the crop in front of the scaler, set when the first session ends (stock the same)
 t20 table __fw variables of the firmware, no table of the hardware: what they lead to is in the registers
-t20 table stab limits and modes of the firmware, no table of the hardware
