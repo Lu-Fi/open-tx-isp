@@ -18116,6 +18116,12 @@ static void regtrace_t23_source_awb_stats_snapshot(uint32_t status)
                    "t23: source AWB stats snapshot=%u bank=%u status=0x%x empty raw=%08x/%08x/%08x/%08x\n",
                    regtrace_t23_source_awb_stats_snapshots, bank, status,
                    raw[0], raw[1], raw[2], raw[3]);
+        /* black picture: gains set by hand (modes 1..8) are written all the same (openimp #2748) */
+        if (ACCESS_ONCE(regtrace_t23_source_wb_mode) - 1U < 8U)
+            regtrace_t23_source_awb_hlil_capture(
+                (const uint32_t *)((const unsigned char *)
+                    regtrace_t23_core_dma_bufs[2].virt + bank * 0x1000U),
+                bank, regtrace_t23_source_awb_stats_snapshots);
         return;
     }
 

@@ -1021,6 +1021,31 @@ static void regtrace_t23_source_awb_hlil_work(struct work_struct *work)
     regtrace_t23_text_check("awb_hlil_work-exit", 0);
 }
 
+/* Awbg2reg: Q2 gain, the colour temperature trend, the limit */
+static void regtrace_t23_awb_gains_trend(const uint32_t *trend, uint32_t ct,
+                                         uint32_t *rg, uint32_t *bg)
+{
+    *rg = t23x_awb_gain_trend(trend, ct, *rg, 0);
+    *bg = t23x_awb_gain_trend(trend, ct, *bg, 1);
+    *rg = min((*rg * ACCESS_ONCE(regtrace_t23_source_awb_profile_rbias) +
+               (REGTRACE_T23_AWB_PROFILE_BIAS_UNITY >> 1)) >> 10, 0x3fffU);
+    *bg = min((*bg * ACCESS_ONCE(regtrace_t23_source_awb_profile_bbias) +
+               (REGTRACE_T23_AWB_PROFILE_BIAS_UNITY >> 1)) >> 10, 0x3fffU);
+}
+
+/* written when one of them moved by more than one step (Q8) and the white balance is not frozen */
+static void regtrace_t23_awb_gains_use(uint32_t rg, uint32_t bg)
+{
+    uint32_t r = regtrace_t23_source_awb_last_rgain;
+    uint32_t b = regtrace_t23_source_awb_last_bgain;
+
+    if (ACCESS_ONCE(awb_frz) ||
+        ((rg > r ? rg - r : r - rg) <= 4U && (bg > b ? bg - b : b - bg) <= 4U))
+        return;
+    regtrace_t23_source_awb_apply_gains(rg, bg);
+    regtrace_t23_source_awb_hlil_updates++;
+}
+
 static void regtrace_t23_source_awb_hlil_work_body(struct work_struct *work)
 {
     struct regtrace_t23_awb_hlil_result result;
@@ -1120,17 +1145,7 @@ static void regtrace_t23_source_awb_hlil_work_body(struct work_struct *work)
             mf_rg = gain_rg;
             mf_bg = gain_bg;
         }
-        /* Awbg2reg: Q2 gain, the colour temperature trend, the limit */
-        gain_rg = t23x_awb_gain_trend(trend, trend_ct, gain_rg, 0);
-        gain_bg = t23x_awb_gain_trend(trend, trend_ct, gain_bg, 1);
-        gain_rg = min((gain_rg *
-                       ACCESS_ONCE(regtrace_t23_source_awb_profile_rbias) +
-                       (REGTRACE_T23_AWB_PROFILE_BIAS_UNITY >> 1)) >> 10,
-                      0x3fffU);
-        gain_bg = min((gain_bg *
-                       ACCESS_ONCE(regtrace_t23_source_awb_profile_bbias) +
-                       (REGTRACE_T23_AWB_PROFILE_BIAS_UNITY >> 1)) >> 10,
-                      0x3fffU);
+        regtrace_t23_awb_gains_trend(trend, trend_ct, &gain_rg, &gain_bg);
 
         regtrace_t23_source_awb_hlil_rg = result.rg;
         regtrace_t23_source_awb_hlil_bg = result.bg;
@@ -1180,16 +1195,7 @@ static void regtrace_t23_source_awb_hlil_work_body(struct work_struct *work)
         if (regtrace_t23_source_clm_events &&
             regtrace_t23_source_clm_tuning_init)
             tisp_clm_ct_update(0, result.ct);
-        if (!ACCESS_ONCE(awb_frz) &&
-            ((gain_rg > regtrace_t23_source_awb_last_rgain ?
-             gain_rg - regtrace_t23_source_awb_last_rgain :
-             regtrace_t23_source_awb_last_rgain - gain_rg) > 4U ||
-            (gain_bg > regtrace_t23_source_awb_last_bgain ?
-             gain_bg - regtrace_t23_source_awb_last_bgain :
-             regtrace_t23_source_awb_last_bgain - gain_bg) > 4U)) {
-            regtrace_t23_source_awb_apply_gains(gain_rg, gain_bg);
-            regtrace_t23_source_awb_hlil_updates++;
-        }
+        regtrace_t23_awb_gains_use(gain_rg, gain_bg);
 
         if (regtrace_t23_source_awb_hlil_runs <= 8U ||
             !(regtrace_t23_source_awb_hlil_runs &
@@ -1209,7 +1215,17 @@ static void regtrace_t23_source_awb_hlil_work_body(struct work_struct *work)
          * No zone inside the CT weight mesh: expected while the AE is
          * still converging after a stream start, and under IR (night)
          * light. Not an error; note it only if it lasts.
+         * Gains set by hand (modes 1..8) need no zone: stock writes them in
+         * a black picture as well (Tiziano_awb_set_gain).
          */
+        wb_mode = ACCESS_ONCE(regtrace_t23_source_wb_mode);
+        if (wb_mode - 1U < 8U) {
+            gain_rg = ACCESS_ONCE(regtrace_t23_source_wb_mode_rg);
+            gain_bg = ACCESS_ONCE(regtrace_t23_source_wb_mode_bg);
+            regtrace_t23_awb_gains_trend(trend, regtrace_t23_source_awb_hlil_ct,
+                                         &gain_rg, &gain_bg);
+            regtrace_t23_awb_gains_use(gain_rg, gain_bg);
+        }
         if (regtrace_t23_source_awb_hlil_runs >= 64U &&
             !(regtrace_t23_source_awb_hlil_runs &
               (regtrace_t23_source_awb_hlil_runs - 1U)))
