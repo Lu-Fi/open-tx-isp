@@ -6,6 +6,7 @@
 
 #include "tx-isp-csi.h"
 #include "tx-isp-debug.h"
+#include "../../tx_isp_t20_osdep.h"
 
 #if TX_ISP_EXIST_CSI_DEVICE
 static int isp_csi_init_clk(struct tx_isp_csi_driver *csd)
@@ -31,24 +32,14 @@ static int isp_csi_init_clk(struct tx_isp_csi_driver *csd)
 		goto exit;
 	}
 	for (i = 0; i < num; i++) {
-#ifdef TX_ISP_T20_K7
-		/* the DT node's clock-names, as the SDK's 7.x port (sdk/platform.c) */
-		clks[i] = tx_isp_clk_get(csd->dev, info[i].name);
-#else
-		clks[i] = clk_get(csd->dev, info[i].name);
-#endif
+		clks[i] = osdep_clk_get(csd->dev, info[i].name);
 		if (IS_ERR(clks[i])) {
 			v4l2_err(v4l2_dev, "Failed to get %s clock %ld\n", info[i].name, PTR_ERR(clks[i]));
 			ret = PTR_ERR(clks[i]);
 			goto failed_to_get_clk;
 		}
 		if(info[i].rate != DUMMY_CLOCK_RATE) {
-#ifdef TX_ISP_T20_K7
-			/* the nearest rate the mainline CGU dividers can make */
-			ret = tx_isp_clk_set_rate(clks[i], info[i].rate);
-#else
-			ret = clk_set_rate(clks[i], info[i].rate);
-#endif
+			ret = osdep_clk_set_rate(clks[i], info[i].rate);
 			if(ret){
 				v4l2_err(v4l2_dev, "Failed to set %s clock rate(%ld)\n", info[i].name, info[i].rate);
 				clk_put(clks[i]);	/* #1959 A-09 (#1098 VIC / core): the loop below starts at i - 1 */
@@ -380,11 +371,7 @@ static const struct v4l2_subdev_internal_ops csi_internal_ops = {
 };
 
 static const struct v4l2_subdev_core_ops csi_core_ops = {
-#ifndef TX_ISP_T20_K7
-	/* 7.x has no g_ctrl/s_ctrl subdev core ops; nothing calls these */
-	.g_ctrl = csi_g_ctrl,
-	.s_ctrl = csi_s_ctrl,
-#endif
+	OSDEP_SUBDEV_CTRL_OPS(csi_g_ctrl, csi_s_ctrl)	/* nothing calls these */
 	.init = csi_init,
 	.s_power = csi_s_power,
 	.ioctl = isp_csi_ops_ioctl,

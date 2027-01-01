@@ -1,5 +1,6 @@
 /* T20 adapter for the shared Thingino sensor registry. */
 
+#include "tx_isp_t20_osdep.h"
 #include <linux/module.h>
 #include <linux/i2c.h>
 #include <linux/proc_fs.h>
@@ -47,21 +48,19 @@
 #define T20_SINFO_ATTR_CHIP_ID_OFFSET \
 	offsetof(struct tx_isp_sensor_attribute, chip_id)
 
-#if LINUX_VERSION_CODE < KERNEL_VERSION(3, 11, 0)
 /*
  * 3.10 build: the layout is the one the vendor tx-isp-sinfo.o was recovered
  * from (offsets from its instruction stream).  A drift in the struct
  * definitions must fail the build instead of silently changing /proc/jz/sensor.
  */
-_Static_assert(T20_SINFO_CLIENT_OFFSET == 0x094, "T20 sinfo client offset");
-_Static_assert(T20_SINFO_ATTR_OFFSET == 0x1c0, "T20 sinfo attr offset");
-_Static_assert(T20_SINFO_WIDTH_OFFSET == 0x190, "T20 sinfo width offset");
-_Static_assert(T20_SINFO_HEIGHT_OFFSET == 0x194, "T20 sinfo height offset");
-_Static_assert(T20_SINFO_FPS_OFFSET == 0x1cc, "T20 sinfo fps offset");
-_Static_assert(T20_SINFO_ADAPTER_NR_OFFSET == 0x0e0, "T20 sinfo adapter nr offset");
-_Static_assert(T20_SINFO_ATTR_NAME_OFFSET == 0, "T20 sinfo attr name offset");
-_Static_assert(T20_SINFO_ATTR_CHIP_ID_OFFSET == 4, "T20 sinfo attr chip_id offset");
-#endif
+_Static_assert(!OSDEP_VENDOR_LAYOUT || T20_SINFO_CLIENT_OFFSET == 0x094, "T20 sinfo client offset");
+_Static_assert(!OSDEP_VENDOR_LAYOUT || T20_SINFO_ATTR_OFFSET == 0x1c0, "T20 sinfo attr offset");
+_Static_assert(!OSDEP_VENDOR_LAYOUT || T20_SINFO_WIDTH_OFFSET == 0x190, "T20 sinfo width offset");
+_Static_assert(!OSDEP_VENDOR_LAYOUT || T20_SINFO_HEIGHT_OFFSET == 0x194, "T20 sinfo height offset");
+_Static_assert(!OSDEP_VENDOR_LAYOUT || T20_SINFO_FPS_OFFSET == 0x1cc, "T20 sinfo fps offset");
+_Static_assert(!OSDEP_VENDOR_LAYOUT || T20_SINFO_ADAPTER_NR_OFFSET == 0x0e0, "T20 sinfo adapter nr offset");
+_Static_assert(!OSDEP_VENDOR_LAYOUT || T20_SINFO_ATTR_NAME_OFFSET == 0, "T20 sinfo attr name offset");
+_Static_assert(!OSDEP_VENDOR_LAYOUT || T20_SINFO_ATTR_CHIP_ID_OFFSET == 4, "T20 sinfo attr chip_id offset");
 
 static const struct tx_isp_sinfo_config tx_isp_sinfo_config = {
 	.client_offset = T20_SINFO_CLIENT_OFFSET,

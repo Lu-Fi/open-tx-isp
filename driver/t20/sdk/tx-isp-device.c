@@ -1,7 +1,7 @@
 #include <linux/module.h>
 
 #include <tx_isp/tx_isp_sinfo.h>
-#include "source/tx-isp-videobuf.h"
+#include "../tx_isp_t20_osdep_video.h"
 
 /*
  * The vendor T20 source only registers the platform driver.  The recovered

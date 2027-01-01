@@ -21,11 +21,7 @@
 #define EXPORT_SYMBOL_SWALLOWED_isp_printf \
 	extern int isp_printf(unsigned int level, unsigned char *fmt, ...)
 
-#ifdef TX_ISP_T20_K7
-#include "../../../external/ingenic-sdk/7.x/isp/t20/tx-isp-debug.c"
-#else
-#include "../../../external/ingenic-sdk/3.10.14/isp/t20/tx-isp-debug.c"
-#endif
+#include <isp/t20/tx-isp-debug.c>
 
 #undef EXPORT_SYMBOL_SWALLOWED_isp_printf
 #pragma pop_macro("EXPORT_SYMBOL_GPL")

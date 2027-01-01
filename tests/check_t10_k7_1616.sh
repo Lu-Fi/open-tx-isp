@@ -3,7 +3,7 @@
 # T10 on Linux 7.x from the same sources as the 3.10 build (native, no firmware patch set):
 #  - driver/t10/Kbuild builds the T20 7.x platform layer on VERSION >= 5 (sdk/platform.o,
 #    sdk/jz-proc.o, tx_isp_t10_bridge.o, CONFIG_SOC_T10 + TX_ISP_T20_K7, the 7.x API map
-#    driver/t20/tx_isp_t20_k7.h, the SDK's 7.x T20 tree) and keeps the 3.10 include
+#    driver/t20/tx_isp_t20_osdep.h, the SDK's 7.x T20 tree) and keeps the 3.10 include
 #    lines in the else branch only; the 7.x-only units build without -w like the T20.
 #  - the T10 7.x units are thin wrappers of the T20 ones.
 #  - the V4L2 bridge takes the vendor apply delays of the jxh42 (Ingenic SDK
@@ -23,7 +23,7 @@ check() {
 		echo "$k7" | grep -q "^	$u" || { echo "FAIL 1616: 7.x block does not link $u"; f=1; }
 	done
 	echo "$k7" | grep -q '^ccflags-y += -DCONFIG_SOC_T10 -DTX_ISP_T20_K7$' || { echo "FAIL 1616: 7.x block lacks CONFIG_SOC_T10/TX_ISP_T20_K7"; f=1; }
-	echo "$k7" | grep -q '^ccflags-y += -include $(src)/../t20/tx_isp_t20_k7.h$' || { echo "FAIL 1616: 7.x block lacks the 7.x API map"; f=1; }
+	echo "$k7" | grep -q '^ccflags-y += -include $(src)/../t20/tx_isp_t20_osdep.h$' || { echo "FAIL 1616: 7.x block lacks the 7.x API map"; f=1; }
 	echo "$k7" | grep -q '/external/ingenic-sdk/7.x$' || { echo "FAIL 1616: 7.x block does not use the SDK's 7.x tree"; f=1; }
 	echo "$k7" | grep -q '3.10.14' && { echo "FAIL 1616: 7.x block includes a 3.10.14 SDK path"; f=1; }
 	echo "$k7" | grep -q '^CFLAGS_REMOVE_tx_isp_t10_bridge.o += -w$' && echo "$k7" | grep -q '^CFLAGS_REMOVE_sdk/platform.o += -w$' ||
@@ -62,7 +62,7 @@ mutant() { # $1 file below driver/, $2 sed script, $3 name
 mutant t10/Kbuild '/^	sdk\/platform.o \\$/d' "no platform unit"
 mutant t10/Kbuild '/^	tx_isp_t10_bridge.o$/d' "no bridge"
 mutant t10/Kbuild 's/-DCONFIG_SOC_T10 -DTX_ISP_T20_K7/-DTX_ISP_T20_K7/' "no CONFIG_SOC_T10"
-mutant t10/Kbuild '/-include $(src)\/..\/t20\/tx_isp_t20_k7.h/d' "no API map"
+mutant t10/Kbuild '/-include $(src)\/..\/t20\/tx_isp_t20_osdep.h/d' "no API map"
 mutant t10/Kbuild 's|^TX_ISP_T10_SDK := $(src)/../../external/ingenic-sdk/7.x|TX_ISP_T10_SDK := $(src)/../../external/ingenic-sdk/3.10.14|' "3.10 SDK on 7.x"
 mutant t10/Kbuild '/^CFLAGS_REMOVE_sdk\/platform.o += -w$/d' "platform with -w"
 mutant t10/Kbuild '/^else$/,/^endif$/{/3.10.14\/isp\/t10\/include$/d}' "3.10 include lost"

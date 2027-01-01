@@ -5,6 +5,7 @@
 #include <linux/mm.h>
 #include <linux/clk.h>
 #include "tx-isp-vic.h"
+#include "../../tx_isp_t20_osdep.h"
 
 static int isp_vic_init_clk(struct tx_isp_vic_driver *vsd)
 {
@@ -29,24 +30,14 @@ static int isp_vic_init_clk(struct tx_isp_vic_driver *vsd)
 		goto exit;
 	}
 	for (i = 0; i < num; i++) {
-#ifdef TX_ISP_T20_K7
-		/* the DT node's clock-names, as the SDK's 7.x port (sdk/platform.c) */
-		clks[i] = tx_isp_clk_get(vsd->dev, info[i].name);
-#else
-		clks[i] = clk_get(vsd->dev, info[i].name);
-#endif
+		clks[i] = osdep_clk_get(vsd->dev, info[i].name);
 		if (IS_ERR(clks[i])) {
 			v4l2_err(v4l2_dev, "Failed to get %s clock %ld\n", info[i].name, PTR_ERR(clks[i]));
 			ret = PTR_ERR(clks[i]);
 			goto failed_to_get_clk;
 		}
 		if(info[i].rate != DUMMY_CLOCK_RATE) {
-#ifdef TX_ISP_T20_K7
-			/* the nearest rate the mainline CGU dividers can make */
-			ret = tx_isp_clk_set_rate(clks[i], info[i].rate);
-#else
-			ret = clk_set_rate(clks[i], info[i].rate);
-#endif
+			ret = osdep_clk_set_rate(clks[i], info[i].rate);
 			if(ret){
 				v4l2_err(v4l2_dev, "Failed to set %s clock rate(%ld)\n", info[i].name, info[i].rate);
 				clk_put(clks[i]);	/* #1098: the loop below starts at i - 1 */
@@ -393,21 +384,7 @@ static int dump_isp_vic_frd_open(struct inode *inode, struct file *file)
 {
 	return single_open_size(file, isp_vic_frd_show, PDE_DATA(inode),8192);
 }
-#ifdef TX_ISP_T20_K7
-static const struct proc_ops isp_vic_frd_fops = {
-	.proc_read = seq_read,
-	.proc_open = dump_isp_vic_frd_open,
-	.proc_lseek = seq_lseek,
-	.proc_release = single_release,
-};
-#else
-static const struct file_operations isp_vic_frd_fops ={
-	.read = seq_read,
-	.open = dump_isp_vic_frd_open,
-	.llseek = seq_lseek,
-	.release = single_release,
-};
-#endif
+OSDEP_PROC_OPS(isp_vic_frd_fops, dump_isp_vic_frd_open, NULL);
 
 int register_tx_isp_vic_device(struct platform_device *pdev, struct v4l2_device *v4l2_dev)
 {

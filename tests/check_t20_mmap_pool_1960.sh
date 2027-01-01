@@ -4,7 +4,7 @@
 # dma-buf is released (A-12a; source guard).  --mutate drops each part and must fail.
 set -e
 d=$(cd "$(dirname "$0")" && pwd)
-SRC=$d/../driver/t20/sdk/source/tx-isp-videobuf.c
+SRC=$d/../driver/t20/tx_isp_t20_osdep_video.c
 CC=${HOSTCC:-cc}
 w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
 cut() { awk '/^static unsigned int t20_mmap_live;/{print} /^static void frame_channel_vb2_put\(void \*buf_priv\)/{f=1} f{print} f&&/^}/{exit}' "$1" |

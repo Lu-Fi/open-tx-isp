@@ -90,24 +90,14 @@ static int isp_core_init_clk(struct tx_isp_core_device *core)
 		goto exit;
 	}
 	for (i = 0; i < num; i++) {
-#ifdef TX_ISP_T20_K7
-		/* the DT node's clock-names, as the SDK's 7.x port (sdk/platform.c) */
-		clks[i] = tx_isp_clk_get(core->dev, info[i].name);
-#else
-		clks[i] = clk_get(core->dev, info[i].name);
-#endif
+		clks[i] = osdep_clk_get(core->dev, info[i].name);
 		if (IS_ERR(clks[i])) {
 			v4l2_err(v4l2_dev, "Failed to get %s clock %ld\n", info[i].name, PTR_ERR(clks[i]));
 			ret = PTR_ERR(clks[i]);
 			goto failed_to_get_clk;
 		}
 		if (info[i].rate != DUMMY_CLOCK_RATE) {
-#ifdef TX_ISP_T20_K7
-			/* the nearest rate the mainline CGU dividers can make */
-			ret = tx_isp_clk_set_rate(clks[i], isp_clk);
-#else
-			ret = clk_set_rate(clks[i], isp_clk);
-#endif
+			ret = osdep_clk_set_rate(clks[i], isp_clk);
 			if (ret) {
 				v4l2_err(v4l2_dev, "Failed to set %s clock rate(%ld)\n", info[i].name, info[i].rate);
 				goto failed_to_get_clk;
@@ -444,11 +434,7 @@ static const struct v4l2_subdev_core_ops isp_core_subdev_core_ops ={
 	.init = isp_core_ops_init,
 	.reset = isp_core_ops_reset,
 	.s_power = isp_core_ops_s_power,
-#ifndef TX_ISP_T20_K7
-	/* 7.x has no g_ctrl/s_ctrl subdev core ops: callers use them directly */
-	.g_ctrl = isp_core_ops_g_ctrl,
-	.s_ctrl = isp_core_ops_s_ctrl,
-#endif
+	OSDEP_SUBDEV_CTRL_OPS(isp_core_ops_g_ctrl, isp_core_ops_s_ctrl)
 	.ioctl = isp_core_ops_ioctl,
 	.interrupt_service_routine = isp_core_interrupt_service_routine,
 };
@@ -681,102 +667,12 @@ static const struct v4l2_subdev_ops isp_core_ops ={
 	.core = &isp_core_subdev_core_ops,
 	.video = &isp_core_subdev_video_ops,
 };
-#ifdef TX_ISP_T20_K7
-static const struct proc_ops isp_info_proc_fops = {
-	.proc_read = seq_read,
-	.proc_open = dump_isp_info_open,
-	.proc_lseek = seq_lseek,
-	.proc_release = single_release,
-};
-#else
-static const struct file_operations isp_info_proc_fops ={
-	.read = seq_read,
-	.open = dump_isp_info_open,
-	.llseek = seq_lseek,
-	.release = single_release,
-};
-#endif
-#ifdef TX_ISP_T20_K7
-static const struct proc_ops isp_m0_proc_fops = {
-	.proc_read = seq_read,
-	.proc_open = isp_m0_open,
-	.proc_lseek = seq_lseek,
-	.proc_release = single_release,
-};
-#else
-static const struct file_operations isp_m0_proc_fops = {
-	.read = seq_read,
-	.open = isp_m0_open,
-	.llseek = seq_lseek,
-	.release = single_release,
-};
-#endif
-#ifdef TX_ISP_T20_K7
-static const struct proc_ops isp_frames_proc_fops = {
-	.proc_read = seq_read,
-	.proc_open = isp_frames_open,
-	.proc_lseek = seq_lseek,
-	.proc_release = single_release,
-};
-#else
-static const struct file_operations isp_frames_proc_fops = {
-	.read = seq_read,
-	.open = isp_frames_open,
-	.llseek = seq_lseek,
-	.release = single_release,
-};
-#endif
-#ifdef TX_ISP_T20_K7
-static const struct proc_ops isp_gamma_proc_fops = {
-	.proc_read = seq_read,
-	.proc_open = dump_isp_gamma_open,
-	.proc_lseek = seq_lseek,
-	.proc_release = single_release,
-	.proc_write = isp_gamma_put,
-};
-#else
-static const struct file_operations isp_gamma_proc_fops ={
-	.read = seq_read,
-	.open = dump_isp_gamma_open,
-	.llseek = seq_lseek,
-	.release = single_release,
-	.write = isp_gamma_put,
-};
-#endif
-#ifdef TX_ISP_T20_K7
-static const struct proc_ops isp_de_hilight_fops = {
-	.proc_read = seq_read,
-	.proc_open = dump_isp_de_hilight_open,
-	.proc_lseek = seq_lseek,
-	.proc_release = single_release,
-	.proc_write = isp_de_hilight_strength_set,
-};
-#else
-static const struct file_operations isp_de_hilight_fops ={
-	.read = seq_read,
-	.open = dump_isp_de_hilight_open,
-	.llseek = seq_lseek,
-	.release = single_release,
-	.write = isp_de_hilight_strength_set,
-};
-#endif
-#ifdef TX_ISP_T20_K7
-static const struct proc_ops isp_cmd_fops = {
-	.proc_read = seq_read,
-	.proc_open = isp_cmd_open,
-	.proc_lseek = seq_lseek,
-	.proc_release = single_release,
-	.proc_write = isp_cmd_set,
-};
-#else
-static const struct file_operations isp_cmd_fops ={
-	.read = seq_read,
-	.open = isp_cmd_open,
-	.llseek = seq_lseek,
-	.release = single_release,
-	.write = isp_cmd_set,
-};
-#endif
+OSDEP_PROC_OPS(isp_info_proc_fops, dump_isp_info_open, NULL);
+OSDEP_PROC_OPS(isp_m0_proc_fops, isp_m0_open, NULL);
+OSDEP_PROC_OPS(isp_frames_proc_fops, isp_frames_open, NULL);
+OSDEP_PROC_OPS(isp_gamma_proc_fops, dump_isp_gamma_open, isp_gamma_put);
+OSDEP_PROC_OPS(isp_de_hilight_fops, dump_isp_de_hilight_open, isp_de_hilight_strength_set);
+OSDEP_PROC_OPS(isp_cmd_fops, isp_cmd_open, isp_cmd_set);
 static const struct media_entity_operations core_media_ops = {
 	.link_setup = NULL,
 };

@@ -583,12 +583,8 @@ int isp_core_ops_s_ctrl(struct v4l2_subdev *sd, struct v4l2_control *ctrl)
 	return ret;
 }
 
-#ifdef TX_ISP_T20_K7
-/* 7.x has no g_ctrl/s_ctrl subdev core ops: call the core's handlers */
+/* the parent is always the ISP core; 7.x has no g_ctrl/s_ctrl subdev core ops */
 #define tuning_core_ctrl(sd, op, c)	isp_core_ops_##op(sd, c)
-#else
-#define tuning_core_ctrl(sd, op, c)	v4l2_subdev_call(sd, core, op, c)
-#endif
 
 /*
 * the video_device_ops
@@ -1024,14 +1020,9 @@ static int image_tuning_v4l2_open(struct file *file)
 		tuning->wdr_buffer_size = 0;
 	}
 
-#ifdef TX_ISP_T20_K7
-	/* 7.x: every video node's file is a v4l2_fh */
-	ret = v4l2_fh_open(file);
+	ret = osdep_fh_open(file, &tuning->fh);
 	if (ret)
 		return ret;
-#else
-	file->private_data = &tuning->fh;
-#endif
 
 	atomic_set(&tuning->state, TX_ISP_STATE_START);
 	/* update isp config from bin file */
@@ -1052,20 +1043,12 @@ static int image_tuning_v4l2_close(struct file *file)
 	image_tuning_vdrv_t *tuning = video_drvdata(file);
 
 	if(atomic_read(&tuning->state) != TX_ISP_STATE_START){
-#ifdef TX_ISP_T20_K7
-		return v4l2_fh_release(file);
-#else
-		return 0;
-#endif
+		return osdep_fh_release(file);
 	}
 
 	t2x_fcrop_release(sd_to_tx_isp_core_device(tuning->parent));
 	atomic_set(&tuning->state, TX_ISP_STATE_STOP);
-#ifdef TX_ISP_T20_K7
-	return v4l2_fh_release(file);
-#else
-	return 0;
-#endif
+	return osdep_fh_release(file);
 }
 static struct v4l2_file_operations image_tuning_v4l2_fops = {
 	.owner 		= THIS_MODULE,
@@ -1213,11 +1196,7 @@ struct video_device *tx_isp_image_tuning_device_register(struct v4l2_subdev *par
 	/* vfd->debug = V4L2_DEBUG_IOCTL | V4L2_DEBUG_IOCTL_ARG; */
 	vfd->ctrl_handler = handler;
 
-#ifdef TX_ISP_T20_K7
-	vfd->device_caps = V4L2_CAP_VIDEO_CAPTURE | V4L2_CAP_STREAMING;
-#else
-	set_bit(V4L2_FL_USE_FH_PRIO, &(vfd->flags)); // add lately
-#endif
+	osdep_vfd_init(vfd);
 
 	tuning->video = vfd;
 	/* The node is live once registered: open() must find its state. */
