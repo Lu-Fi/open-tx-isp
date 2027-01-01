@@ -2726,12 +2726,15 @@ static int sensor_set_wdr_mode(int mode) {
     return 0;
 }
 
+extern bool tisp_fcrop_rate_fits(void);
+
 int sensor_fps_control_packed(u32 packed_fps) {
     u32 fps_num = packed_fps >> 16;
     u32 fps_den = packed_fps & 0xffff;
     struct tx_isp_subdev_ops *ops;
     struct tx_isp_subdev *sensor_sd;
     struct tx_isp_sensor *sensor;
+    u32 old_fps;
     int ret;
 
     if (!fps_num || !fps_den || fps_num > 120 * fps_den) {
@@ -2763,6 +2766,7 @@ int sensor_fps_control_packed(u32 packed_fps) {
     /* Sensor drivers consume the usual numerator/denominator pair packed into
      * 16 bits each.  Preserve that pair: rounding it to an integer changes the
      * physical frame period and defeats phase-sensitive anti-flicker control. */
+    old_fps = sensor->video.fps;
     ret = ops->sensor->ioctl(sensor_sd, TX_ISP_EVENT_SENSOR_FPS, &packed_fps);
     if (ret) {
         mutex_unlock(&sensor_ops_call_mutex);
@@ -2772,6 +2776,24 @@ int sensor_fps_control_packed(u32 packed_fps) {
     }
 
     sensor->video.fps = packed_fps;
+    /* A sensor that gets faster with a shorter line can leave the scaler
+     * without the time for the active front crop or auto zoom: go back before
+     * the next frame (beyond stock, openimp #2729).  Only the sensor driver
+     * knows the new line count, so it is asked first. */
+    if ((old_fps >> 16) && (old_fps & 0xffff) && old_fps != packed_fps &&
+        !tisp_fcrop_rate_fits()) {
+        u32 back_fps = old_fps;
+
+        if (ops->sensor->ioctl(sensor_sd, TX_ISP_EVENT_SENSOR_FPS, &back_fps))
+            pr_warn("sensor_fps_control: sensor does not go back to %u/%u FPS\n",
+                    old_fps >> 16, old_fps & 0xffff);
+        else
+            sensor->video.fps = old_fps;
+        mutex_unlock(&sensor_ops_call_mutex);
+        pr_warn("sensor_fps_control: %u/%u FPS refused: no time for the active crop or zoom\n",
+                fps_num, fps_den);
+        return -EINVAL;
+    }
     mutex_unlock(&sensor_ops_call_mutex);
     if (ourISPdev->tuning_data) {
         ourISPdev->tuning_data->fps_num = fps_num;

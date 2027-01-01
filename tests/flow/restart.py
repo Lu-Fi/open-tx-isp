@@ -19,6 +19,8 @@ SOC = {
  't40': dict(io=T40, sensor='sc830ai', w=3840, h=2160, chip={0x3107: 0xc1, 0x3108: 0x43}, info=100),
  't41': dict(io=T40, sensor='sc5336', w=2880, h=1620, chip={0x3107: 0xce, 0x3108: 0x50, 0x3040: 1}, info=100),
  't23': dict(io=T23, sensor='sc1a4t', w=1280, h=720, chip={0x3107: 0xda, 0x3108: 0x4d}, info=80)}
+# beyond vendor (docs/BEYOND_VENDOR.md, openimp #2733): night mode stays on over a restart, so that a streamer that
+# restarts at night shows no day picture; stock starts every session in day mode
 NIGHT_STAYS = ('t23', 't31')
 WINDOWS = ((0x10020000, 0x4000), (0x10054000, 0x1000), (0x13300000, 0x100000))
 

@@ -3111,6 +3111,15 @@ static bool tisp_fcrop_clock_fits(u32 win_w, u32 win_h, int ch, u32 out_w, u32 o
     return false;
 }
 
+/* The same question for the window in use, after the sensor got a new frame rate (openimp #2729) */
+bool tisp_fcrop_rate_fits(void)
+{
+    u32 win_w = tisp_channel_attr_word(ds0_attr, 11);
+    u32 win_h = tisp_channel_attr_word(ds0_attr, 12);
+
+    return !win_w || !win_h || tisp_fcrop_clock_fits(win_w, win_h, -1, 0, 0);
+}
+
 /* First eight words of the channel attribute (IMPISPChnAttr as tisp_channel_attr_set gets it); words 8..12 are the front crop (ds0_attr). */
 struct t31_chan_attr_words {
 	int32_t scaler_en, out_w, out_h;

@@ -4725,6 +4725,12 @@ CHECK_TARGETS += t31_bypass_2517_check
 t31_bypass_2517_check:
 	sh ./check_t31_bypass_2517.sh --mutate ../driver/t31
 
+# openimp #2729: T31 a frame rate the active crop has no time for is refused (real rate call and crop budget)
+.PHONY: t31_fps_crop_2729_check
+CHECK_TARGETS += t31_fps_crop_2729_check
+t31_fps_crop_2729_check:
+	sh ./check_t31_fps_crop_2729.sh --mutate ../driver/t31
+
 # openimp #2490: T31 SET_FORMAT windows measured sensor -> front crop -> scaler -> crop (real SET_FORMAT arm)
 .PHONY: t31_chan_geom_2490_check
 CHECK_TARGETS += t31_chan_geom_2490_check

@@ -4,6 +4,13 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2027-01-01: T31: a frame rate the active crop has no time for is refused (openimp #2729, #2733)
+
+- The clock budget of a front crop or auto zoom (#2707) is checked again when the frame rate changes. If the scaler has no time at the new rate, the
+  sensor gets its old rate back and the call fails. The T31 sensors here keep their line time at every rate and never meet this.
+- Night mode stays on over a stream restart on T23 and T31, stock starts in day mode: decided and documented in docs/BEYOND_VENDOR.md.
+- Test: `t31_fps_crop_2729_check` (7 mutants). No camera here has a sensor that shortens its line.
+
 ## 2027-01-01: T31: flow test, selected input and QUERYBUF as stock (openimp #2682, #2731)
 
 - New `t31_flow_check`: the module that ships is loaded, started, stopped, killed and unloaded in the emulator with a real sensor driver. The
@@ -35,7 +42,8 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Up to 2.0x was always accepted. A large picture at a high frame rate (2560x1440 at 30 fps) or a low ISP clock does not have the time for that; the
   ISP would then stop on all channels until the next boot. The driver now compares the needed pixels with the ISP clocks per sensor line.
 - Auto zoom had no limit for the enlargement at all and now has both.
-- Calculated from the clock, no camera test yet. A frame rate raised after the crop is not checked.
+- Proven on a T31 camera with a 2560x1440 sensor at 30 fps. A frame rate raised after the crop: see #2729.
+
 ## 2027-01-01: calls outside a stream, several SoCs (openimp #2714 #2715 #2716 #2717)
 
 Not tested on a camera yet. Guard: `session_faults_0101_check`.
