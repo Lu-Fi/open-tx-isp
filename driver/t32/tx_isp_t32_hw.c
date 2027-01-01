@@ -6671,7 +6671,7 @@ static void t32_msca_fifo_clear(int ch)
 /*
  * The stream-off half under the frame-channel lock (T33: the list path, or the direct channel stop).  T32 and
  * T33 share the vendor order of ispcore_frame_channel_streamoff (T32 0xb5cd4, recovered C ported in
- * tx_isp_t32_ispsoff.h: stream off, unlock, up to 502 x msleep(1) on tisp_msca_work_state, fifo clear, #652).
+ * removed lift (openimp #2183): stream off, unlock, up to 502 x msleep(1) on tisp_msca_work_state, fifo clear, #652).
  */
 void t32_hw_msca_stop_begin(int ch)
 {
