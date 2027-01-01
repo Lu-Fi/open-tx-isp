@@ -568,7 +568,7 @@ int32_t apical_cmd_process(void)
  * limit (0x1a0e0, 0x31090); a core that never stops spins the caller for ever.
  * At most 500 ms, then one warning and on with the setup.
  */
-void t20_wait_isp_state_clear(uint32_t reg)
+T20_FW_FN void t20_wait_isp_state_clear(uint32_t reg)
 {
 	uint32_t tries = 50000;
 

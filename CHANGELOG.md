@@ -4,6 +4,11 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2027-01-02: T10, T20: the firmware themes are built as one unit, 6 KB smaller (openimp #1958)
+
+- The 19 theme files of the firmware stay as they are, but `tx_isp_t20_fw.c` builds them together. Small functions are merged across
+  themes again: T20 module code 258401 -> 252213 bytes on 3.10, 4.5 KB less on 7.x. Before the cut it was 251977.
+
 ## 2027-01-02: T10, T20: the ISP core of the SDK is cut into theme files (openimp #1958, #2762, #2759)
 
 - `tx-isp-core.c` and `tx-isp-core-tuning.c` (8372 lines) become 13 theme files `driver/t20/tx_isp_t20_core_<theme>.c`. Text moved by the

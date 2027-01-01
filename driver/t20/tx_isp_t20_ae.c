@@ -5,7 +5,7 @@
 #include "../common/tx_isp_ae_start.h"
 /*
  * oimp_ae_plus (openimp #1188, OIMP Plus, beyond vendor, default 0 = vendor): ae_speed on the Apical AE,
- * driver/common/tx_isp_ae_speed_apical.h.  T10 builds this file too (driver/t10/tx_isp_t10_ae.c).
+ * driver/common/tx_isp_ae_speed_apical.h.  T10 builds this file too (driver/t10/tx_isp_t10_fw.c).
  */
 #include "../common/tx_isp_ae_speed_apical.h"
 
@@ -2255,7 +2255,7 @@ void tx_isp_t20_ae_curve_hold_reset(void)
 static bool t20_ae_new_session;	/* openimp #2533 */
 static struct tx_isp_ae_start t20_ae_start;	/* #2591 */
 
-void t20_compact_ae_reset(void)
+T20_FW_FN void t20_compact_ae_reset(void)
 {
 	t20_ae_new_session = true;
 	t20_ae_start.armed = 0;
