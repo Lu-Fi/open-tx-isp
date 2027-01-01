@@ -26,7 +26,7 @@ if ! grep -q "^t33 ae: trace $REF\$" $W/log; then
 fi
 NM=0; NF=0
 mut() {		# mut FILE FROM TO : the run must fail (limit) or give another trace
-	rm -rf $W/d; mkdir -p $W/d; cp "$HERE"/../driver/t32/*.h $W/d/
+	rm -rf $W/d; mkdir -p $W/d $W/common; cp "$HERE"/../driver/t32/*.h $W/d/; cp "$HERE"/../driver/common/*.h $W/common/
 	python3 - "$2" "$3" $W/d/$1 <<'PY' || { echo "t33_aecost_host: mutation text not found: $2"; exit 1; }
 import sys
 a, b, p = sys.argv[1:4]; t = open(p).read()

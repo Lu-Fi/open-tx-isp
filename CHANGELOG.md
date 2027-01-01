@@ -33,6 +33,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   affected. The T32 and T33 modules are byte-identical again. Comments in `tx_isp_t32_core.c` and
   `tx_isp_t41_wdr_fusion.h` that named removed headers were reworded in place.
 
+## 2027-01-01: tests: t33_aecost_host builds its mutants again (openimp #1912)
+
+- `t33_aecost_host` stopped at its first mutant with "fatal error: ../common/tx_isp_ae_start.h" because the mutant copy of the T32 headers had no `common` directory next to it. The copy now includes `driver/common`. The test ends with 5 of 5 mutants detected. No driver change.
+
 ## 2026-12-31: tests: the defog cost test plants its third mutant again (openimp #2692)
 
 - `t33_defogcost_host` stopped with "mutation text not found" after the filter loops were changed for #1322. The same mutant (a range check in
