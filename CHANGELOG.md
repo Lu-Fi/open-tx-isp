@@ -8,6 +8,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 - `t30_msc_off_void_1223_check`, `t30_vic_activate_null_1856_check`, `t31_wdr_state_1813_check`, `t3x_flip_text_1909_check` and `t40_tstp_host` counted as passed without their vendor inputs because their text did not match `tests/skip_detect.sh`. They now print `SKIP (...)`. The T33 flip check falls back to `MIPS_OBJDUMP` when `T33_OBJDUMP` is not set, so the vendor part runs in our environment. New guard `skip_text_2700_check` is red on the old texts. No driver change.
 
+## 2027-01-01: tests: every name in CHECK_TARGETS must have a rule (openimp #1875)
+
+- The T23 chain once listed `t23_delift_g_539_check` in `CHECK_TARGETS` without a rule, so `make check` would have stopped. That range never reached next, but nothing guarded the class. New `target_rules_1875_check` asks make for every listed name and is red for a name without a rule (its selftest leg adds one). No driver change.
+
 ## 2026-12-31: tests: the defog cost test plants its third mutant again (openimp #2692)
 
 - `t33_defogcost_host` stopped with "mutation text not found" after the filter loops were changed for #1322. The same mutant (a range check in

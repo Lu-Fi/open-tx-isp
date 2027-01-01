@@ -876,6 +876,11 @@ CHECK_TARGETS += skip_text_2700_check
 skip_text_2700_check:
 	sh ./check_skip_text_2700.sh
 
+.PHONY: target_rules_1875_check
+CHECK_TARGETS += target_rules_1875_check
+target_rules_1875_check:
+	sh ./check_target_rules_1875.sh
+
 .PHONY: skip_detect_selftest
 skip_detect_selftest:
 	sh ./skip_detect_selftest.sh
