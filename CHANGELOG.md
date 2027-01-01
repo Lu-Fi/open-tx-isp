@@ -48,6 +48,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `t33_defogcost_host` stopped with "mutation text not found" after the filter loops were changed for #1322. The same mutant (a range check in
   every filter step) now goes into the new loop. 3 of 3 mutants are noticed. No driver change.
 
+## 2027-01-01: T32 / T33: differences found by the flow tests (openimp #2701 #2702 #2703 #2704)
+
+- T33: the lens shading follows the gain (strength 0x5050) and the colour temperature (mesh table) as stock does, unless the
+  bin sets the top bypass bit 0x08 (`t33_lsc_tgain_update`, `t33_lsc_ct_update`; openimp #2703). Before, both stayed at the
+  values of the start. The white balance and CCM differences of #2703 were faults of the test, see `tests/flow/cam32.py`.
+
 ## 2027-01-01: tests: flow tests for T32 and T33 (openimp #2682, tests only)
 
 - New targets `t32_flow_check` and `t33_flow_check`, part of `make check`: module loads and unloads, a later stream start sets the hardware like

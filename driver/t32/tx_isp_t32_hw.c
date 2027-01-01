@@ -3719,6 +3719,9 @@ static void t33_gr_refresh(u32 gain, u64 skip, int fanout)
 	/* tisp_blc_tgain_update at every update (tx_isp_t33_bst.h: blc_para, list 4 slots, tispBlcRefresh) */
 	if (!(skip & (1ULL << T33_MOD_BLC)))
 		t33_blc_gain(gain);
+	/* tisp_lsc_tgain_update: not at the bin switch, tisp_lsc_switch_para runs at the block's own gain there */
+	if (fanout && !(byp & 8))
+		t33_lsc_tgain_update(gain);
 	/*
 	 * tisp_dpc_l_gain_update: every change, the proven port on dpcInfo and its section copy (group 13c:
 	 * bin / dpc / ctr / cac para updates, the list 2 slots, tispDpcRefresh; the DPC frame done starts the list)
@@ -4123,8 +4126,7 @@ void t33_ev_refresh(u32 lo, u32 hi, u32 bv, u32 bvh)
  * segment or within the hysteresis sec+0x738 of the last one; write_reg
  * stores the old matrix words: no calc_para_refresh here, list 10 reruns)
  * and CLM (tisp_clm_ct_interp: the same gate with the per-knot hysteresis
- * sec+0x1a and the state's 1, then write_reg).  BCSH / LSC CT updates
- * leave their words unchanged on PRJ008 (QEMU trace).
+ * sec+0x1a and the state's 1, then write_reg).
  */
 /* tisp_ccm_ct_update on ccm_para (tx_isp_t33_ccmv.h): interp_by_ct not forced, write_reg, tispCcmRefresh */
 static void t33_ctup_ccm(const u8 *bin, u32 bytes, u32 ct)
@@ -4197,7 +4199,7 @@ static u32 t33_ctup_bytes;
 #define T33_CTUP_HOOKS
 #define T33_CTUP_BYPASS(ch)		t33_top_get_bypass(ch)
 #define T33_CTUP_CCM(ch, x, ct, c2)	t33_ctup_ccm(t33_ctup_bin, t33_ctup_bytes, (u32)(ct))
-#define T33_CTUP_LSC(ch, x, ct, c2)	do { } while (0)	/* LSC CT update not ported (words unchanged on PRJ008) */
+#define T33_CTUP_LSC(ch, x, ct, c2)	t33_lsc_ct_update((u32)(ct))
 #define T33_CTUP_BCSH(ch, x, ct, c2)	t33_ctup_bcsh(t33_ctup_bin, t33_ctup_bytes, (u32)(ct))
 #define T33_CTUP_CLM(ch, x, ct, c2)	t33_ctup_clm(t33_ctup_bin, t33_ctup_bytes, (u32)(ct))
 #include "tx_isp_t33_ctup.h"
@@ -4555,6 +4557,7 @@ static void t33_tisp_init(const u8 *bin, u32 bytes)
 	t33_tisp_init_tone(bin, bytes);
 	tisp_rcfg_module_cfg_trig(0, 22);	/* lib_tisp_init: trig(0, 22) after tisp_core_tuning_init (0x26014, #755) */
 	t33_tisp_init_mdns(bin, bytes);
+	isp_wr(0x1904c, 0x4080);	/* tisp_gsm_init (0xdae28): only the register, its interrupts stay masked in stock too */
 	off = t32_iq_section(bin, bytes, T33_SEC_LSC, &len);
 	if (off && len == T33_LSC_SEC_BYTES && !t32_core_sensor_size(&width, &height)) {
 		u32 *buf = t33_mod_buf(T33_MOD_LSC), tb;
@@ -4732,7 +4735,7 @@ static void t33_sw_lce(const u8 *bin, u32 bytes)
  *   vendor's switch: the zoom byte is not compared); write_reg_para1..3 = t33_defog_init into list 12.
  * - lsc_para[0]: the vendor-layout LSC block of tx_isp_t33_bst.h (group 13b): tisp_lsc_switch_para on the new
  *   section (copied into its tparamsP slot), the block's own gain / CT (they move only through
- *   tisp_lsc_tgain_update / ct_update, which the top bypass bit 0x08 skips on PRJ008, openimp #537); its
+ *   tisp_lsc_tgain_update / ct_update, which the top bypass bit 0x08 skips, openimp #537); its
  *   write_reg writes the list 6 slots and tispLscRefresh, the LSC frame done (irq 36) starts the list.
  */
 #define T33_TP_OFF_CSCCR	17880U
@@ -5252,8 +5255,7 @@ static noinline_for_stack void t33_sw_tone(const u8 *bin, u32 bytes, u32 width, 
 	/*
 	 * tisp_lsc_switch_para: interp_by_tgain / _by_ct (forced) at the block's OWN gain (info + 0x14)
 	 * and CT (info + 8), not the AE / AWB values of the other blocks: both move only through
-	 * tisp_lsc_tgain_update / tisp_lsc_ct_update, which the top bypass bit 0x08 skips (PRJ008) and
-	 * which are not ported, so they stay at the init values (openimp #537)
+	 * tisp_lsc_tgain_update / tisp_lsc_ct_update, which the top bypass bit 0x08 skips (openimp #537, #2703)
 	 */
 	if (T33_SW_SEC(LSC) && lsc_para[0]) {
 		const u8 *tab, *sec = t33_lsc_src(bin, bytes, off, len, &tab, &tb);

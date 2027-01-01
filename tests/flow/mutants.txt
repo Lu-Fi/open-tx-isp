@@ -36,3 +36,5 @@ t32 picture|defog statistics shifted by one|tx_isp_t32_defog.h|(w1 << 11|(w1 << 
 t32 picture|noise reduction table without the fraction of the gain|tx_isp_t32_rdns.h|t32_rdns_intp8(idx, frac,|t32_rdns_intp8(idx, 0,|RED 2604c
 t32 picture|tone mapping gets no exposure|tx_isp_t32_ctup.c|t32_tmo_ev(ch, (u32)ev, (u32)(ev >> 32), x)|t32_tmo_ev(ch, 0, 0, x)|RED 07480
 t32 picture|white balance gets no exposure|tx_isp_t32_ctup.c|t32_awbc_ev((u32)ev)|t32_awbc_ev(0)|RED 06040
+t33 picture|lens shading strength does not follow the gain|tx_isp_t32_hw.c|if (fanout && !(byp & 8))|if (0)|RED 05050
+t33 picture|lens shading mesh does not follow the colour temperature|tx_isp_t32_hw.c|t33_lsc_ct_update((u32)(ct))|do { } while (0)|RED 32024

@@ -82,6 +82,33 @@ static inline void t33_lsc_ct_info(u32 *blk, struct t33_lsc *m, const u8 *tab, u
 }
 
 /*
+ * tisp_lsc_interp_by_ct(ch, ct, 0) (vendor 0x3d6e8, gate 0x3d7f0..0x3d81c): in the zone of the last run an even zone
+ * only keeps the new CT, an odd one drops a step below the section's threshold; the planes stay then.  The mesh table
+ * is built again when the planes or the gain strength changed, else it would come out the same.  Returns 1 when built.
+ * Not taken over: with an unchanged strength other than 0xff the vendor builds the table without it (0x3db54).
+ */
+static inline int t33_lsc_ct_step(u32 *blk, struct t33_lsc *m, const u8 *tab, u32 ct)
+{
+	struct t33_lsc_par *par = (struct t33_lsc_par *)(unsigned long)blk[1];
+	struct t33_lsc_mi *mi = (struct t33_lsc_mi *)(unsigned long)blk[2];
+	const u8 *sec = (const u8 *)(unsigned long)blk[0];
+	u32 zone, last = par->ct & 0xffff, step;
+
+	ct &= 0xffff;
+	zone = t33_lsc_ct_part(ct, sec[T33_LSC_SEC_TABLES], m->ct, sec + T33_LSC_SEC_CT_HYST);
+	step = ct > last ? ct - last : last - ct;
+	if (zone == par->ct_zone && (!(zone & 1) || (int)step < (int)t33_le32(sec + T33_LSC_SEC_CT_STEP))) {
+		if (!(zone & 1))
+			par->ct = ct;
+		if (mi->str == mi->str_last)
+			return 0;
+		ct = par->ct;
+	}
+	t33_lsc_ct_info(blk, m, tab, ct);
+	return 1;
+}
+
+/*
  * tisp_lsc_init up to its write_reg (channel 0): sec the section copy the block points to (its cell
  * size falls back to 80 x 80 like the vendor's), tab / tabbytes the CT tables, h x w the sensor, gain
  * 16.16, ct in K, lut / lut_phys the mesh table.  Returns 0, -1 when the tables do not fit (block unset).

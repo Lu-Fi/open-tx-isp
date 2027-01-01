@@ -354,8 +354,8 @@ static void t33_blc_switch(const u8 *sec)
  * - tisp_lsc_irq_frame_done (system irq 36, interrupt status bit 4): refresh 1 starts list 6, refresh 2 writes it.
  * tisp_lsc_interp_by_ct is t33_lsc_ct of tx_isp_t33_lsc.h (the QEMU-proven init builder's CT blend, strength,
  * distance and packing, openimp #388) on the mesh info's fields; it is not an oracle-proven port (its callees
- * tisp_look_up_ct_list / lut_update_by_strength / _by_distance are).  tisp_lsc_tgain_update / ct_update are not
- * wired: the PRJ008 top bypass bit 0x08 skips both (openimp #537).  The list layout itself still comes from the
+ * tisp_look_up_ct_list / lut_update_by_strength / _by_distance are).  tisp_lsc_tgain_update / ct_update run
+ * unless the bin sets the top bypass bit 0x08 (openimp #537, #2703).  The list layout itself still comes from the
  * init builder (t33_lsc_init, the same words; tisp_rcfg reg_init checks it).
  */
 #include "tx_isp_t33_lscv.h"
@@ -405,6 +405,31 @@ static void t33_lsc_write_reg(u32 ch, u32 mode)
 	if (lsc_para[ch & 3])
 		t33_lsc_refresh = (u8)t33_lsc_write_regs(lsc_para[ch & 3], ch, t33_bst_cfg_mode, t33_lsc_wr,
 							   tisp_rcfg_get_dma_state);
+}
+
+/* tisp_lsc_tgain_update (vendor 0x3f1a0): the strengths at the gain, 0x5050 in list 6 */
+static void t33_lsc_tgain_update(u32 gain)
+{
+	unsigned long flags;
+
+	local_irq_save(flags);
+	if (lsc_para[0]) {
+		t33_lsc_interp_by_tgain_v(lsc_para[0], gain);
+		t33_lsc_para_update_info(lsc_para[0]);
+		t33_lsc_write_reg(0, 1);
+	}
+	local_irq_restore(flags);
+}
+
+/* tisp_lsc_ct_update (vendor 0x3ee90): only the mesh table in memory, no list run */
+static void t33_lsc_ct_update(u32 ct)
+{
+	unsigned long flags;
+
+	local_irq_save(flags);	/* against a flip / bin switch, as they do */
+	if (lsc_para[0] && t33_lsc_tab)
+		t33_lsc_ct_step(lsc_para[0], &t33_lsc_m, t33_lsc_tab, ct);
+	local_irq_restore(flags);
 }
 
 /* tisp_lsc_init (channel 0): section sec / CT tables tab of the bin, sensor h x w, gain 16.16, ct in K */
