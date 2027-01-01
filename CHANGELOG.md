@@ -10,6 +10,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - A changed copy now stops at its first difference and runs at most 2000 random cases; all 23 changed copies are noticed, the latest at case 118 of the random cases (most at case 2 or 3). The original still runs all 20000 cases and every IQ bin.
 - The run takes about 2 minutes on a busy host (original run 96 s, 23 changed copies a few seconds each).
 
+## 2027-01-01: T23: a day / night switch and a stream start keep the exposure time limit (openimp #2739)
+
+- The day / night switch took the integration time limit of the tuning bank, as on T31 before bebfe7d86, and dropped the one of the frame rate.
+  It now stays (beyond stock).
+- A frame rate set before the stream starts lost its limit when the AE started. Stock starts its AE once, before the setter, and keeps it; so do we now.
+- Read only: T10, T20, T30, T32 and T33 do not depend on the order. Guard `t23_dn_it_limit_check` (9 mutants), no camera run yet.
+
 ## 2027-01-01: T10, T20: the flow tests notice more real faults (openimp #2682)
 
 - Tests only. Earlier faults of the driver were put back one at a time to see whether the flow tests notice them. What was missing is added:
