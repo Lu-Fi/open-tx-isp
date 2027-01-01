@@ -958,7 +958,7 @@ static long t32_frame_drop_get(unsigned long arg)
 /*
  * SET_FRAME_DROP_ONCE 0xc00454cd / GET_FRAME_DROP_ONCE 0xc00454ce (vendor tx_isp_set_frame_drop_once /
  * tx_isp_get_frame_drop_once, openimp #929; T33 vendor tx-isp-t33.ko tx_isp_unlocked_ioctl 0x17b80 / 0x17da0,
- * the T32 oracle tx_isp_t32_txuioctl.h t32_uio_set_frame_drop_once).  Both keep a software once table per
+ * a removed T32 lift, #2183).  Both keep a software once table per
  * output {lsize, fmark} beside the register setter: Set per output k: enable != 1 -> table lsize 0, fmark
  * 0xffffffff, enable stored; enable 1 -> lsize >= 32: message and -1 (earlier outputs stay set); else
  * table lsize 31, fmark = (bits above lsize) | fmark; then the register setter with the block entry as
@@ -1426,10 +1426,10 @@ static long t32_isp_ioctl(struct file *file, unsigned int cmd, unsigned long arg
 	case T32_IOC_BYPASS_SENSOR: {
 		/*
 		 * BYPASS_SENSOR 0x80085418 (vendor tx_isp_bypass_all, recovered in
-		 * tx_isp_t32_txuioctl.h): {enable, input} stored in the core
+		 * a removed T32 lift, #2183): {enable, input} stored in the core
 		 * device's per-input bypass word, then subdevice 0 is notified with
 		 * 0x200001d, which the vendor VIC answers by reading its request
-		 * from address 0 (tx_isp_t32_vicops.h).  Only the flag is kept
+		 * from address 0 (removed T32 lift).  Only the flag is kept
 		 * here (openimp #446); no register is written.
 		 */
 		u32 b[2];

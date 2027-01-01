@@ -12,7 +12,7 @@
  * the tuning bin WDR block), +0x10 ext (0x70 bytes, ext[0] short / ext[1] long
  * exposure), +0x14 hw (0x40c byte hardware image: fusion curve +0x370, tone curve
  * +0x3a2), +0x18 work (0x27d8 byte statistics area).  The layout matches T32
- * (driver/t32/tx_isp_t32_wdrfpga.h) with the par offsets 4 lower, except the
+ * (the T32 lift, removed in #2183) with the par offsets 4 lower, except the
  * TMO hook arguments.
  *
  * Vendor quirks kept: the knot interpolations divide without zero checks (the
