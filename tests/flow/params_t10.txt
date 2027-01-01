@@ -31,7 +31,7 @@ gamma_ev_now 0
 gamma_ev_str array
 gamma_ev_strength 0
 gamma_ev_updates 0
-isp_clk 90000000
+isp_clk 60000000
 isp_mmap_pool_kb 0
 qbuf_guard 1
 t20_ae_flip_guard 1
