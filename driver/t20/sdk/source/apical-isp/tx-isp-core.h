@@ -72,6 +72,7 @@ struct tx_isp_frame_channel {
 	spinlock_t slock;
 	/* #896: frame writes cancelled because the next bank had no buffer
 	 * (isp_enable_channel); reset at STREAMON, /proc/jz/isp/isp-frames */
+	unsigned char last_done;	/* openimp #2746: bank of the last completed write + 1, 0: none yet */
 	unsigned int dma_cancels;
 };
 

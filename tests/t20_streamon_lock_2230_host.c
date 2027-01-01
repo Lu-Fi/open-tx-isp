@@ -31,7 +31,7 @@ struct apical_isp_contrl { int fmt_end; unsigned inwidth, inheight; };
 struct tx_isp_frame_channel { frame_chan_vdev_t video; struct list_head fifo; unsigned char state; spinlock_t slock;
 	unsigned char bank_flag[ISP_DMA_WRITE_MAXBASE_NUM]; unsigned char vflip_flag[ISP_DMA_WRITE_MAXBASE_NUM];
 	unsigned int banks_addr[ISP_DMA_WRITE_MAXBASE_NUM]; int end, start; unsigned char dma_state, vflip_state;
-	unsigned int usingbanks, dma_cancels; };
+	unsigned int usingbanks, dma_cancels; unsigned char last_done; };
 struct tx_isp_core_device { struct apical_isp_contrl contrl; struct tx_isp_frame_channel *chans; atomic_t chan_state;
 	struct mutex mlock; struct mutex stop_lock; };
 
