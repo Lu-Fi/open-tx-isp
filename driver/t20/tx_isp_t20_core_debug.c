@@ -583,11 +583,7 @@ static int isp_de_hilight_show(struct seq_file *m, void *v)
 
 	ctrl.id = IMAGE_TUNING_CID_HILIGHT_DEPRESS_STRENGTH;
 	ctrl.value = 0;
-#ifdef TX_ISP_T20_K7
 	isp_core_ops_g_ctrl(&core->sd, &ctrl);
-#else
-	v4l2_subdev_call(&core->sd, core, g_ctrl, &ctrl);
-#endif
 	len += seq_printf(m ,"de_hilight_strength:%d\n", ctrl.value);
 
 	len += seq_printf(m ,"hist0:%d\n", apical_isp_metering_hist_0_read());
@@ -620,11 +616,7 @@ T20_CORE_FN ssize_t isp_de_hilight_strength_set(struct file *file, const char __
 	v = simple_strtoull(buf, NULL, 0);
 	ctrl.id = IMAGE_TUNING_CID_HILIGHT_DEPRESS_STRENGTH;
 	ctrl.value = v;
-#ifdef TX_ISP_T20_K7
 	isp_core_ops_s_ctrl(&core->sd, &ctrl);
-#else
-	v4l2_subdev_call(&core->sd, core, s_ctrl, &ctrl);
-#endif
 	kfree(buf);
 	return count;
 }

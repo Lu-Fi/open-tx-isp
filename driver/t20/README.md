@@ -94,9 +94,9 @@ Kernels: 7.3.11 and 7.4.  For 7.3 the checkout needs the `set_fmt` fix of
 
 - headers and the SDK-only units (calibrations, log, system_*, debug) come
   from the SDK's own 7.x port in `7.x/isp/t20`, with its compat headers;
-  the in-repo copies of the SDK sources (`sdk/source/`) keep their fixes
-  and carry the 7.x API under `#ifdef TX_ISP_T20_K7`; `tx_isp_t20_k7.h`
-  maps the remaining 3.10 names;
+  the in-repo copies of the SDK sources (`sdk/source/`) keep their fixes;
+  what differs between 3.10 and 7.x is in `tx_isp_t20_osdep.h` and the other
+  `osdep` files (docs/DRIVER_LAYOUT.md);
 - `sdk/platform.c` (the SDK's 7.x platform glue) binds the
   `ingenic,t20-isp` device tree node: mapped interrupt, CIM pinctrl state,
   `isp`/`csi` clocks, `ispmem` memory-region, and registers the ISP block

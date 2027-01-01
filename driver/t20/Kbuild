@@ -11,7 +11,7 @@ TX_ISP_T20_CORE := core_module core_ae core_af core_awb core_chan core_color cor
 endif
 tx-isp-t20-objs := \
 	sdk/tx-isp-vic.o \
-	sdk/tx-isp-videobuf.o \
+	tx_isp_t20_osdep_video.o \
 	sdk/tx-isp-video-in.o \
 	sdk/tx-isp-frame-channel.o \
 	sdk/tx-isp-csi.o \
@@ -71,7 +71,7 @@ ccflags-y += -I$(src)/sdk/source/apical-isp
 # 3.10 ones, its compat headers (mach/tx_isp.h, soc/gpio.h, jz_proc.h), the
 # platform glue that takes the ISP blocks from the "ingenic,t20-isp" device
 # tree node, and the V4L2 sensor bridge on the SDK's v4l2-shim-core.h.
-# tx_isp_t20_k7.h maps the 3.10 kernel API the in-repo sources use.  The
+# tx_isp_t20_osdep.h maps the 3.10 kernel API the in-repo sources use.  The
 # 3.10 build is unchanged.
 ifeq ($(shell [ $(VERSION) -ge 5 ] && echo y),y)
 TX_ISP_T20_SDK := $(src)/../../external/ingenic-sdk/7.x
@@ -80,7 +80,7 @@ tx-isp-t20-objs += \
 	sdk/jz-proc.o \
 	tx_isp_t20_bridge.o
 ccflags-y += -DCONFIG_SOC_T20 -DTX_ISP_T20_K7
-ccflags-y += -include $(src)/tx_isp_t20_k7.h
+ccflags-y += -include $(src)/tx_isp_t20_osdep.h
 ccflags-y += -I$(TX_ISP_T20_SDK)/isp/t20/compat
 ccflags-y += -I$(TX_ISP_T20_SDK)/sensor-src
 # The 7.x-only units build with warnings on: a module-wide -w (below) hid
@@ -98,6 +98,8 @@ ccflags-y += -I$(TX_ISP_T20_SDK)/isp/t20
 ccflags-y += -I$(TX_ISP_T20_SDK)/isp/t20/apical-isp
 ccflags-y += -I$(TX_ISP_T20_SDK)/isp/t20/include
 ccflags-y += -I$(TX_ISP_T20_SDK)/sensor-src/include
+# sdk/*.c take the SDK source of the kernel as <isp/t20/...>
+ccflags-y += -I$(TX_ISP_T20_SDK)
 # memory: all units build at the kernel default (-Os).  The recovered
 # firmware units (driver/t20/tx_isp_t20_<theme>.c) used to need -O0; the
 # spots that relied on it are fixed and tests/t20_fw checks -O0 vs -Os

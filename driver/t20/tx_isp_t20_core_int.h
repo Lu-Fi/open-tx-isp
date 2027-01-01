@@ -10,6 +10,7 @@
 #endif
 
 #include <linux/module.h>
+#include "tx_isp_t20_osdep.h"
 #include "../include/tx_isp/tx_isp_load_stats.h"
 #include <linux/delay.h>
 #include <linux/sched.h>

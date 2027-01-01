@@ -4,6 +4,13 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2027-01-02: T10, T20: kernel differences move into the osdep files, part 1 (openimp #1958)
+
+- 49 of 108 places that asked for the kernel version are gone, 16 more moved with the frame buffers into an osdep file, 43 are left.
+  The new test `check_t20_osdep_1958.sh` lets the number only fall.
+- The sensor bridge has the same functions on every kernel; on 3.10 they say "no bridge". The modules for 7.3 and 7.4 are unchanged.
+- 3.10: the tuning device and `/proc/jz/isp/isp_de_hilight` call the control functions directly, as on 7.x (180 bytes less code).
+
 ## 2027-01-02: T10, T20: the firmware themes are built as one unit, 6 KB smaller (openimp #1958)
 
 - The 19 theme files of the firmware stay as they are, but `tx_isp_t20_fw.c` builds them together. Small functions are merged across

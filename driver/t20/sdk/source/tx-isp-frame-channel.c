@@ -18,7 +18,7 @@
 #include <linux/fs.h>
 
 #include "tx-isp-frame-channel.h"
-#include "tx-isp-videobuf.h"
+#include "../../tx_isp_t20_osdep_video.h"
 #include "tx-isp-debug.h"
 #include "tx_isp/tx_isp_guard.h"
 #include "tx-isp-t2x-fifo.h"

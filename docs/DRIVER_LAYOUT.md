@@ -38,6 +38,21 @@ One unit per group, not one per theme, because of the size (T20, 3.10, code of t
 
 The smaller parts of the SDK (sensor input, MIPI, VIC, buffers, device) are in `driver/t20/sdk/source` under the names of the SDK.
 
+## Kernel versions (T10 / T20)
+
+The driver builds for 3.10.14, 7.3.11 and 7.4. Only Kbuild and these files may ask which kernel it is:
+
+| File | Contents |
+|---|---|
+| `tx_isp_t20_osdep.h` | names, macros and constants: clocks, proc files, file handles, subdevice controls |
+| `tx_isp_t20_osdep_video.c`, `.h` | frame buffers: the vb2 memory functions and the MMAP pool |
+| `tx_isp_t20_osdep_file.h` | reading the tuning file |
+
+- A unit that needs something from the kernel in two forms uses a name from `tx_isp_t20_osdep.h`.
+- The sensor bridge (`tx_isp_t20_bridge.h`) has the same functions on every kernel. On 3.10 they say "no bridge".
+- `tests/check_t20_osdep_1958.sh` counts the places. Not done yet: the channel nodes (`tx-isp-frame-channel.*`, 26 places) and the
+  media device (`tx-isp-device.c`, 17).
+
 Rules:
 
 - `tx_isp_<soc>_int.h` holds only what more than one theme uses: types, macros, prototypes, `extern` variables. No variables, no

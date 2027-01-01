@@ -1173,11 +1173,7 @@ T20_CORE_FN int isp_core_frame_channel_free_buffer(struct tx_isp_core_device *co
 	if (tx_isp_t2x_entry_linked(&vbuf->buf.entry)) {
 		list_del_init(&vbuf->buf.entry);
 		pr_warn_ratelimited("tx-isp: chan%d: freed buffer %d was still on the core FIFO (#467)\n",
-#ifdef TX_ISP_T20_K7
-				    vdev->index, vbuf->vb.index);
-#else
-				    vdev->index, vbuf->vb.v4l2_buf.index);
-#endif
+				    vdev->index, osdep_vb_index(&vbuf->vb));
 	}
 	spin_unlock_irqrestore(&chan->slock, flags);
 	return ISP_SUCCESS;
