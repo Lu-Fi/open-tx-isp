@@ -143,9 +143,10 @@ class Cam32(Cam):
 
     def io32(self, cmd, *w, node='tx-isp', raw=None): return self.io_(node, cmd, *w, raw=raw)[1]
 
-    def bin(self, night, slot):
+    def bin(self, night, slot, damaged=False):
         """the library reads the tuning file and hands over its address and size"""
         b = self.bins[night]
+        if damaged: b = bytearray(b); b[5000:30000] = bytes(x ^ (not i % 7) for i, x in enumerate(b[5000:30000])); b = bytes(b)
         self.k.e.uc.mem_write(self.mem[slot][1], b)
         csc = night != self.dn; self.dn = night
         self.io32(0xc00454c8, raw=struct.pack('<4I2B2x', self.mem[slot][1], len(b), 0, night, csc, 0))
@@ -176,7 +177,7 @@ class Cam32(Cam):
         for a in self.mem[::-1]: io(0x800c543b, a[0], 0, 0)
         k.close('tx-isp')
 
-    def night(self, on): self.slot ^= 1; self.bin(on, self.slot); self.k.run_work(); self.threads()
+    def night(self, on, damaged=False): self.slot ^= 1; self.bin(on, self.slot, damaged); self.k.run_work(); self.threads()
 
     # interrupt status: word 0 (+0x30028) frame end 0, AWB 3, AE zones 4, AE histogram 5, LCE 8, TMO 9, defog 10, LSF 30; word 1 (+0x300a8) the
     # frame-end callbacks of the blocks, 32 + n in irq_func_cb of the stock module: MSCA 33, LSC 36, GIB 40, CCM 45, gamma 46, CSC 48, BCSH 52, top 57

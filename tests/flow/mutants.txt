@@ -38,6 +38,8 @@ t32 picture|tone mapping gets no exposure|tx_isp_t32_ctup.c|t32_tmo_ev(ch, (u32)
 t32 picture|white balance gets no exposure|tx_isp_t32_ctup.c|t32_awbc_ev((u32)ev)|t32_awbc_ev(0)|RED 06040
 t33 picture|lens shading strength does not follow the gain|tx_isp_t32_hw.c|if (fanout && !(byp & 8))|if (0)|RED 05050
 t33 picture|lens shading mesh does not follow the colour temperature|tx_isp_t32_hw.c|t33_lsc_ct_update((u32)(ct))|do { } while (0)|RED 32024
+t33 picture|a tuning bin with a wrong checksum is taken|tx_isp_t32_core.c|return crc == w[4];|return true;|RED
 t33 picture|a start at night forgets the grey picture|tx_isp_t32_core.c|core.start_night = (u8)par->night;|core.start_night = 0;|RED 14054 after a start at night
 t32 picture|colour temperature reaches the blocks before the exposure|tx_isp_t32_awbc.c|schedule_work(&awbc_ct_work);|t32_ctup_run(proc.ev.ct);|RED 0f0
 t32 picture|no output clip at the start|tx_isp_t32_hw.c|t32_binsw_set_csccr(0, t32_core_start_night());|t32_core_start_night();|RED 14054
+t32 picture|a tuning bin with a wrong checksum is taken|tx_isp_t32_core.c|return crc == w[4];|return true;|RED

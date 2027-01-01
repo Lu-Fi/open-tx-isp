@@ -32,6 +32,7 @@ u32 t32_core_sensor_fps(void);
 u32 t32_core_wdr(u32 vinum);
 int t32_core_sensor_size(u32 *w, u32 *h);
 extern unsigned int t32_csc_bin_mode;			/* T32: tx_isp_t32_ctup.c */
+bool t32_core_bin_refused(void);
 u32 t32_core_start_night(void);			/* night asked for before the ISP init, then day again */
 unsigned int t32_core_memopt(void);
 int t32_core_isp_mem(u32 *pa);
