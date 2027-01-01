@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2027-01-01: T32 / T33: differences found by the flow tests (openimp #2701 #2702 #2703 #2704)
+
+- T33: the lens shading follows the gain (strength 0x5050) and the colour temperature (mesh table) as stock does, unless the
+  bin sets the top bypass bit 0x08 (`t33_lsc_tgain_update`, `t33_lsc_ct_update`; openimp #2703). Before, both stayed at the
+  values of the start. The white balance and CCM differences of #2703 were faults of the test, see `tests/flow/cam32.py`.
+
 ## 2027-01-01: tests: flow tests for T32 and T33 (openimp #2682, tests only)
 
 - New targets `t32_flow_check` and `t33_flow_check`, part of `make check`: module loads and unloads, a later stream start sets the hardware like

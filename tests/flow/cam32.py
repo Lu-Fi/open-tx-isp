@@ -119,6 +119,8 @@ class Cam32(Cam):
         if soc == 't33' and self.stock: unaligned(self.k)
         if soc == 't33': uc.hook_add(UC_HOOK_MEM_READ, lambda *_: self.wr(0, 1), None, ISP, ISP + 3)      # +0: the reset is over
         for t, w in ((0x22010, 0), (0x22014, 32)): uc.hook_add(UC_HOOK_MEM_READ, lambda u, acc, a, n, v, x: self.lists(*x), (t, w), ISP + t, ISP + t + 3)
+        # a write starts lists and stops none: what an earlier write started has run (stock starts list after list without a wait as well)
+        for t, w in ((0x22010, 0), (0x22014, 32)): uc.hook_add(UC_HOOK_MEM_WRITE, lambda u, acc, a, n, v, x: self.lists(*x), (t, w), ISP + t, ISP + t + 3)
 
     def kfree(self, a, *_):         # private_vfree() of both modules tells vmalloc memory by its address; here both kinds lie in one heap
         k = self.k; return k.free('vmalloc' if a in k.res['vmalloc'] else 'kmalloc', a)
@@ -151,9 +153,10 @@ class Cam32(Cam):
         io(0x80745405, raw=self.info); io(0xc00454c9, raw=bytes(880))
         self.mem = [struct.unpack('<3I', io(0x800c543a, 0, 0, c['cap'])) for _ in range(2)]; self.slot = 1; self.bin(0, 1)
         io(0xc0085404, 1, 0)
+        soc_ipc = self.soc == 't33'
         for get, put, a in ((0x800c5439, 0x800c5438, 0x5c00000), (0x800c5410, 0x800c540f, 0x6000000)):
             z = struct.unpack('<3I', io(get, 0, 0, 0))[2]
-            if z: io(put, 0, a, z)
+            if z or soc_ipc and put == 0x800c5438: io(put, 0, a if z else 0, z)       # the T33 library hands the IPC memory over also when it needs none
         k.open('isp-m0')
         for x in (0x80085403, 0x80085407, 0x80085409, 0xc008540b): io(x, 1, 0)
         k.open('framechan0'); w, h = c['w'], c['h']
@@ -188,6 +191,8 @@ class Cam32(Cam):
         for a in self.PTR:
             v = self.rr(a); b = next((v - (b & 0x1fffffff) for t in ('kmalloc', 'dma', 'pages') for b, n in k.res[t].items() if b & 0x1fffffff <= v < (b & 0x1fffffff) + n), None)
             if b is not None: r[ISP + a] = ('dma', 0, b)
+        # lens shading mesh of the T33: the ISP reads it from memory (+0x5078); under the register of the T32 mesh port
+        if self.soc == 't33': r[ISP + 0x32024] = zlib.crc32(k.e.uc.mem_read(self.rr(0x5078), 0x6000))
         r.update((ISP + p, v) for p, v in self.burst.items()); return r, w
 
     def expo(self):

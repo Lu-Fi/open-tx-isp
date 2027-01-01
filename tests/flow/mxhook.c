@@ -47,13 +47,32 @@ static int run(uc *u, struct mod *m, const struct ent *e)
 	return 0;
 }
 
+/* Unicorn calls the hook for the instruction behind a branch-likely that is not taken as well; the CPU does not run it */
+static int skipped(uc *u, uint64_t addr)
+{
+	uint32_t w, op, k;
+	int32_t s, t;
+
+	if (mem_read(u, ph((uint32_t)addr) - 4, &w, 4))
+		return 0;
+	op = w >> 26; k = w >> 16 & 31; s = (int32_t)g(u, w >> 21 & 31); t = (int32_t)g(u, k);
+	switch (op) {
+	case 1: return (k & 14) == 2 && (k & 1 ? s < 0 : s >= 0);	/* bltzl, bgezl, bltzall, bgezall */
+	case 20: return s != t;		/* beql */
+	case 21: return s == t;		/* bnel */
+	case 22: return s > 0;		/* blezl */
+	case 23: return s <= 0;		/* bgtzl */
+	}
+	return 0;
+}
+
 /* the words themselves are replaced by nop (cam32.py), so the program goes on by itself, in delay slots as well */
 void hook(uc *u, uint64_t addr, uint32_t size, struct mod *m)
 {
 	uint32_t i = (ph((uint32_t)addr) - m->lo) >> 2;
 
 	(void)size;
-	if (i < m->n && m->tab[i].kind && !run(u, m, m->tab + i)) {
+	if (i < m->n && m->tab[i].kind && !skipped(u, addr) && !run(u, m, m->tab + i)) {
 		fprintf(stderr, "mxhook: no model for the MXU2 word at %#x, or its memory access failed\n", (uint32_t)addr);
 		emu_stop(u);
 	}

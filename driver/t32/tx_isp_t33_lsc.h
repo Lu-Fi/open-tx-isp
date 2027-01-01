@@ -41,6 +41,7 @@
 /* section 7 (bytes unless noted); the fields without a name of their own are called after their register */
 #define T33_LSC_SEC_MODE	0x04	/* u32: where the strengths come from, T33_LSC_MODE_* */
 #define T33_LSC_SEC_AUX5064	0x08	/* u32: 0x5064, 23 bits */
+#define T33_LSC_SEC_CT_STEP	0x0c	/* s32: CT change between two tables below which the mesh stays */
 #define T33_LSC_SEC_VEC0	0x10	/* u32: 0x5054 high half */
 #define T33_LSC_SEC_VEC1	0x14	/* u32: 0x5054 low half; 0x5058 = VEC0^2 + VEC1^2 */
 #define T33_LSC_SEC_DIST_KNOT	0x18	/* u16[8]: distance knots, rising; 4096 = the corner of the image */

@@ -14,10 +14,3 @@ t32 f064-f0f0 always BCSH does not follow the exposure (openimp #2702)
 t32 10044-10054 always CCM of the day bin (openimp #2702)
 t32 14054-14054 always output clip after the first start (openimp #2702)
 t33 24-24 always reset word, its busy bits are cleared by a read in the model
-t33 1608c-1608c always status word of the AWB engine, written by the register list of the block
-t33 1098-1098 always not judged (openimp #2703)
-t33 10c4-10c8 always not judged (openimp #2703)
-t33 1904c-1904c always not judged (openimp #2703)
-t33 5050-5050 always LSC strength does not follow the gain (openimp #2703)
-t33 6040-6044 always white balance keeps its start gains (openimp #2703)
-t33 9040-9050 always CCM after the white balance of #2703
