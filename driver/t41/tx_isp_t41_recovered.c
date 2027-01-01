@@ -859,7 +859,6 @@ module_param_named(msca_ctl_failed, t41_msca_ctl_failed, uint, 0444);
 /* last accepted AutoZoom request (re-imposed after the late-start SET_FMT) */
 static unsigned char t41_msca_zoom_req[T41_MSCA_ZOOM_BYTES]
     __attribute__((section(".data")));
-static uint32_t t41_msca_clk_mhz __attribute__((section(".data")));	/* scaler clock (clks[2]) */
 static struct t41_msca_mask_state t41_msca_mask
     __attribute__((section(".data")));
 /* own section: the recovered .data / .bss objects keep their place */
@@ -40377,6 +40376,18 @@ unlock:
     return ret;
 }
 
+/* the scaler clock in MHz (clock 2 of the list ispcore_clks_ops() sets up); 0 = not known */
+static uint32_t t41_msca_clk_mhz(void)
+{
+    const unsigned char *sd = (const unsigned char *)(uintptr_t)ispcore_sd;
+    struct clk **clks;
+
+    if (!t41_kernel_data_ptr(sd) || *(const uint32_t *)(const void *)(sd + 0xf8) < 3)
+        return 0;
+    clks = *(struct clk ***)(void *)(sd + 0xf4);
+    return t41_kernel_data_ptr(clks) && !IS_ERR_OR_NULL(clks[2]) ? private_clk_get_rate(clks[2]) / 1000000U : 0;
+}
+
 /*
  * openimp #2716: has the scaler time for the windows?  req: an auto zoom request, or NULL for the windows set now.
  * f: a new format of output fch (out_w, out_h, win_h), or NULL.  Each running output needs its time per sensor line,
@@ -40388,7 +40399,7 @@ static bool t41_msca_zooms_ok(const unsigned char *req, unsigned int fch, const 
     const unsigned char *core = (const unsigned char *)(uintptr_t)*(uint32_t *)(void *)g_ispcore;
     const uint32_t *par = (const uint32_t *)(const void *)tisp_par_info_storage;
     const unsigned char *attr;
-    uint32_t line, sum = 0;
+    uint32_t line, mhz, sum = 0;
     unsigned int ch, enlarge = 0;
 
     if (!t41_kernel_data_ptr(core))
@@ -40398,6 +40409,7 @@ static bool t41_msca_zooms_ok(const unsigned char *req, unsigned int fch, const 
         return true;
     line = tx_isp_zoom_line_ns(*(const uint32_t *)(const void *)(core + 308 + 68),
                                *(const uint16_t *)(const void *)(attr + 182));
+    mhz = t41_msca_clk_mhz();
     for (ch = 0; ch < T41_MSCA_OUTPUTS; ++ch, desc += T41_MSCA_DESC_STRIDE) {
         uint32_t out_w = t41_msca_rd16(desc + 4), out_h = t41_msca_rd16(desc + 6), win_h = t41_msca_rd16(desc + 16);
         uint32_t need;
@@ -40411,7 +40423,7 @@ static bool t41_msca_zooms_ok(const unsigned char *req, unsigned int fch, const 
         } else if (req) {
             win_h = t41_msca_zoom_field(req, 0, ch) == 1 ? (uint32_t)t41_msca_zoom_field(req, 4, ch) : par[1];
         }
-        need = tx_isp_zoom_need_t41(par[0], out_w, t41_msca_clk_mhz);
+        need = tx_isp_zoom_need_t41(par[0], out_w, mhz);
         enlarge |= out_h > win_h;
         sum += win_h ? out_h * need / win_h : 0;
         if (tx_isp_zoom_time_ok(out_h, win_h, need, line))
@@ -41837,7 +41849,6 @@ int32_t ispcore_clks_ops(uintptr_t sd, uint32_t enable)
 		private_clk_set_rate(clks[2], get_isp_clks());
 	if (count > 3 && private_clk_get_rate(clks[3]) != get_isp_clka())
 		private_clk_set_rate(clks[3], get_isp_clka());
-	t41_msca_clk_mhz = count > 2 ? private_clk_get_rate(clks[2]) / 1000000U : 0;
 
 	for (i = 0; i < count; ++i)
 		private_clk_prepare_enable((uint32_t)(uintptr_t)clks[i]);
