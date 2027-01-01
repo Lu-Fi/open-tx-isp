@@ -4,6 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2027-01-01: one macro, one value (openimp #2742)
+
+- Fixed on T32: `csc_bin_mode=1` (colour space of the tuning bin) did not reach the start values of the BCSH block. A header gave the switch its
+  default 0 before the driver set it, and `-w` hid the warning. CLM and the colour temperature update used the right value. The default (0) is unchanged.
+- All names of T31 (11), T40 (6) and T41 (3) checked: no other use takes a wrong value. 16 of them are defaults of a header that the driver sets
+  before it includes the header. The rest was never used and is removed (`driver/t31/include/txx_isp.h`, three link flags, the AE histogram
+  offsets with the guessed base 0x1000, the second `T41_AE_CACHE_BYTES`).
+- `build_local.sh` runs `tests/macro_redef.sh` on every source: a macro with a second value breaks the build. Guard `macro_redef_check`.
+
 ## 2027-01-01: T10, T20: the flow tests notice more real faults (openimp #2682)
 
 - Tests only. Earlier faults of the driver were put back one at a time to see whether the flow tests notice them. What was missing is added:
