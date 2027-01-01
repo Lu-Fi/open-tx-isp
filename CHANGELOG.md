@@ -10,6 +10,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - A changed copy now stops at its first difference and runs at most 2000 random cases; all 23 changed copies are noticed, the latest at case 118 of the random cases (most at case 2 or 3). The original still runs all 20000 cases and every IQ bin.
 - The run takes about 2 minutes on a busy host (original run 96 s, 23 changed copies a few seconds each).
 
+## 2027-01-01: T10, T20: dead code out of the firmware file (openimp #1958)
+
+- About 1500 lines less, every object of both modules stays byte for byte the same (3.10 and 7.x, four build variants each):
+  the host-only half of the `REGTRACE_KERNEL_TREE_BUILD` blocks, unused compatibility macros, 236 prototypes of functions that are
+  not in this file, unused tables, and the last eight functions without a caller (no caller in the stock modules either).
+- The kernel headers of the file are in `tx_isp_t20_kernel.h`; the host test `tests/t20_fw` brings its own small set of types.
+
 ## 2027-01-01: T10, T20: the ISP module loads again (openimp #2744)
 
 - `isp_clk` was registered twice in the T20 / T10 module. Since #2070 both had a file in sysfs, which refuses the second one,

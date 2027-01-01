@@ -102,8 +102,8 @@ $(OUT)/fw_old.c: FORCE | $(OUT)
 		git -C $(ROOT) show $(FW_OLD_REV):$$h > $(OUT)/$$(basename $$h); done
 $(OUT)/fw_unit_old.c: fw_unit.c $(OUT)/fw_old.c
 	sed 's|"../../driver/t20/tx_isp_t20_firmware.c"|"fw_old.c"|' $< > $@
-$(OUT)/pre_old.h: pre.h | $(OUT)
-	sed 's|"../../driver/t20/\(tx_isp_t20_[a-z_]*\.h\)"|"\1"|' $< > $@
+$(OUT)/pre_old.h: FORCE | $(OUT)
+	git -C $(ROOT) show $(FW_OLD_REV):tests/t20_fw/pre.h | sed 's|"../../driver/t20/\(tx_isp_t20_[a-z_]*\.h\)"|"\1"|' > $@
 $(OUT)/fw-old%.o: $(OUT)/fw_unit_old.c $(OUT)/pre_old.h
 	$(CC) $(patsubst pre.h,$(OUT)/pre_old.h,$(FWFLAGS)) -I. -iquote $(ROOT)/driver/t20 $(FLAGS_old$*) $(FWEXTRA) -c -o $@ $<
 .PHONY: FORCE delift

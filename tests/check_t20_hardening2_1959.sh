@@ -15,8 +15,7 @@ cut_all() { # frame-channel.c device.c firmware.c -> $w/*.c
 	awk '/^static int tx_isp_media_pipeline_set_clk\(/{f=1} /^static int tx_isp_media_pipeline_prepare\(/{f=0}
 	     /^static int tx_isp_media_pipeline_init\(/{f=1} /^struct tx_isp_media_pipeline_ops/{f=0} f' "$2" |
 		awk '/^static int tx_isp_media_pipeline_reset\(/{f=1} f&&/^}/{f=0; next} !f' > "$w/pipe.c"
-	awk '/^int32_t APICAL_WRITE_32\([^;]*$/{f=1} f{print} f&&/^}/{f=0}
-	     /^static void \*APICAL_WRITE_16\([^;]*$/{g=1} g{print} g&&/^}/{g=0}' "$3" > "$w/apw.c"
+	awk '/^int32_t APICAL_WRITE_32\([^;]*$/{f=1} f{print} f&&/^}/{f=0}' "$3" > "$w/apw.c"
 	awk '/^void i2c_io_write_sample\([^;]*$/{f=1} f{print} f&&/^}/{exit}' "$3" > "$w/i2cw.c"
 	for x in crop gfmt pipe apw i2cw; do [ -s "$w/$x.c" ] || { echo "FAIL: $x not found"; return 1; }; done
 }
@@ -54,7 +53,6 @@ if [ "$1" = "--mutate" ]; then
 	mut stream_index dev 's/\t\tif \(index >= TX_ISP_MAX_GRP_IDX\)\t\/\* #1959 A-07 \*\/\n\t\t\tindex = TX_ISP_MAX_GRP_IDX - 1;\n//'
 	mut clk_ret dev 's/(\t\t\tsd = p->subdevs\[index\];\n\t\t\t)(v4l2_subdev_call\(sd, core, ioctl, VIDIOC_ISP_PRIVATE_IOCTL, &ioctl\);\n\t\t\})/$1ret = $2/'
 	mut w32_bound fw 's/if \(offset > 0xf8u - 4u\)/if (offset >= 0xf8u)/'
-	mut w16_bound fw 's/if \(offset <= 0xf8u - 2u\)/if (offset < 0xf8u)/'
 	mut i2cw_size fw 's/(never more than buf\[\] holds \*\/\n)\tif \(sample_size > 4\)\n\t\treturn;\n/$1/'
 	mut csi_clkput csi 's/\t\t\t\tclk_put\(clks\[i\]\);\t\/\* #1959 A-09[^\n]*\n//'
 	mut csi_res csi 's/\tif \(!res\) \{\t\/\* #1959 A-09 \*\/\n\t\tv4l2_err\(v4l2_dev, "No memory resource\\n"\);\n\t\tret = -ENXIO;\n\t\tgoto mem_region_failed;\n\t\}\n//'

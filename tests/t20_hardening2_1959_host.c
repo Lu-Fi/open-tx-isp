@@ -1,7 +1,7 @@
 /* openimp #1959: T10/T20 hardening batch 2 on the real source text (cut by check_t20_hardening2_1959.sh):
  * CROP_FILE  = the S_CROP bounds condition (A-05), GFMT_FILE = frame_channel_vidioc_g_fmt_vid_cap (A-10),
  * PIPE_FILE  = pipeline set_clk / set_power / init / set_stream (A-07 and the set_clk rollback result),
- * APW_FILE   = APICAL_WRITE_32 / _16 (N-02), I2CW_FILE = i2c_io_write_sample (N-02). */
+ * APW_FILE   = APICAL_WRITE_32 (N-02), I2CW_FILE = i2c_io_write_sample (N-02). */
 #include <stdio.h>
 #include <stdint.h>
 #include <string.h>
@@ -141,11 +141,6 @@ int main(void)
 	memset(ext, 0xee, sizeof(ext));
 	for (i = 0xf5; i < 0xf8; i++) APICAL_WRITE_32(0x40100 + i, 0x11223344u);
 	for (i = 0xf8; i < (int)sizeof(ext); i++) if (ext[i] != 0xee) { FAIL("WRITE_32 wrote ext[0x%x]", i); break; }
-	memset(ext, 0xee, sizeof(ext));
-	APICAL_WRITE_16((void *)(uintptr_t)(0x40100 + 0xf6), 0x1122);
-	if (ext[0xf6] != 0x22 || ext[0xf7] != 0x11) FAIL("WRITE_16 at 0xf6 did not write");
-	APICAL_WRITE_16((void *)(uintptr_t)(0x40100 + 0xf7), 0x1122);
-	if (ext[0xf8] != 0xee) FAIL("WRITE_16 at 0xf7 wrote ext[0xf8]");
 	{
 		static struct t20_sbus_lock lk;
 		struct { struct t20_sbus bus; } m = { { &lk, 4, 0x36 } };

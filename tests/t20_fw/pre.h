@@ -1,8 +1,38 @@
 /*
- * Force-included before driver/t20/tx_isp_t20_firmware.c for the host build
- * (no REGTRACE_KERNEL_TREE_BUILD: the file's own "seed" prelude supplies the
- * kernel types).  Only macros the kernel provides and the seed prelude lacks.
+ * Force-included before driver/t20/tx_isp_t20_firmware.c for the host build:
+ * the few kernel types, constants and functions the unit uses.  Defining
+ * TX_ISP_T20_KERNEL_H keeps the real kernel headers out.
  */
+#define TX_ISP_T20_KERNEL_H
+#include <stdint.h>
+#include <stddef.h>
+typedef uint8_t u8;
+typedef uint16_t u16;
+typedef uint32_t u32;
+typedef unsigned long long u64;
+typedef int16_t s16;
+typedef int32_t s32;
+typedef long long loff_t;
+typedef long ssize_t;
+#define bool int
+#define true 1
+#define false 0
+#define __user
+#define EINVAL 22
+#define MODULE_PARM_DESC(name, value)
+struct device { void *driver_data; };
+struct platform_device { const char *name; int id; struct device dev; };
+struct file { void *private_data; };
+struct inode;
+struct vm_area_struct;
+struct seq_file;
+struct resource;
+struct file_operations { int opaque; };
+extern void *memset(void *s, int c, size_t n);
+extern void *memcpy(void *dest, const void *src, size_t n);
+extern int memcmp(const void *a, const void *b, size_t n);
+extern int printk(const char *fmt, ...);
+extern void schedule(void);
 #define KERN_EMERG "<0>"
 #define KERN_ALERT "<1>"
 #define KERN_CRIT "<2>"
@@ -46,7 +76,6 @@ void sema_init(struct semaphore *sem, int val);
 #include "../../driver/include/tx_isp/tx_isp_math.h"
 #include "../../driver/include/tx_isp/tx_isp_modulation.h"
 /* the firmware includes this in its kernel-tree block (#267) */
-#include <stdint.h>
 #include "../../driver/t20/tx_isp_t20_ae_max.h"
 #include "../../driver/t20/tx_isp_t20_fsm.h"
 /* module_param() takes the variable's address in the kernel build, so -Os

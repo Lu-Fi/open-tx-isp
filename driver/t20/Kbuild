@@ -30,7 +30,6 @@ tx-isp-t20-objs := \
 	tx_isp_t20_math.o \
 	tx_isp_t20_firmware.o
 
-ccflags-y += -DREGTRACE_KERNEL_TREE_BUILD
 
 # Per-frame load statistics (ISR bit counters, work run times), off for
 # release builds: make ... TX_ISP_LOAD_STATS=y
