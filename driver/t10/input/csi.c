@@ -1,3 +1,4 @@
+/* Origin: tx-isp-csi.c of the Ingenic SDK (tx-isp ISP driver), changed for this driver. */
 /*
  * The shared SDK sources select the CSI clock code from the kernel's SoC
  * config.  A T10 kernel has no "csi" clock: built against a T20 kernel tree

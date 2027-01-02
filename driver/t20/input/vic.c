@@ -1,3 +1,4 @@
+/* Origin: tx-isp-vic.c of the Ingenic SDK (tx-isp ISP driver), changed for this driver. */
 #include <linux/delay.h>
 #include "../sdk/source/tx-isp-t2x-wait.h"	/* #1098 P5 */
 #include <media/v4l2-common.h>

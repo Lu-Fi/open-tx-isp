@@ -1,3 +1,4 @@
+/* Origin: tx-isp-frame-channel.c of the Ingenic SDK (tx-isp ISP driver), changed for this driver. */
 #include <linux/module.h>
 #include "../../include/tx_isp/tx_isp_load_stats.h"
 #define APICAL_LS_WORK_QBUF_SYNC	18	/* openimp #1098 P3 */

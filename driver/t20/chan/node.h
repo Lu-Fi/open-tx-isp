@@ -1,3 +1,4 @@
+/* Origin: tx-isp-frame-channel.h of the Ingenic SDK (tx-isp ISP driver), changed for this driver. */
 /*
  * Driver-owned copy of external/ingenic-sdk/3.10.14/isp/t20/
  * tx-isp-frame-channel.h.  The frame channel sources in this directory
