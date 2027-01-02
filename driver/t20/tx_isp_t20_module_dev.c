@@ -562,6 +562,7 @@ static struct platform_driver tx_isp_driver = {
 	.driver = {
 		.name = "tx-isp",
 		.owner = THIS_MODULE,
+		.suppress_bind_attrs = OSDEP_NO_UNBIND,
 #ifdef CONFIG_PM
 		.pm = &tx_isp_pm_ops,
 #endif

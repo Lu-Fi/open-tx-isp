@@ -4,6 +4,11 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2027-01-02: T10, T20: no sysfs unbind on kernel 7.x (openimp #2767)
+
+- An unbind of the driver or of its platform glue freed the channels, the tuning data and the device while a node was still open. Both
+  no longer offer `bind` / `unbind` on 7.x. On 3.10 nothing changes (as stock). Built only, not run on a camera.
+
 ## 2027-01-02: T10, T20: remove stops the firmware thread before the interrupt goes (openimp #2768)
 
 - `tx_isp_remove` freed the interrupt structure while the firmware thread could still mask interrupts through it. The thread stops first now.

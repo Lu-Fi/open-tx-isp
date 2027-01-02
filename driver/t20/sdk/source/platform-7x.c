@@ -305,6 +305,7 @@ struct platform_driver tx_isp_glue_driver = {
 	.remove = tx_isp_glue_remove,
 	.driver = {
 		.name = TX_ISP_GLUE_NAME,
+		.suppress_bind_attrs = true,	/* openimp #2767: an unbind frees the ISP device under open nodes */
 		.of_match_table = tx_isp_glue_of_match,
 	},
 };

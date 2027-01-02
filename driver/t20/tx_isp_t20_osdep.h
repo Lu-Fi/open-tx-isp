@@ -82,6 +82,8 @@ int tx_isp_clk_set_rate(struct clk *clk, unsigned long rate);
  * the lock, and stream-off and unregister wake him.
  */
 #define OSDEP_WAIT_UNLOCKED	1
+/* a sysfs unbind would free the channels under an open node (openimp #2767) */
+#define OSDEP_NO_UNBIND		true
 
 /* clocks by the DT node's clock-names; the nearest rate the mainline CGU dividers can make */
 #define osdep_clk_get(dev, name)	tx_isp_clk_get(dev, name)
@@ -115,6 +117,7 @@ int tx_isp_clk_set_rate(struct clk *clk, unsigned long rate);
 #define OSDEP_SENSOR_BRIDGE	0
 #define OSDEP_VENDOR_LAYOUT	1
 #define OSDEP_WAIT_UNLOCKED	0
+#define OSDEP_NO_UNBIND		false	/* as stock */
 
 #define osdep_clk_get(dev, name)	clk_get(dev, name)
 #define osdep_clk_set_rate(clk, rate)	clk_set_rate(clk, rate)
