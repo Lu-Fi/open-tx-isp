@@ -1,8 +1,29 @@
 # Files of a driver
 
-One file per theme, the same names on every chip: `driver/<soc>/tx_isp_<soc>_<theme>.c`. Done so far: the Apical firmware of T10 / T20 and the ISP
-core of their SDK. The themes of a group are built together as one compile unit: `algo/fw.c` (firmware) and `core/core.c`
-(ISP core). T10 builds the same two files through one-line files in `driver/t10`.
+## Folders and names (rule for all chips, user decision 2027-01-02)
+
+One file per theme, in a folder by what it does, with a short name without chip prefix: `driver/<soc>/<folder>/<theme>.c`. The same
+folders and names on every chip (T10/T20 done, the next chips follow the template):
+
+| Folder | Contents | Example |
+|---|---|---|
+| `algo/` | image calculation: the Apical firmware themes, the unit file `fw.c`, `int.h`, fixed point (`math.c`) | `algo/ae.c` |
+| `core/` | the ISP core of the SDK and the Linux side: module start, interrupt line, ISP core themes, unit file `core.c`, `int.h` | `core/ae.c`, `core/module_dev.c` |
+| `input/` | what delivers the picture: sensor, sensor callbacks, MIPI receiver, VIC, V4L2 bridge, sensor registry | `input/csi.c` |
+| `chan/` | frame channel node and buffers (the calculation of the channels stays in `algo/chan.c`) | `chan/node.c` |
+| `sdk/` | parts taken over from the SDK (existing) | `sdk/log.c` |
+| `audit/` | binary audit (existing) | |
+| main folder | `Kbuild`, `README.md` and the few files shared by all folders: `osdep.h`, `units.h` | |
+
+- Where a file fits two folders, the caller decides (`chan/video.c` is called by the channel node, so it is not `core/`).
+- The folder is part of the object name in Kbuild (`algo/ae.o` and `core/ae.o`). Per-file flags carry both kbuild keys: the base name
+  (3.10) and the path below the module folder (7.x).
+- A chip with other hardware blocks adds a theme inside one of these folders, not a new folder.
+- T10 has the same folders with one-line files (`driver/t10/algo/fw.c` includes `driver/t20/algo/fw.c`).
+- Moving is done by script: `tools/layout_map.py` (map old to new) and `tools/layout_move.py` (git mv, then paths and includes).
+  `git log --follow` works through the move; the move is its own commit.
+
+## Themes
 
 | Theme | Contents |
 |---|---|
@@ -20,8 +41,8 @@ core of their SDK. The themes of a group are built together as one compile unit:
 | debug | self test, test pattern |
 | osdep, util | register, memory and bus access; fixed point, logarithm, interpolation |
 
-The ISP core that comes from the SDK (before: `tx-isp-core.c`, `tx-isp-core-tuning.c`) has the same themes, with `core` in the name:
-`tx_isp_t20_core_<theme>.c` and `core/int.h`. It has types and headers of its own, so it does not share files with the
+The ISP core that comes from the SDK (before: `tx-isp-core.c`, `tx-isp-core-tuning.c`) has the same themes, in `core/`:
+`core/<theme>.c` and `core/int.h`. It has types and headers of its own, so it does not share files with the
 firmware.
 
 One unit per group, not one per theme, because of the size (T20, 3.10, code of the module):
@@ -36,7 +57,7 @@ One unit per group, not one per theme, because of the size (T20, 3.10, code of t
   unit this means `static`, so the compiler merges small functions as before.
 - `make ... TX_ISP_ONE_UNIT=n` (T20 only) builds one unit per theme: proof that every theme declares what it uses.
 
-The smaller parts of the SDK are units of their own, named `<theme>_<part>`:
+The smaller parts of the SDK are units of their own (`core/module_dev.c`: theme `module`, part `dev`):
 
 | File | Was | Contents |
 |---|---|---|
@@ -69,7 +90,7 @@ The driver builds for 3.10.14, 7.3.11 and 7.4. Only Kbuild and these files may a
 
 ## Boundaries between the topics (T10 / T20)
 
-Every topic of the firmware has a header `tx_isp_t20_<topic>.h` (`osdep`: `algo/osdep_bus.h`) with what the others may use: its
+Every topic of the firmware has a header `algo/<topic>.h` (`osdep`: `algo/osdep_bus.h`) with what the others may use: its
 functions, and small functions that read or set a part of its state (`t20_ae_gain_log2()`, `t20_wdr_mode()`, `t20_awb_keep()`).
 `algo/int.h` includes them all. Everything else of a topic is private:
 
@@ -86,7 +107,7 @@ trace switches.
 
 Rules:
 
-- `tx_isp_<soc>_int.h` holds only what more than one theme uses: types, macros, prototypes, `extern` variables. No variables, no
+- `int.h` of a folder holds only what more than one theme uses: types, macros, prototypes, `extern` variables. No variables, no
   functions except small `static inline` ones.
 - A variable used by one theme is `static` there. A shared one is defined in one theme, and `int.h` names that theme.
 - Functions keep their names: they are the key to the stock binary and to the tests.

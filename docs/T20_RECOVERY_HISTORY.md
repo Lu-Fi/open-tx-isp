@@ -1,4 +1,7 @@
-# Ingenic T20 ISP Recovery
+# Ingenic T20 ISP recovery: history (moved from driver/t20/README.md, 2027-01-02)
+
+How the T20 source was recovered, what the binary audit and the device validation found. The current description is `driver/t20/README.md`;
+the layout is `docs/DRIVER_LAYOUT.md`. File names in this history use the folders since 2027-01-02.
 
 This directory contains the T20 TX-ISP recovery baseline reconstructed from
 the OEM `tx-isp-t20.ko` used by the Thingino
