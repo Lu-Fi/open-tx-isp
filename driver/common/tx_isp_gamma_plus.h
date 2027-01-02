@@ -158,4 +158,33 @@ static inline const unsigned short *tx_isp_gamma_plus_lut(const struct tx_isp_ga
 		return 0;
 	return buf;
 }
+
+/*
+ * Toe form (openimp #1163, T31 gamma_ev_toe): the T41 law mixes the whole curve with a straight line, so a lower strength
+ * darkens the whole picture (mean luma 88 -> 47 at strength 0).  A tone curve cannot change the ratio of signal to
+ * noise of a tone; what it can do is to keep the tones that carry the picture and take amplification from the toe,
+ * where the noise sits.  Strength rises from s at point 0 to the vendor curve at point toe; from there on the curve is
+ * the vendor's.  toe 0 = the T41 law.  A result that is not rising is refused (vendor curve).
+ */
+static inline const unsigned short *tx_isp_gamma_plus_lut_toe(const struct tx_isp_gamma_plus *st, const void *lut,
+		int in32, int linear, unsigned int toe, unsigned short *buf)
+{
+	unsigned int i, s = st->cur + (st->cur >> 7);
+
+	if (!toe)
+		return tx_isp_gamma_plus_lut(st, lut, in32, linear, buf);
+	if (!st->set || st->cur >= 255 || st->fixed || !linear || toe > 128)
+		return 0;
+	for (i = 0; i < 129; ++i) {
+		unsigned int v = in32 ? ((const unsigned int *)lut)[i] : ((const unsigned short *)lut)[i];
+		unsigned int w = i < toe ? s + (256 - s) * i / toe : 256;
+
+		if (v > 4095)
+			return 0;
+		buf[i] = (unsigned short)((v * w + i * 32 * (256 - w) + 128) >> 8);
+		if (i && buf[i] < buf[i - 1])
+			return 0;
+	}
+	return buf;
+}
 #endif

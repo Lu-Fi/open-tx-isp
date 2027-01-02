@@ -295,6 +295,14 @@ these SoCs. T40: the vendor library `libt40-firmware.a` (SDK 1.3.1) carries `tis
 symbol in the whole archive), and the open T40 module only allocates `fliker_info` / `fliker_para`: no flicker detection on T40,
 neither vendor nor open.
 
+**OIMP Plus on T31, second try** (2027-01-02, default off, host-tested only, light box owed): `awb_gw_fallback=4` (openimp #1133,
+`driver/common/tx_isp_awb_follow.h`) holds the median light point of the last 4 s when the detection fails or its evidence is below
+8 of 256, and moves it with a lamp change; counters `awb_follow_evidence / _frames / _moved / _given_up`. `dn_vis=2` (openimp #1162,
+`driver/common/tx_isp_dn_decide.h`) adds the read-only proposal `dn_vis_night` from exposure and colour (limits `dn_vis_night_ev`,
+`dn_vis_day_ev`, `dn_vis_luma_ref`; not calibrated on a camera with an IR lamp). `gamma_ev_toe` (openimp #1163) applies the EV gamma
+strength only to curve points below it. A tone curve cannot improve the signal-to-noise ratio of a tone: less visible noise in the dark
+costs the same share of dark contrast. Off: all three parameters 0.
+
 **oimp_dn_plus, part 1** (openimp #1162, `driver/common/tx_isp_dn_vis.h`): an IR-corrected visible-light figure for
 the user-space day/night decision. Under IR light alone every AWB zone sits on one sensor IR point in raw R/G, B/G;
 visible light adds colour. `dn_vis_spread` = luma-weighted mean distance of the zones from their mean point (IR point

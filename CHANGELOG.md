@@ -11,6 +11,17 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   code is 0.1 % larger.
 - New test `t20_topics_check`: a topic that names a private variable, function or firmware object of another one is red (14 planted cases).
 
+## 2027-01-02: T31: OIMP Plus second try (openimp #1133, #1162, #1163), all off by default, host-tested, light box owed
+
+- `awb_gw_fallback=4` (hold and follow): frames without white, or with hardly any evidence for it, keep the median light point of the
+  last 4 s, and the held point follows a lamp change (common factor of all zones). Scene model with the real detector and the sc4336p
+  calibration: a full green, red or foliage frame at 3000 K moves the stock white point by 36 %, here under 1 %. Not solved: a
+  full-frame colour that looks like a lamp (orange, blue).
+- `dn_vis=2`: `dn_vis_night` proposes day or night from exposure and colour, with hysteresis, dwell times and a growing wait against
+  pumping. The driver does not act on it. Tested on the light box series of 2027-01-02; part of its luma and EV values are estimates,
+  and the IR cases are assumptions.
+- `gamma_ev_toe`: limits the EV gamma law to the dark tones. The T41 law darkens the whole picture.
+
 ## 2027-01-02: T10, T20: last functions of the clean-up proven (openimp #1958, #2764)
 
 - Channel stream-off written again (one function per DMA writer); the same accesses in the same order as before (2160 cases).

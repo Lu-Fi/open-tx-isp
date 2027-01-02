@@ -13832,7 +13832,7 @@ void tiziano_awb_params_refresh(void)
         pr_info("tiziano_awb_params_refresh: no tuning bin, skipping\n");
         return;
     }
-    t31_awb_gwfb_invalidate(&t31_awb_gwfb_ws);	/* #1133 M5: new bank, no stale hold point */
+    t31_awb_gwfb_invalidate(&t31_awb_gwfb_ws);	tx_isp_awb_follow_reset(&t31_awb_follow_st);	/* #1133 M5: new bank, no stale hold point */
     memcpy(_awb_parameter,          p + 0x1010, sizeof(_awb_parameter));
     memcpy(&_pixel_cnt_th,          p + 0x10C4, sizeof(_pixel_cnt_th));
     memcpy(_awb_lowlight_rg_th,     p + 0x10C8, sizeof(_awb_lowlight_rg_th));
@@ -19498,7 +19498,7 @@ static int Tiziano_awb_fpga(const uint32_t *stats_r,
 static struct tx_isp_dn_vis_cfg dn_vis_cfg OIMP_DNV_DATA = { 0, 4, 250, 0, 0 };
 static struct tx_isp_dn_vis dn_vis_st OIMP_DNV_BSS;
 module_param(dn_vis, uint, 0644);
-MODULE_PARM_DESC(dn_vis, "oimp_dn_plus: 1 = compute the IR-corrected visible-light figure from the AWB zones (default 0 = off, beyond vendor)");
+MODULE_PARM_DESC(dn_vis, "oimp_dn_plus: 1 = compute the IR-corrected visible-light figure from the AWB zones (default 0 = off, beyond vendor), 2 = also a day / night proposal (dn_vis_night)");
 module_param_named(dn_vis_min_g, dn_vis_cfg.min_g, uint, 0644);
 MODULE_PARM_DESC(dn_vis_min_g, "oimp_dn_plus: zone green mean floor (8-bit zone mean unit, default 4)");
 module_param_named(dn_vis_sat_g, dn_vis_cfg.sat_g, uint, 0644);
@@ -19514,6 +19514,19 @@ module_param_named(dn_vis_rg, dn_vis_st.mean_rg, uint, 0444);
 module_param_named(dn_vis_bg, dn_vis_st.mean_bg, uint, 0444);
 module_param_named(dn_vis_zones, dn_vis_st.zones, uint, 0444);
 module_param_named(dn_vis_frames, dn_vis_st.frames, uint, 0444);
+#include "../common/tx_isp_dn_decide.h"
+static struct tx_isp_dn_decide_cfg dn_dec_cfg OIMP_DNV_DATA = TX_ISP_DN_DECIDE_INIT;
+static struct tx_isp_dn_decide dn_dec_st OIMP_DNV_BSS;
+static unsigned int dn_dec_luma OIMP_DNV_BSS;
+module_param_named(dn_vis_night, dn_dec_st.night, uint, 0444);
+MODULE_PARM_DESC(dn_vis_night, "oimp_dn_plus: day (0) / night (1) proposal from exposure and colour while dn_vis=2; the driver does not act on it");
+module_param_named(dn_vis_eff, dn_dec_st.eff, uint, 0444);
+module_param_named(dn_vis_share, dn_dec_st.share, uint, 0444);
+module_param_named(dn_vis_luma, dn_dec_luma, uint, 0444);
+module_param_named(dn_vis_changes, dn_dec_st.changes, uint, 0444);
+module_param_named(dn_vis_night_ev, dn_dec_cfg.night_ev, uint, 0644);
+module_param_named(dn_vis_day_ev, dn_dec_cfg.day_ev, uint, 0644);
+module_param_named(dn_vis_luma_ref, dn_dec_cfg.luma_ref, uint, 0644);
 
 static noinline __attribute__((noipa)) void t31_dn_vis_frame(const uint32_t *r, const uint32_t *g, const uint32_t *b,
 		const uint32_t *p, uint32_t pix_th)
@@ -19523,6 +19536,19 @@ static noinline __attribute__((noipa)) void t31_dn_vis_frame(const uint32_t *r, 
 	if (cfg.min_pix < pix_th)
 		cfg.min_pix = pix_th;	/* the stock AWB pixel threshold (_pixel_cnt_th) */
 	tx_isp_dn_vis_frame(&dn_vis_st, &cfg, r, g, b, p, AWB_STATS_ZONES);
+	if (dn_vis == 2) {
+		u64 sum = 0;
+		unsigned int n = 0;
+
+		if (tisp_ae_get_y_zone_sum(&sum, &n) || !n)
+			return;
+		dn_dec_luma = (unsigned int)div_u64(sum, n);
+		/* awb_ev_data is the Q10 event EV */
+		tx_isp_dn_decide_frame(&dn_dec_st, &dn_dec_cfg, awb_ev_data >> 10, dn_dec_luma, dn_vis_st.zones,
+				       dn_vis_st.mean_rg, dn_vis_st.mean_bg, cfg.ir_rg, cfg.ir_bg);
+	} else {
+		dn_dec_st.known = 0;
+	}
 }
 
 static int JZ_Isp_Get_Awb_Statistics(void *buffer, uint32_t flags)
@@ -19913,6 +19939,9 @@ module_param_array(gamma_ev_str, uint, NULL, 0644);
 MODULE_PARM_DESC(gamma_ev_str, "oimp_gamma_plus: 10 gamma strengths 0..255 at the EV knots (all 255 = vendor LUT, default; below 255 beyond vendor)");
 module_param_named(gamma_ev_fixed, gamma_plus_st.fixed, uint, 0644);
 MODULE_PARM_DESC(gamma_ev_fixed, "oimp_gamma_plus: 1 = a user gamma curve stopped the EV law (write 0 to resume)");
+static unsigned int gamma_ev_toe OIMP_GAM_BSS;
+module_param(gamma_ev_toe, uint, 0644);
+MODULE_PARM_DESC(gamma_ev_toe, "oimp_gamma_plus: 0 = T41 law on the whole curve (default), 1..128 = only the curve points below this one (read at the next strength change)");
 module_param_named(gamma_ev_strength, gamma_plus_st.cur, uint, 0444);
 module_param_named(gamma_ev_now, gamma_plus_st.ev, uint, 0444);
 module_param_named(gamma_ev_updates, gamma_plus_st.updates, uint, 0444);
@@ -19950,8 +19979,8 @@ int tiziano_gamma_lut_parameter(void)
 		if (gam_lock)
 			local_irq_save(gam_flags);
 		/* #1163 oimp_gamma_plus: NULL (default) = the vendor LUT */
-		lut = tx_isp_gamma_plus_lut(&gamma_plus_st, tiziano_gamma_lut_now, 0,
-				tiziano_gamma_lut_now == tiziano_gamma_lut_linear, plus);
+		lut = tx_isp_gamma_plus_lut_toe(&gamma_plus_st, tiziano_gamma_lut_now, 0,
+				tiziano_gamma_lut_now == tiziano_gamma_lut_linear, gamma_ev_toe, plus);
 		if (!lut)
 			lut = tiziano_gamma_lut_now;
 		for (i = 2; i < 0x102; i += 2) {
