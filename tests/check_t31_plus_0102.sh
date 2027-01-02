@@ -17,7 +17,7 @@ t31_dn_decide_1162_host.c|tx_isp_dn_decide.h|s/vis = st->share ? .*/vis = st->ef
 t31_dn_decide_1162_host.c|tx_isp_dn_decide.h|s/st->hold \* 2 : 8/1 : 1/
 t31_dn_decide_1162_host.c|tx_isp_dn_decide.h|s/300000, 100000/120000, 110000/
 t31_gamma_toe_1163_host.c|tx_isp_gamma_plus.h|s/unsigned int w = i < toe ? .*/unsigned int w = s;/
-t31_flicker_hold_1161_host.c|tx_isp_flicker_hold.h|s/excess <= enter)/excess != ~0U)/;s/excess > leave/excess > leave && excess == ~0U/
+t31_flicker_hold_1161_host.c|tx_isp_flicker_hold.h|s/leave = enter + enter \/ 6/leave = enter * 4096/;s/excess <= enter/excess <= enter * 4096/
 t31_flicker_hold_1161_host.c|tx_isp_flicker_hold.h|s/h->factor \* 2 : 8/1 : 1/
 t31_flicker_hold_1161_host.c|tx_isp_flicker_hold.h|s/h->run >= wait \* h->factor/0/
 M
