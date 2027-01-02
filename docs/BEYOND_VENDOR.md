@@ -262,7 +262,7 @@ goes short again and banding under mains light returns for 1-3 s until the detec
 at 25 fps); AUTO suits scenes where mains light is the exception. T21 / T23 do not have the blind-rate guard yet.
 
 `antiflicker_auto=4` (T31, 2027-01-02, default off, host-tested only, `driver/common/tx_isp_flicker_hold.h`): below one flicker period
-stock follows gain mode word 1 of `_deflicker_para`: 0 (sc4336p, sc2336) = short exposure with bands, 1 = always one period whatever the
+stock follows the gain mode, word 1 of `_deflicker_para`: 0 (sc4336p, sc2336) = short exposure with bands, 1 = always one period whatever the
 overexposure. This holds one period only while the detector sees flicker and the picture gets at most `antiflicker_hold_over` / 256
 (1.5) too bright. Read-only `antiflicker_hold_on`, `_excess`, `_count`.
 

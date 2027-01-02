@@ -23,6 +23,6 @@ t31_flicker_hold_1161_host.c|tx_isp_flicker_hold.h|s/h->run >= wait \* h->factor
 M
 T=../driver/t31/tx_isp_tuning.c
 g() { grep -q -- "$1" $T || { echo "missing: $1"; fail=1; }; }
-g '	if (dn_vis == 2) {'; g '    if (ae_flicker_hold.on)'; g '        data_a0df8 = 1;'; g 'static unsigned int gamma_ev_toe OIMP_GAM_BSS;'; g 'tx_isp_gamma_plus_lut_toe(&gamma_plus_st, tiziano_gamma_lut_now, 0,'
+g '	if (dn_vis == 2) {'; g '        gain_mode = ae_flicker_auto_run == 2;'; g '        ae_flicker_auto_run = 2;'; g '        data_a0df8 = 1;'; g 'static unsigned int gamma_ev_toe OIMP_GAM_BSS;'; g 'tx_isp_gamma_plus_lut_toe(&gamma_plus_st, tiziano_gamma_lut_now, 0,'
 [ "$(grep -c 'dn_dec_st\.night' $T)" = 1 ] || { echo "dn_vis_night must only be shown, not acted on"; fail=1; }
 [ $fail = 0 ] && echo "check_t31_plus_0102: PASS" || { echo "check_t31_plus_0102: FAIL"; exit 1; }
