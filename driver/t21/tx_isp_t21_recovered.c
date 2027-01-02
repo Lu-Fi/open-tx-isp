@@ -26375,8 +26375,8 @@ int32_t ispcore_interrupt_service_routine(uintptr_t param146)
 	registers = core->registers;
 	runtime = core->runtime;
 	status = readl(registers + T21_ISP_IRQ_STATUS);
-	if (!status)
-		return IRQ_NONE;	/* not ours: a line that stays up ends as "nobody cared" */
+	if (!status)	/* not ours: a line that stays up ends as "nobody cared" */
+		irq_result = IRQ_NONE;
 	tx_ls_isr(&status, 1);
 	writel(status, registers + T21_ISP_IRQ_CLEAR);
 	mask = readl(registers + T21_ISP_IRQ_MASK);

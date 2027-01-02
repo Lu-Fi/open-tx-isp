@@ -132,6 +132,7 @@ for fn, run, sym, need in (("isr", isr, "ispcore_interrupt_service_routine", {"e
         seed = rnd.getrandbits(32); ra = run(A, seed); st = W["st"]
         rb_ = run(B, seed)
         if fn == "isr" and (st & 0x10000) and ra[1] == 1 and rb_[1] == 2: rb_ = (rb_[0], 1) + rb_[2:]   # ours wakes the IRQ thread
+        if fn == "isr" and st == 0 and ra[1] == 1: ra = (ra[0], 0) + ra[2:]   # no source: ours must say IRQ_NONE (openimp #2795, docs/BEYOND_VENDOR.md)
         seen |= {c[0] for c in ra[2]}; rets.add((st if fn == "fc" else 0, ra[1]))
         if ra[0] is not None or ra != rb_:
             bad += 1

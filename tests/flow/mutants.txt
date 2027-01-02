@@ -182,4 +182,4 @@ t10 restart|the tables of the tuning file stay at odd addresses (openimp #2788)|
 t20 restart|the tables of the tuning file stay at odd addresses (openimp #2788)|sdk/source/apical-isp/tx-isp-load-parameters.c|fw_cursor += ALIGN(size, 4);|fw_cursor += size;|UC_ERR_READ_UNALIGNED
 t21 load|an interrupt stays registered after the unload|-|free_irq|-|irq
 t21 restart|the VIC interrupt is switched off under its lock (openimp #2795)|tx_isp_t21_recovered.c|		off = 1;|		vic->disable_irq(&vic->irq);|disable_irq may sleep
-t21 restart|an interrupt without a source is reported as handled (openimp #2795)|tx_isp_t21_recovered.c|return IRQ_NONE;	/* not ours|return IRQ_HANDLED;	/* not ours|interrupt storm
+t21 restart|an interrupt without a source is reported as handled (openimp #2795)|tx_isp_t21_recovered.c|		irq_result = IRQ_NONE;|		irq_result = IRQ_HANDLED;|interrupt storm
