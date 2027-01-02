@@ -16,19 +16,6 @@
 
 #include "source/tx-isp-device.c"
 
-#ifdef TX_ISP_T20_K7
-#include <jz_proc.h>
-#include "../tx_isp_t20_bridge.h"
-
-/*
- * Linux 7.x has no board code: the SDK's platform glue (sdk/platform.c)
- * binds the "ingenic,t20-isp" device tree node (interrupt, pinctrl, clocks,
- * ispmem region) and registers the ISP block devices tx-isp binds to.  It
- * goes last, when everything tx-isp's probe can reach is ready.
- */
-extern struct platform_driver tx_isp_glue_driver;
-#endif
-
 int __init init_module(void)
 {
 	int ret;
@@ -40,10 +27,7 @@ int __init init_module(void)
 	ret = tx_isp_sinfo_init();
 	if (ret) {
 		tx_isp_exit();
-#ifdef TX_ISP_T20_K7
-		/* the sinfo may have created /proc/jz (openimp #1599) */
-		jz_proc_cleanup();
-#endif
+		osdep_proc_cleanup();	/* the sinfo may have created it */
 		return ret;
 	}
 
@@ -51,24 +35,17 @@ int __init init_module(void)
 	if (ret) {
 		tx_isp_sinfo_exit();
 		tx_isp_exit();
-#ifdef TX_ISP_T20_K7
-		jz_proc_cleanup();
-#endif
+		osdep_proc_cleanup();
+		return ret;
 	}
-#ifdef TX_ISP_T20_K7
-	if (!ret) {
-		/* the device tree sensor, for the streamer to find (tx_isp_t20_bridge.c) */
-		tx_isp_t20_v4l2_sensor_publish();
-		ret = platform_driver_register(&tx_isp_glue_driver);
-		if (ret) {
-			tx_isp_t20_v4l2_sensor_unpublish();
-			frame_channel_dmabuf_resolver_unregister();
-			tx_isp_sinfo_exit();
-			tx_isp_exit();
-			jz_proc_cleanup();
-		}
+
+	ret = osdep_glue_register();
+	if (ret) {
+		frame_channel_dmabuf_resolver_unregister();
+		tx_isp_sinfo_exit();
+		tx_isp_exit();
+		osdep_proc_cleanup();
 	}
-#endif
 
 	return ret;
 }
@@ -76,24 +53,10 @@ int __init init_module(void)
 void __exit cleanup_module(void)
 {
 	frame_channel_dmabuf_resolver_unregister();
-#ifdef TX_ISP_T20_K7
 	tx_isp_t20_v4l2_sensor_unpublish();
-#endif
 	tx_isp_sinfo_exit();
-#ifdef TX_ISP_T20_K7
-	/* unregisters the block devices: tx-isp unbinds from them first */
-	platform_driver_unregister(&tx_isp_glue_driver);
-#endif
+	osdep_glue_unregister();
 	tx_isp_exit();
-#ifdef TX_ISP_T20_K7
-	/* a module, not the vendor kernel, created /proc/jz */
-	jz_proc_cleanup();
-	/*
-	 * The ISP block devices are static in this module: the release of the
-	 * ISP -> sensor device link (queued on device_link_wq when tx-isp
-	 * unbound) drops their last reference.  Wait for it, or it runs after
-	 * the module is gone (openimp #1622).
-	 */
-	device_link_wait_removal();
-#endif
+	osdep_proc_cleanup();
+	osdep_wait_links();
 }

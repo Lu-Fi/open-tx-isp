@@ -45,13 +45,15 @@ The driver builds for 3.10.14, 7.3.11 and 7.4. Only Kbuild and these files may a
 | File | Contents |
 |---|---|
 | `tx_isp_t20_osdep.h` | names, macros and constants: clocks, proc files, file handles, subdevice controls |
-| `tx_isp_t20_osdep_video.c`, `.h` | frame buffers: the vb2 memory functions and the MMAP pool |
+| `tx_isp_t20_osdep_video.c`, `.h` | channel nodes: buffer layout, time stamp, the entries of the vb2 and ioctl tables, file handle; the vb2 memory functions and the MMAP pool |
+| `tx_isp_t20_osdep_dev.h` | media device, stream state of the subdevices, remove(), platform glue of 7.x |
 | `tx_isp_t20_osdep_file.h` | reading the tuning file |
 
 - A unit that needs something from the kernel in two forms uses a name from `tx_isp_t20_osdep.h`.
 - The sensor bridge (`tx_isp_t20_bridge.h`) has the same functions on every kernel. On 3.10 they say "no bridge".
-- `tests/check_t20_osdep_1958.sh` counts the places. Not done yet: the channel nodes (`tx-isp-frame-channel.*`, 26 places) and the
-  media device (`tx-isp-device.c`, 17).
+- One real difference stays in the channel file: who waits for a frame, under which lock, and who wakes him. The question there is
+  `if (OSDEP_WAIT_UNLOCKED)`, a constant, so the compiler drops the other way.
+- `tests/check_t20_osdep_1958.sh` fails on any other place.
 
 Rules:
 

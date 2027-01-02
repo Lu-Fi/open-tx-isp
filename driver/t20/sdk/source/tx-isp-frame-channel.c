@@ -2,7 +2,6 @@
 #include "../../../include/tx_isp/tx_isp_load_stats.h"
 #define APICAL_LS_WORK_QBUF_SYNC	18	/* openimp #1098 P3 */
 #include <linux/kernel.h>
-#include <linux/version.h>
 #include <linux/types.h>
 #include <linux/errno.h>
 #include <linux/err.h>
@@ -49,21 +48,8 @@ static int frame_channel_video_irq_notify(frame_chan_vdev_t  *vdev, u32 phyaddr,
 	}
 	spin_unlock_irqrestore(&vdev->slock, flags);
 	if(buf && buf->vb.state == VB2_BUF_STATE_ACTIVE){
-#ifdef TX_ISP_T20_K7
-		/* vb2 keeps the time stamp in ns, the sequence in the v4l2 view;
-		 * openimp #1857: CLOCK_MONOTONIC_RAW like stock getrawmonotonic
-		 * (tx-isp-t20.ko 0x21d8, t10 0x2098) and the 3.10 path below */
-		buf->vb.timestamp = ktime_get_raw_ns();
-		buf->vb_v4l2.sequence = vdev->out_frames++;
-#else
-		struct timespec ts;
-		getrawmonotonic(&ts);
-
-		buf->vb.v4l2_buf.timestamp.tv_sec = ts.tv_sec;
-		buf->vb.v4l2_buf.timestamp.tv_usec = ts.tv_nsec / 1000;
-
-		buf->vb.v4l2_buf.sequence = vdev->out_frames++;
-#endif
+		osdep_vb_stamp_raw(&buf->vb);
+		osdep_vb_sequence(&buf->vb) = vdev->out_frames++;
 		vb2_buffer_done(&buf->vb, VB2_BUF_STATE_DONE);
 		complete(&vdev->comp);
 	}else{
@@ -73,15 +59,9 @@ static int frame_channel_video_irq_notify(frame_chan_vdev_t  *vdev, u32 phyaddr,
 	return 0;
 }
 
-#ifdef TX_ISP_T20_K7
-static int frame_channel_vb2_queue_setup(struct vb2_queue *vq,
+static int frame_channel_vb2_queue_setup(struct vb2_queue *vq, OSDEP_QUEUE_SETUP_FMT
 			unsigned int *nbuffers, unsigned int *nplanes, unsigned int sizes[],
-			struct device *alloc_devs[])
-#else
-static int frame_channel_vb2_queue_setup(struct vb2_queue *vq, const struct v4l2_format *fmt,
-			unsigned int *nbuffers, unsigned int *nplanes, unsigned int sizes[],
-			void *alloc_ctxs[])
-#endif
+			osdep_alloc_ctx_t alloc_ctxs[])
 {
 	frame_chan_vdev_t *vdev = vb2_get_drv_priv(vq);
 	struct frame_channel_attribute *attr = &vdev->attr;
@@ -98,10 +78,7 @@ static int frame_channel_vb2_queue_setup(struct vb2_queue *vq, const struct v4l2
 
 	*nplanes = 1;
 	sizes[0] = size;
-#ifndef TX_ISP_T20_K7
-	/* 7.x: the memops find vdev->vbm through the queue (vb2_get_drv_priv) */
-	alloc_ctxs[0] = vdev->vbm;
-#endif
+	osdep_set_alloc_ctx(alloc_ctxs, vdev->vbm);
 
 	INIT_LIST_HEAD(&vdev->active_list);
 	return ret;
@@ -146,11 +123,7 @@ static void frame_channel_vb2_buffer_cleanup(struct vb2_buffer *vb)
 	if (tx_isp_t2x_entry_linked(&buf->entry)) {
 		list_del_init(&buf->entry);
 		pr_warn_ratelimited("tx-isp: chan%d: freed buffer %d was still on the active list (#467)\n",
-#ifdef TX_ISP_T20_K7
-				    vdev->index, vb->index);
-#else
-				    vdev->index, vb->v4l2_buf.index);
-#endif
+				    vdev->index, osdep_vb_index(vb));
 	}
 	spin_unlock_irqrestore(&vdev->slock, flags);
 
@@ -166,13 +139,6 @@ static int frame_channel_vb2_buffer_prepare(struct vb2_buffer *vb)
 	frame_chan_vdev_t *vdev = vb2_get_drv_priv(vb->vb2_queue);
 	struct frame_channel_video_buffer *buf =
 		container_of(vb, struct frame_channel_video_buffer, vb);
-#ifdef TX_ISP_T20_K7
-	/* vb2 keeps the queued memory type and index in the vb2_buffer */
-	struct v4l2_buffer v4l2_view = { .index = vb->index, .memory = vb->memory };
-	struct v4l2_buffer *v4l2_buf = &v4l2_view;
-#else
-	struct v4l2_buffer *v4l2_buf = &vb->v4l2_buf;
-#endif
 	struct frame_channel_attribute *attr = &vdev->attr;
 	struct v4l2_format *output = &attr->output;
 	/* vbm is the vb2_dc_conf; its dev is the ISP platform device. */
@@ -187,7 +153,7 @@ static int frame_channel_vb2_buffer_prepare(struct vb2_buffer *vb)
 				vb2_plane_size(vb, 0), size);
 		return -EINVAL;
 	}
-	if(v4l2_buf->memory == V4L2_MEMORY_USERPTR){
+	if(osdep_vb_memory(vb) == V4L2_MEMORY_USERPTR){
 		addr = vb2_plane_vaddr(vb, 0);
 		/*
 		 * USERPTR "addresses" are physical rmem addresses from
@@ -196,13 +162,13 @@ static int frame_channel_vb2_buffer_prepare(struct vb2_buffer *vb)
 		 */
 		if (tx_isp_qbuf_phys_check((u32)(uintptr_t)addr, size)) {
 			ret = tx_isp_qbuf_reject("tx-isp-t20", vdev->index,
-						 v4l2_buf->index,
+						 osdep_vb_index(vb),
 						 (u32)(uintptr_t)addr, size,
 						 frame_channel_qbuf_guard);
 			if (ret)
 				return ret;
 		}
-	}else if(v4l2_buf->memory == V4L2_MEMORY_MMAP){
+	}else if(osdep_vb_memory(vb) == V4L2_MEMORY_MMAP){
 		addr = vb2_plane_cookie(vb, 0);
 	}else{
 		ISP_PRINT(ISP_ERROR_LEVEL,"%s[%d] memory is invalid!\n", __func__, __LINE__);
@@ -219,9 +185,9 @@ static int frame_channel_vb2_buffer_prepare(struct vb2_buffer *vb)
 	{
 		u64 ls_start = tx_ls_work_begin();
 
-		if(v4l2_buf->memory == V4L2_MEMORY_USERPTR){
+		if(osdep_vb_memory(vb) == V4L2_MEMORY_USERPTR){
 			dma_sync_single_for_device(dev, (dma_addr_t)addr, size, DMA_FROM_DEVICE);
-		}else if(v4l2_buf->memory == V4L2_MEMORY_MMAP){
+		}else if(osdep_vb_memory(vb) == V4L2_MEMORY_MMAP){
 			dma_sync_single_for_device(dev, (dma_addr_t)addr, size, DMA_FROM_DEVICE);
 		}else{
 			ISP_PRINT(ISP_ERROR_LEVEL,"%s[%d] memory is invalid!\n", __func__, __LINE__);
@@ -306,10 +272,9 @@ static int frame_channel_vb2_start_streaming(struct vb2_queue *vq, unsigned int 
 		ret = -EBUSY;
 		goto refused;
 	}
-#ifdef TX_ISP_T20_K7
 	/* stop_streaming() completed all LISTEN_BUF waiters: count afresh */
-	reinit_completion(&vdev->comp);
-#endif
+	if (OSDEP_WAIT_UNLOCKED)
+		INIT_COMPLETION(vdev->comp);
 	ioctl.dir = TX_ISP_PRIVATE_IOCTL_SET;
 	ioctl.cmd = TX_ISP_PRIVATE_IOCTL_FRAME_CHAN_STREAM_ON;
 	ioctl.value = (int)vdev;
@@ -376,10 +341,9 @@ static int frame_channel_vb2_stop_streaming(struct vb2_queue *vq)
 		if (buf->vb.state == VB2_BUF_STATE_ACTIVE)
 			vb2_buffer_done(&buf->vb, VB2_BUF_STATE_ERROR);
 	}
-#ifdef TX_ISP_T20_K7
 	/* wake a LISTEN_BUF waiter: no frame comes any more (openimp #1599) */
-	complete_all(&vdev->comp);
-#endif
+	if (OSDEP_WAIT_UNLOCKED)
+		complete_all(&vdev->comp);
 	return ret;
 }
 
@@ -409,42 +373,19 @@ static void frame_channel_vb2_unlock(struct vb2_queue *vq)
 	mutex_unlock(&vdev->mlock);
 }
 
-#ifdef TX_ISP_T20_K7
-/* 7.x: buf_finish and stop_streaming return nothing */
-static void frame_channel_vb2_buffer_finish_k7(struct vb2_buffer *vb)
-{
-	frame_channel_vb2_buffer_finish(vb);
-}
-
-static void frame_channel_vb2_stop_streaming_k7(struct vb2_queue *vq)
-{
-	frame_channel_vb2_stop_streaming(vq);
-}
-
-#endif
+OSDEP_VB2_NORET(frame_channel_vb2_buffer_finish, struct vb2_buffer)
+OSDEP_VB2_NORET(frame_channel_vb2_stop_streaming, struct vb2_queue)
 
 static struct vb2_ops frame_channel_vb2_qops = {
 	.queue_setup		= frame_channel_vb2_queue_setup,
 	.buf_init		= frame_channel_vb2_buffer_init,
 	.buf_cleanup		= frame_channel_vb2_buffer_cleanup,
 	.buf_prepare		= frame_channel_vb2_buffer_prepare,
-#ifdef TX_ISP_T20_K7
-	.buf_finish		= frame_channel_vb2_buffer_finish_k7,
-#else
-	.buf_finish		= frame_channel_vb2_buffer_finish,
-#endif
+	.buf_finish		= osdep_vb2_noret(frame_channel_vb2_buffer_finish),
 	.buf_queue		= frame_channel_vb2_buffer_queue,
-#ifndef TX_ISP_T20_K7
-	/* 7.x: vb2 drops and retakes q->lock (vdev->mlock) itself */
-	.wait_prepare		= frame_channel_vb2_unlock,
-	.wait_finish		= frame_channel_vb2_lock,
-#endif
+	OSDEP_VB2_WAIT_OPS(frame_channel_vb2_unlock, frame_channel_vb2_lock)
 	.start_streaming	= frame_channel_vb2_start_streaming,
-#ifdef TX_ISP_T20_K7
-	.stop_streaming		= frame_channel_vb2_stop_streaming_k7,
-#else
-	.stop_streaming		= frame_channel_vb2_stop_streaming,
-#endif
+	.stop_streaming		= osdep_vb2_noret(frame_channel_vb2_stop_streaming),
 };
 
 static int frame_channel_vidioc_querycap(struct file *file, void  *priv,
@@ -752,11 +693,7 @@ static int frame_channel_vidioc_qbuf(struct file *file, void *priv,
 	int ret;
 	frame_chan_vdev_t *vdev = video_drvdata(file);
 	ISP_PRINT(ISP_INFO_LEVEL,"%s==========%d\n", __func__, __LINE__);
-#ifdef TX_ISP_T20_K7
-	ret = vb2_qbuf(&vdev->vbq, NULL, p);
-#else
-	ret = vb2_qbuf(&vdev->vbq, p);
-#endif
+	ret = osdep_vb2_qbuf(&vdev->vbq, p);
 	return ret;
 }
 
@@ -920,14 +857,12 @@ static inline long frame_channel_listen_buffer(frame_chan_vdev_t *vdev, void *ar
 #endif
 	/* -ERESTARTSYS value return to sdk */
 	ret = wait_for_completion_interruptible(&vdev->comp);
-#ifdef TX_ISP_T20_K7
 	/* woken by stop_streaming() or unregister (complete_all), not by a frame */
-	if (!ret && (atomic_read(&vdev->state) != TX_ISP_STATE_RUN ||
-		     READ_ONCE(vdev->comp.done) == UINT_MAX)) {
+	if (OSDEP_WAIT_UNLOCKED && !ret && (atomic_read(&vdev->state) != TX_ISP_STATE_RUN ||
+					    ACCESS_ONCE(vdev->comp.done) == UINT_MAX)) {
 		*(int *)arg = -1;
 		return -EPERM;
 	}
-#endif
 	if (ret < 0)
 		*(int *)arg = ret;
 	else
@@ -951,17 +886,12 @@ static long frame_channel_vidioc_default(struct file *file, void *fh, bool valid
 			ret = frame_channel_set_channel_banks(vdev, arg);
 			break;
 		case VIDIOC_DEFAULT_CMD_LISTEN_BUF:
-#ifdef TX_ISP_T20_K7
-			/*
-			 * 7.x runs every private ioctl under vfd->lock (there is
-			 * no v4l2_disable_ioctl_locking()): do not sleep with it.
-			 */
-			mutex_unlock(&vdev->mlock);
+			/* do not sleep with vfd->lock */
+			if (OSDEP_WAIT_UNLOCKED)
+				mutex_unlock(&vdev->mlock);
 			ret = frame_channel_listen_buffer(vdev, arg);
-			mutex_lock(&vdev->mlock);
-#else
-			ret = frame_channel_listen_buffer(vdev, arg);
-#endif
+			if (OSDEP_WAIT_UNLOCKED)
+				mutex_lock(&vdev->mlock);
 			break;
 		default:
 			ret = -ISP_ERROR;
@@ -970,13 +900,12 @@ static long frame_channel_vidioc_default(struct file *file, void *fh, bool valid
 	return ret;
 }
 
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 4, 0)
 /*
  * Kernel 4.x+ has no .vidioc_cropcap/.vidioc_g_crop/.vidioc_s_crop: the
  * core answers VIDIOC_CROPCAP, G_CROP and S_CROP through the selection
  * API.  Without these the vendor IMP ABI (CROPCAP before S_CROP for a
  * cropped channel) gets ENOTTY and the main channel never starts.
- * Placed after the last __LINE__ user so 3.10 builds keep their layout.
+ * Nobody refers to them on 3.10 (OSDEP_IOCTL_CROP_OPS): the compiler drops them.
  */
 static int frame_channel_vidioc_g_selection(struct file *file, void *fh,
 		struct v4l2_selection *s)
@@ -1022,17 +951,13 @@ static int frame_channel_vidioc_s_selection(struct file *file, void *fh,
 		s->r = c.c;
 	return ret;
 }
-#endif
 
 static const struct v4l2_ioctl_ops frame_channel_v4l2_ioctl_ops = {
 
 	/* VIDIOC_QUERYCAP handler */
 	.vidioc_querycap		= frame_channel_vidioc_querycap,
 	/* Priority handling */
-#ifndef TX_ISP_T20_K7
-	.vidioc_s_priority		= frame_channel_vidioc_s_priority,
-	.vidioc_g_priority		= frame_channel_vidioc_g_priority,
-#endif
+	OSDEP_IOCTL_PRIORITY_OPS(frame_channel_vidioc_g_priority, frame_channel_vidioc_s_priority)
 
 	.vidioc_enum_fmt_vid_cap	= frame_channel_vidioc_enum_fmt_vid_cap,
 	.vidioc_g_fmt_vid_cap		= frame_channel_vidioc_g_fmt_vid_cap,
@@ -1047,25 +972,14 @@ static const struct v4l2_ioctl_ops frame_channel_v4l2_ioctl_ops = {
 	.vidioc_dqbuf			= frame_channel_vidioc_dqbuf,
 
 	/*isp function, modified according to spec*/
-#ifndef TX_ISP_T20_K7
-	/* 7.x: no ctrl handler on this node, crop through the selection API */
-	.vidioc_g_ctrl			= frame_channel_vidioc_g_ctrl,
-	.vidioc_s_ctrl			= frame_channel_vidioc_s_ctrl,
-	.vidioc_cropcap			= frame_channel_vidioc_cropcap,
-	.vidioc_g_crop			= frame_channel_vidioc_g_crop,
-	.vidioc_s_crop			= frame_channel_vidioc_s_crop,
-#endif
+	OSDEP_IOCTL_CTRL_OPS(frame_channel_vidioc_g_ctrl, frame_channel_vidioc_s_ctrl)
+	OSDEP_IOCTL_CROP_OPS(frame_channel_vidioc_cropcap, frame_channel_vidioc_g_crop, frame_channel_vidioc_s_crop,
+			     frame_channel_vidioc_g_selection, frame_channel_vidioc_s_selection)
 	.vidioc_s_parm			= frame_channel_vidioc_s_parm,
 	.vidioc_g_parm			= frame_channel_vidioc_g_parm,
 
 	.vidioc_streamon		= frame_channel_vidioc_streamon,
 	.vidioc_streamoff		= frame_channel_vidioc_streamoff,
-
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 4, 0)
-	/* CROPCAP, G_CROP and S_CROP go through the selection API */
-	.vidioc_g_selection		= frame_channel_vidioc_g_selection,
-	.vidioc_s_selection		= frame_channel_vidioc_s_selection,
-#endif
 
 	/* For other private ioctls */
 	.vidioc_default			= frame_channel_vidioc_default,
@@ -1075,7 +989,6 @@ static int frame_channel_v4l2_open(struct file *file)
 {
 	frame_chan_vdev_t *vdev = video_drvdata(file);
 	struct frame_channel_attribute *attr = &vdev->attr;
-	struct frame_channel_fh *fh;
 	struct isp_private_ioctl ioctl;
 	unsigned long flags;
 
@@ -1090,18 +1003,8 @@ static int frame_channel_v4l2_open(struct file *file)
 		return -EBUSY;
 	}
 
-#ifdef TX_ISP_T20_K7
-	/* 7.x: every video node's file is a v4l2_fh */
-	if (v4l2_fh_open(file))
+	if (osdep_chan_fh_open(file))
 		goto fh_alloc_fail;
-#else
-	fh = (struct frame_channel_fh *)kzalloc(sizeof(*fh), GFP_KERNEL);
-	if(NULL == fh)
-		goto fh_alloc_fail;
-	file->private_data = fh;
-	/* Initialize priority of this instance to default priority */
-	fh->prio = V4L2_PRIORITY_DEFAULT;
-#endif
 
 	/* reset some public parameters */
 	memset(&attr->crop, 0, sizeof(attr->crop));
@@ -1133,7 +1036,6 @@ fh_alloc_fail:
 static int frame_channel_v4l2_close(struct file *file)
 {
 	frame_chan_vdev_t *vdev = video_drvdata(file);
-	struct frame_channel_fh *fh = file->private_data;
 	unsigned long flags;
 	if(atomic_read(&vdev->state) == TX_ISP_STATE_RUN){
 		frame_channel_vidioc_streamoff(file, NULL, V4L2_BUF_TYPE_VIDEO_CAPTURE);
@@ -1145,14 +1047,7 @@ static int frame_channel_v4l2_close(struct file *file)
 		spin_unlock_irqrestore(&vdev->slock, flags);
 	}
 	/* Close the priority */
-#ifdef TX_ISP_T20_K7
-	v4l2_fh_release(file);
-#else
-	if(fh){
-		kfree(fh);
-		file->private_data = NULL;
-	}
-#endif
+	osdep_chan_fh_release(file);
 	return ISP_SUCCESS;
 }
 
@@ -1183,9 +1078,6 @@ static struct video_device frame_channel_video = {
 	.name = "isp-frame-channel",
 	.minor = -1,
 	.release = video_device_release,
-#ifdef TX_ISP_T20_K7
-	.device_caps = V4L2_CAP_VIDEO_CAPTURE | V4L2_CAP_STREAMING,
-#endif
 	.fops = &frame_channel_v4l2_fops,
 	.ioctl_ops = &frame_channel_v4l2_ioctl_ops,
 };
@@ -1232,17 +1124,12 @@ int tx_isp_frame_channel_device_register(frame_chan_vdev_t *vdev)
 	q->buf_struct_size = sizeof(struct frame_channel_video_buffer);
 	q->ops = &frame_channel_vb2_qops;
 	q->mem_ops = &frame_channel_vb2_memops;
-#ifdef TX_ISP_T20_K7
 	/*
 	 * #2229: the stamps are CLOCK_MONOTONIC_RAW (#1857, like stock); V4L2 has no RAW
 	 * flag, MONOTONIC is the closest one and what stock 3.10 sets.
 	 */
-	q->timestamp_flags = V4L2_BUF_FLAG_TIMESTAMP_MONOTONIC;
-	/* QBUF/DQBUF under vdev->mlock (#1091); vb2 drops it while it waits */
-	q->lock = &vdev->mlock;
-#else
-	q->timestamp_type = V4L2_BUF_FLAG_TIMESTAMP_MONOTONIC;
-#endif
+	osdep_vb2_queue_clock(q) = V4L2_BUF_FLAG_TIMESTAMP_MONOTONIC;
+	osdep_vb2_queue_lock(q, &vdev->mlock);
 
 	ret = vb2_queue_init(q);
 	if(ret){
@@ -1262,11 +1149,7 @@ int tx_isp_frame_channel_device_register(frame_chan_vdev_t *vdev)
 	memcpy(vfd, &frame_channel_video, sizeof(frame_channel_video));
 	vfd->lock = &vdev->mlock;
 	vfd->v4l2_dev = v4l2_dev;
-#ifndef TX_ISP_T20_K7
-	vfd->debug =0;
-
-	set_bit(V4L2_FL_USE_FH_PRIO, &(vfd->flags)); // add lately
-#endif
+	osdep_vfd_init(vfd);
 
 	vdev->video = vfd;
 
@@ -1293,10 +1176,9 @@ exit:
 
 void tx_isp_frame_channel_device_unregister(frame_chan_vdev_t *vdev)
 {
-#ifdef TX_ISP_T20_K7
 	/* a LISTEN_BUF waiter must not sleep on a channel that goes away (openimp #1599) */
-	complete_all(&vdev->comp);
-#endif
+	if (OSDEP_WAIT_UNLOCKED)
+		complete_all(&vdev->comp);
 	video_unregister_device(vdev->video);
 	vb2_queue_release(&vdev->vbq);
 	clear_bitmap(vdev->index);

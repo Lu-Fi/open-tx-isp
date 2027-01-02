@@ -15,6 +15,8 @@ cut_all() { # frame-channel.c device.c firmware.c -> $w/*.c
 	awk '/^static int tx_isp_media_pipeline_set_clk\(/{f=1} /^static int tx_isp_media_pipeline_prepare\(/{f=0}
 	     /^static int tx_isp_media_pipeline_init\(/{f=1} /^struct tx_isp_media_pipeline_ops/{f=0} f' "$2" |
 		awk '/^static int tx_isp_media_pipeline_reset\(/{f=1} f&&/^}/{f=0; next} !f' > "$w/pipe.c"
+	# the 3.10 forms of the stream questions (tx_isp_t20_osdep_dev.h)
+	awk '/^#else/{p=1} p&&/^#define osdep_stream_/' "$S/../../tx_isp_t20_osdep_dev.h" > "$w/osdep.h"; cat "$w/pipe.c" >> "$w/osdep.h"; mv "$w/osdep.h" "$w/pipe.c"
 	awk '/^int32_t APICAL_WRITE_32\([^;]*$/{f=1} f{print} f&&/^}/{f=0}' "$3" > "$w/apw.c"
 	awk '/^void i2c_io_write_sample\([^;]*$/{f=1} f{print} f&&/^}/{exit}' "$3" > "$w/i2cw.c"
 	for x in crop gfmt pipe apw i2cw; do [ -s "$w/$x.c" ] || { echo "FAIL: $x not found"; return 1; }; done

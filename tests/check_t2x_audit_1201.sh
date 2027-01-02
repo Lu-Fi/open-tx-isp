@@ -35,8 +35,8 @@ nochk "$s/tx-isp-frame-channel.c" 'v4l2_disable_ioctl_locking(vfd, VIDIOC_DQBUF)
 chk "$s/tx-isp-frame-channel.c" '	mutex_unlock(&vdev->mlock);' '#1091 wait_prepare drops mlock'
 # #1123 F6: the hooks must be wired the right way round (prepare = unlock before the sleep,
 # finish = lock after it) and each helper must do what its name says; swapped hooks fail here.
-chk "$s/tx-isp-frame-channel.c" '^	\.wait_prepare[[:space:]]*= frame_channel_vb2_unlock,' '#1123 F6 wait_prepare = unlock'
-chk "$s/tx-isp-frame-channel.c" '^	\.wait_finish[[:space:]]*= frame_channel_vb2_lock,' '#1123 F6 wait_finish = lock'
+chk "$s/tx-isp-frame-channel.c" '^	OSDEP_VB2_WAIT_OPS(frame_channel_vb2_unlock, frame_channel_vb2_lock)' '#1123 F6 wait_prepare = unlock, wait_finish = lock'
+chk "$d/tx_isp_t20_osdep_video.h" '^#define OSDEP_VB2_WAIT_OPS(unlock, lock)[[:space:]]*\.wait_prepare = unlock, \.wait_finish = lock,$' '#1123 F6 order of the 3.10 hooks'
 body() { awk -v f="$2" '$0 ~ "^static void " f "\\(" {p=1} p {print} p && /^}/ {exit}' "$1"; }
 body "$s/tx-isp-frame-channel.c" frame_channel_vb2_unlock | grep -q 'mutex_unlock(&vdev->mlock);' &&
   ! body "$s/tx-isp-frame-channel.c" frame_channel_vb2_unlock | grep -q 'mutex_lock(' ||

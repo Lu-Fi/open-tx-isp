@@ -1,6 +1,5 @@
 #include <linux/module.h>
 #include <linux/kernel.h>
-#include <linux/version.h>
 #include <linux/types.h>
 #include <linux/bug.h>
 #include <linux/io.h>
@@ -18,6 +17,7 @@
 #include "tx-isp-csi.h"
 #include "tx-isp-video-in.h"
 #include "apical-isp/tx-isp-core.h"
+#include "../../tx_isp_t20_osdep_dev.h"
 
 /* Bring-up tracing of the pipeline, subdev notify and video-in paths (the
  * notify trace runs for every frame-channel event, ~5 lines a second while
@@ -205,13 +205,10 @@ static int tx_isp_media_pipeline_set_stream(struct tx_isp_media_pipeline *p, int
 
 	while(index < TX_ISP_MAX_GRP_IDX && p->subdevs[index]){
 		sd = p->subdevs[index];
-#ifdef TX_ISP_T20_K7
-		/* the v4l2 core warns about starting or stopping a subdev twice */
-		if (sd->s_stream_enabled == !!state) {
+		if (osdep_stream_is(sd, state)) {
 			index++;
 			continue;
 		}
-#endif
 		ret = v4l2_subdev_call(sd, video, s_stream, state);
 		if(ret < 0 && ret != -ENOIOCTLCMD)
 			break;
@@ -222,10 +219,8 @@ static int tx_isp_media_pipeline_set_stream(struct tx_isp_media_pipeline *p, int
 			index = TX_ISP_MAX_GRP_IDX - 1;
 		while(index >= 0){
 			sd = p->subdevs[index];
-#ifdef TX_ISP_T20_K7
-			if (sd && sd->s_stream_enabled == !!state)
-#endif
-			v4l2_subdev_call(sd, video, s_stream, !state);
+			if (osdep_stream_can_undo(sd, state))
+				v4l2_subdev_call(sd, video, s_stream, !state);
 			index--;
 		}
 	}
@@ -296,11 +291,7 @@ static int tx_isp_create_media_link_and_pipeline(tx_isp_device_t* ispdev)
 	for(index = 0; index < TX_ISP_MAX_GRP_IDX - 1; index++){
 		source = &(p->subdevs[index]->entity);
 		link = &(p->subdevs[index + 1]->entity);
-#ifdef TX_ISP_T20_K7
-		ret = media_create_pad_link(source, TX_ISP_PAD_SOURCE, link, TX_ISP_PAD_LINK, flags);
-#else
 		ret = media_entity_create_link(source, TX_ISP_PAD_SOURCE , link, TX_ISP_PAD_LINK, flags);
-#endif
 		if(ret < 0){
 			v4l2_err(v4l2_dev, "Failed to create the link(%s => %s)!\n",
 						source->name, link->name);
@@ -377,15 +368,6 @@ static int tx_isp_subdev_match(struct device *dev, void *data)
 	return ret;
 }
 
-#ifndef TX_ISP_T20_K7
-static int tx_isp_md_link_notify(struct media_pad *source, struct media_pad *sink, u32 flags)
-{
-	printk("%s[%d] source is %s, sink is %s",__func__,__LINE__,
-					source->entity->name, sink->entity->name);
-	return ISP_SUCCESS;
-}
-#endif
-
 static void tx_isp_release_subdevs(tx_isp_device_t* ispdev)
 {
 	struct v4l2_device *v4l2_dev = &ispdev->v4l2_dev;
@@ -449,13 +431,7 @@ static int tx_isp_probe(struct platform_device *pdev)
 
 	strlcpy(ispdev->media_dev.model, "INGENIC tx_isp",
 		sizeof(ispdev->media_dev.model));
-#ifdef TX_ISP_T20_K7
-	ispdev->media_dev.dev = ispdev->dev;
-	media_device_init(&ispdev->media_dev);
-#else
-	ispdev->media_dev.link_notify = tx_isp_md_link_notify;
-	ispdev->media_dev.dev = ispdev->dev;
-#endif
+	osdep_media_init(&ispdev->media_dev, ispdev->dev);
 
 	v4l2_dev = &ispdev->v4l2_dev;
 	v4l2_dev->mdev = &ispdev->media_dev;
@@ -480,23 +456,14 @@ static int tx_isp_probe(struct platform_device *pdev)
 		goto err_req_irq;
 	}
 
-#ifdef TX_ISP_T20_K7
-	/* entity registration takes graph_mutex itself on 7.x */
+	osdep_graph_lock(&ispdev->media_dev);
 	ret = bus_for_each_dev(&platform_bus_type, NULL, ispdev, tx_isp_subdev_match);
 	if (ret) {
+		osdep_graph_unlock(&ispdev->media_dev);
 		v4l2_err(v4l2_dev, "Failed to register isp's subdev\n");
 		goto err_match;
 	}
-#else
-	mutex_lock(&ispdev->media_dev.graph_mutex);
-	ret = bus_for_each_dev(&platform_bus_type, NULL, ispdev, tx_isp_subdev_match);
-	if (ret) {
-		mutex_unlock(&ispdev->media_dev.graph_mutex);
-		v4l2_err(v4l2_dev, "Failed to register isp's subdev\n");
-		goto err_match;
-	}
-	mutex_unlock(&ispdev->media_dev.graph_mutex);
-#endif
+	osdep_graph_unlock(&ispdev->media_dev);
 
 	ret = register_tx_isp_video_in_device(ispdev->dev->platform_data, &ispdev->v4l2_dev);
 	if (ret) {
@@ -536,20 +503,14 @@ err_req_irq:
 err_media_dev:
 	v4l2_device_unregister(&ispdev->v4l2_dev);
 err_v4l2_dev:
-#ifdef TX_ISP_T20_K7
-	media_device_cleanup(&ispdev->media_dev);
-#endif
+	osdep_media_cleanup(&ispdev->media_dev);
 	kfree(ispdev);
 exit:
 	return ret;
 
 }
 
-#ifdef TX_ISP_T20_K7
-static void tx_isp_remove(struct platform_device *pdev)
-#else
-static int __exit tx_isp_remove(struct platform_device *pdev)
-#endif
+OSDEP_REMOVE(tx_isp_remove)(struct platform_device *pdev)
 {
 	tx_isp_device_t* ispdev = platform_get_drvdata(pdev);
 
@@ -560,14 +521,9 @@ static int __exit tx_isp_remove(struct platform_device *pdev)
 
 	media_device_unregister(&ispdev->media_dev);
 	v4l2_device_unregister(&ispdev->v4l2_dev);
-#ifdef TX_ISP_T20_K7
-	media_device_cleanup(&ispdev->media_dev);
+	osdep_media_cleanup(&ispdev->media_dev);
 	kfree(ispdev);
-#else
-	kfree(ispdev);
-
-	return 0;
-#endif
+	osdep_remove_return();
 }
 
 #ifdef CONFIG_PM
@@ -593,11 +549,7 @@ static struct dev_pm_ops tx_isp_pm_ops = {
 
 static struct platform_driver tx_isp_driver = {
 	.probe = tx_isp_probe,
-#ifdef TX_ISP_T20_K7
-	.remove = tx_isp_remove,
-#else
-	.remove = __exit_p(tx_isp_remove),
-#endif
+	.remove = osdep_remove_ptr(tx_isp_remove),
 	.driver = {
 		.name = "tx-isp",
 		.owner = THIS_MODULE,

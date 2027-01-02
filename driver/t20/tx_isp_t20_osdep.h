@@ -77,6 +77,11 @@ int tx_isp_clk_set_rate(struct clk *clk, unsigned long rate);
 #define OSDEP_SENSOR_BRIDGE	1
 /* the structs have the layout of the stock module */
 #define OSDEP_VENDOR_LAYOUT	0
+/*
+ * Every private ioctl runs under vfd->lock (there is no v4l2_disable_ioctl_locking()): who waits for a frame drops
+ * the lock, and stream-off and unregister wake him.
+ */
+#define OSDEP_WAIT_UNLOCKED	1
 
 /* clocks by the DT node's clock-names; the nearest rate the mainline CGU dividers can make */
 #define osdep_clk_get(dev, name)	tx_isp_clk_get(dev, name)
@@ -102,12 +107,14 @@ int tx_isp_clk_set_rate(struct clk *clk, unsigned long rate);
 #define osdep_vfd_init(vfd)		((vfd)->device_caps = V4L2_CAP_VIDEO_CAPTURE | V4L2_CAP_STREAMING)
 
 #define osdep_vb_index(vb)		((vb)->index)
+#define osdep_vb_memory(vb)		((vb)->memory)
 #define osdep_input_name(dst, src)	strscpy(dst, src, sizeof(dst))
 
 #else /* 3.10 */
 
 #define OSDEP_SENSOR_BRIDGE	0
 #define OSDEP_VENDOR_LAYOUT	1
+#define OSDEP_WAIT_UNLOCKED	0
 
 #define osdep_clk_get(dev, name)	clk_get(dev, name)
 #define osdep_clk_set_rate(clk, rate)	clk_set_rate(clk, rate)
@@ -129,6 +136,7 @@ int tx_isp_clk_set_rate(struct clk *clk, unsigned long rate);
 #define osdep_vfd_init(vfd)		set_bit(V4L2_FL_USE_FH_PRIO, &(vfd)->flags)	/* add lately */
 
 #define osdep_vb_index(vb)		((vb)->v4l2_buf.index)
+#define osdep_vb_memory(vb)		((vb)->v4l2_buf.memory)
 #define osdep_input_name(dst, src)	strncpy(dst, src, sizeof(src))
 
 #endif
