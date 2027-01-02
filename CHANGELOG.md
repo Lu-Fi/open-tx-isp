@@ -11,6 +11,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   code is 0.1 % larger.
 - New test `t20_topics_check`: a topic that names a private variable, function or firmware object of another one is red (14 planted cases).
 
+## 2027-01-02: T31: one flicker period held while the lamp flickers (openimp #1161), off by default, host-tested
+
+- `antiflicker_auto=4`: when the detector sees flicker and the scene needs less than one flicker period, the exposure stays at one
+  period if the picture gets at most 1.5 x too bright (`antiflicker_hold_over`); above that the stock split stays. The sensor files
+  sc4336p and sc2336 always take the short exposure there, with bands. Looks again after about a minute, then less often.
+
 ## 2027-01-02: T31: OIMP Plus second try (openimp #1133, #1162, #1163), all off by default, host-tested, light box owed
 
 - `awb_gw_fallback=4` (hold and follow): frames without white, or with hardly any evidence for it, keep the median light point of the

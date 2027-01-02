@@ -261,6 +261,11 @@ frame; counter `antiflicker_auto_blind`), and the probe banding is documented: a
 goes short again and banding under mains light returns for 1-3 s until the detector raises again (about once a minute
 at 25 fps); AUTO suits scenes where mains light is the exception. T21 / T23 do not have the blind-rate guard yet.
 
+`antiflicker_auto=4` (T31, 2027-01-02, default off, host-tested only, `driver/common/tx_isp_flicker_hold.h`): below one flicker period
+stock follows gain mode word 1 of `_deflicker_para`: 0 (sc4336p, sc2336) = short exposure with bands, 1 = always one period whatever the
+overexposure. This holds one period only while the detector sees flicker and the picture gets at most `antiflicker_hold_over` / 256
+(1.5) too bright. Read-only `antiflicker_hold_on`, `_excess`, `_count`.
+
 **oimp_gamma_plus** (openimp #1163, `driver/common/tx_isp_gamma_plus.h`): the T40 / T41 EV-driven gamma strength on the
 old SoCs. Core = the T41 `tisp_gamma_interp_by_ev` (ten EV knots, ten byte strengths, linear interpolation with the
 vendor's 32-bit numerator wrap) and `tisp_gamma_strength_transform` (strength s blends the calibration curve with a linear
