@@ -5,7 +5,7 @@
 # (error paths only, docs/BEYOND_VENDOR.md).
 set -e
 d=$(cd "$(dirname "$0")" && pwd)
-S=$d/../driver/t20/sdk/source
+S=$d/../driver/t20
 FW=$("$d/t20_fw/onefile.sh")
 CC=${HOSTCC:-cc}
 w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
@@ -16,7 +16,7 @@ cut_all() { # frame-channel.c device.c firmware.c -> $w/*.c
 	     /^static int tx_isp_media_pipeline_init\(/{f=1} /^struct tx_isp_media_pipeline_ops/{f=0} f' "$2" |
 		awk '/^static int tx_isp_media_pipeline_reset\(/{f=1} f&&/^}/{f=0; next} !f' > "$w/pipe.c"
 	# the 3.10 forms of the stream questions (tx_isp_t20_osdep_dev.h)
-	awk '/^#else/{p=1} p&&/^#define osdep_stream_/' "$S/../../tx_isp_t20_osdep_dev.h" > "$w/osdep.h"; cat "$w/pipe.c" >> "$w/osdep.h"; mv "$w/osdep.h" "$w/pipe.c"
+	awk '/^#else/{p=1} p&&/^#define osdep_stream_/' "$S/tx_isp_t20_osdep_dev.h" > "$w/osdep.h"; cat "$w/pipe.c" >> "$w/osdep.h"; mv "$w/osdep.h" "$w/pipe.c"
 	awk '/^int32_t APICAL_WRITE_32\([^;]*$/{f=1} f{print} f&&/^}/{f=0}' "$3" > "$w/apw.c"
 	awk '/^void i2c_io_write_sample\([^;]*$/{f=1} f{print} f&&/^}/{exit}' "$3" > "$w/i2cw.c"
 	for x in crop gfmt pipe apw i2cw; do [ -s "$w/$x.c" ] || { echo "FAIL: $x not found"; return 1; }; done
@@ -29,19 +29,19 @@ csi_ok() { # A-09 source guard
 	awk '/Failed to set %s clock rate/{getline; print; exit}' "$1" | grep -q 'clk_put(clks\[i\]);' &&
 	awk '/res = platform_get_resource\(pdev, IORESOURCE_MEM, 0\);/{getline; print; exit}' "$1" | grep -q 'if (!res)'
 }
-cut_all "$S/tx-isp-frame-channel.c" "$S/tx-isp-device.c" "$FW"
+cut_all "$S/tx_isp_t20_chan_node.c" "$S/tx_isp_t20_module_dev.c" "$FW"
 run
-csi_ok "$S/tx-isp-csi.c" || { echo "FAIL: CSI clk_put / resource check missing"; exit 1; }
+csi_ok "$S/tx_isp_t20_input_csi.c" || { echo "FAIL: CSI clk_put / resource check missing"; exit 1; }
 if [ "$1" = "--mutate" ]; then
 	n=0
 	mut() { # name, file key (fc|dev|fw|csi), perl -0 expression
-		case $2 in fc) o=$S/tx-isp-frame-channel.c;; dev) o=$S/tx-isp-device.c;; fw) o=$FW;; csi) o=$S/tx-isp-csi.c;; esac
+		case $2 in fc) o=$S/tx_isp_t20_chan_node.c;; dev) o=$S/tx_isp_t20_module_dev.c;; fw) o=$FW;; csi) o=$S/tx_isp_t20_input_csi.c;; esac
 		perl -0pe "$3" "$o" > "$w/m.src"
 		cmp -s "$o" "$w/m.src" && { echo "FAIL: mutant $1 did not change the source"; exit 1; }
 		if [ "$2" = csi ]; then
 			if csi_ok "$w/m.src"; then echo "FAIL: mutant $1 passes"; exit 1; fi
 		else
-			a=$S/tx-isp-frame-channel.c; b=$S/tx-isp-device.c; c=$FW
+			a=$S/tx_isp_t20_chan_node.c; b=$S/tx_isp_t20_module_dev.c; c=$FW
 			case $2 in fc) a=$w/m.src;; dev) b=$w/m.src;; fw) c=$w/m.src;; esac
 			cut_all "$a" "$b" "$c"
 			if run > "$w/m.log" 2>&1; then echo "FAIL: mutant $1 passes"; exit 1; fi

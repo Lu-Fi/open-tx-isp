@@ -4,7 +4,7 @@
 # 0x2098/0x209c).  The 7.x path stamped with ktime_get_ns() (CLOCK_MONOTONIC), so libimp/timps saw another clock than
 # on 3.10 and on the T31 7.x port.  Source guard: frame_channel_video_irq_notify stamps with osdep_vb_stamp_raw(), whose
 # 7.x form calls ktime_get_raw_ns() and whose 3.10 form calls getrawmonotonic(), and no non-raw clock read is left.
-F=${1:-"$(dirname "$0")/../driver/t20/sdk/source/tx-isp-frame-channel.c"}
+F=${1:-"$(dirname "$0")/../driver/t20/tx_isp_t20_chan_node.c"}
 O=${2:-"$(dirname "$0")/../driver/t20/tx_isp_t20_osdep_video.h"}
 [ -f "$F" ] && [ -f "$O" ] || { echo "FAIL: $F missing"; exit 1; }
 body=$(awk '/frame_channel_video_irq_notify\(/ && /\{?$/ && !/;/{f=1} f{print} f&&/^}/{exit}' "$F" | sed -e 's://.*$::' -e 's:/\*.*\*/::')

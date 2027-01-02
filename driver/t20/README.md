@@ -27,7 +27,7 @@ The module deliberately does not rebuild all 740 generated functions:
 - 16 unmodified translation units come directly from the tracked Ingenic T20
   SDK;
 - eleven repaired SDK-derived translation units (since 2026-11-06 also
-  `tx-isp-csi.c`, `tx-isp-vic.c` and `apical-isp/tx-isp-load-parameters.c`:
+  `tx_isp_t20_input_csi.c`, `tx_isp_t20_input_vic.c` and `apical-isp/tx-isp-load-parameters.c`:
   clock-init/NULL-attr guards, rate-limited VIC error print, single
   `filp_close`, checked IQ-bin read, vmalloc tables) and their two modified private
   headers are versioned under `sdk/source/`, so the open T20 implementation is

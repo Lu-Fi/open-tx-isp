@@ -12,7 +12,7 @@ run() {	# run DIR: 0 = rule kept
 run "$D"
 if [ "$1" = --mutate ]; then
 	w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
-	for f in t20/tx_isp_t20_ae.c t20/sdk/source/tx-isp-device.c t10/tx_isp_t10_fw.c; do
+	for f in t20/tx_isp_t20_ae.c t20/tx_isp_t20_module_dev.c t10/tx_isp_t10_fw.c; do
 		rm -rf "$w/d"; mkdir "$w/d"; cp -r "$D/t10" "$D/t20" "$w/d/"
 		echo '#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 4, 0)' >> "$w/d/$f"
 		run "$w/d" > /dev/null && { echo "FAIL: a version place in $f is not seen"; exit 1; }

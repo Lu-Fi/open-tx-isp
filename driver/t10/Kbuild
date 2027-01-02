@@ -3,14 +3,14 @@ obj-m += tx-isp-t10.o
 TX_ISP_T20_FW := fw
 TX_ISP_T20_CORE := core
 tx-isp-t10-objs := \
-	sdk/tx-isp-vic.o \
+	tx_isp_t10_input_vic.o \
 	tx_isp_t10_osdep_video.o \
-	sdk/tx-isp-video-in.o \
-	sdk/tx-isp-frame-channel.o \
-	sdk/tx-isp-csi.o \
-	sdk/tx-isp-interrupt.o \
+	tx_isp_t10_input_sensor.o \
+	tx_isp_t10_chan_node.o \
+	tx_isp_t10_input_csi.o \
+	tx_isp_t10_irq_line.o \
 	sdk/tx-isp-debug.o \
-	sdk/tx-isp-device.o \
+	tx_isp_t10_module_dev.o \
 	$(TX_ISP_T20_CORE:%=tx_isp_t10_%.o) \
 	sdk/apical-dynamic-calibrations.o \
 	sdk/apical-static-calibrations.o \
@@ -143,10 +143,8 @@ LDFLAGS_MODULE += --gc-sections --undefined=init_module --undefined=cleanup_modu
 # flags by the base name, 7.x by the path below $(obj): both keys, openimp #1958) let the GC drop those strings too (-0.9 KiB
 # .rodata).  Not module-wide: -fdata-sections disables -fsection-anchors and
 # grows .text/.rel.text elsewhere.
-CFLAGS_tx-isp-vic.o += -fdata-sections
-CFLAGS_sdk/tx-isp-vic.o += -fdata-sections
-CFLAGS_tx-isp-csi.o += -fdata-sections
-CFLAGS_sdk/tx-isp-csi.o += -fdata-sections
+CFLAGS_tx_isp_t10_input_vic.o += -fdata-sections
+CFLAGS_tx_isp_t10_input_csi.o += -fdata-sections
 CFLAGS_system-isp-io.o += -fdata-sections
 CFLAGS_sdk/system-isp-io.o += -fdata-sections
 CFLAGS_system-i2c.o += -fdata-sections

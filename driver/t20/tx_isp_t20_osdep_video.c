@@ -21,7 +21,7 @@
 #define TX_ISP_FRAME_CHANNEL_BUFFER_MAX (8 * 1024 * 1024)
 #ifdef TX_ISP_T20_K7
 /* 7.x memops find the channel's buffer manager through the queue */
-#include "sdk/source/tx-isp-frame-channel.h"
+#include "tx_isp_t20_chan_node.h"
 MODULE_IMPORT_NS("DMA_BUF");
 #endif
 

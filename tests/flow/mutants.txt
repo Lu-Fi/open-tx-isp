@@ -72,7 +72,7 @@ t33 picture|a start at night forgets the grey picture|tx_isp_t32_core.c|core.sta
 t32 picture|colour temperature reaches the blocks before the exposure|tx_isp_t32_awbc.c|schedule_work(&awbc_ct_work);|t32_ctup_run(proc.ev.ct);|RED 0f0
 t32 picture|no output clip at the start|tx_isp_t32_hw.c|t32_binsw_set_csccr(0, t32_core_start_night());|t32_core_start_night();|RED 14054
 t32 picture|a tuning bin with a wrong checksum is taken|tx_isp_t32_core.c|return crc == w[4];|return true;|RED
-t10 load|an exported function without a body (openimp #1166, #1600, #1601)|sdk/source/tx-isp-device.c|<end>|extern void flow_gone(void); void *flow_ref(void) { return flow_gone; } EXPORT_SYMBOL(flow_ref);|unresolved
+t10 load|an exported function without a body (openimp #1166, #1600, #1601)|tx_isp_t20_module_dev.c|<end>|extern void flow_gone(void); void *flow_ref(void) { return flow_gone; } EXPORT_SYMBOL(flow_ref);|unresolved
 t10 load|an interrupt is not given back|-|free_irq||RED load
 t10 load|memory is not given back|-|kfree||RED load
 t10 load|a video node stays|-|device_unregister||RED load
@@ -80,10 +80,10 @@ t10 load|a register region stays|-|__release_region||RED load
 t10 restart|the colour planes of a frame go to the address of the luma plane|tx_isp_t20_core_chan.c|buf->addr + offset);|buf->addr);|RED 0x13380
 t10 restart|the night tables of the tuning file are not loaded|tx_isp_t20_core_iqbin.c|core->isp_daynight_switch = 1;|core->isp_daynight_switch = 0;|RED 0x1338
 t10 calls|a mode that does not exist is taken|tx_isp_t20_core_iqbin.c|if ((unsigned int)dn >= ISP_CORE_RUNING_MODE_BUTT)|if (0)|mode 7
-t10 calls|the input ioctl reads a list without an entry (openimp #1950)|sdk/source/tx-isp-video-in.c|if (!vi->active)|if (0)|RED .*get input
+t10 calls|the input ioctl reads a list without an entry (openimp #1950)|tx_isp_t20_input_sensor.c|if (!vi->active)|if (0)|RED .*get input
 t10 picture|the brightness histogram is read wrong|tx_isp_t20_ae.c|uint32_t exponent = (word >> 12) & 15;|uint32_t exponent = (word >> 12) & 1;|RED
 t10 picture|the white balance gains of red and blue are swapped|tx_isp_t20_awb.c|awb->red_gain = (uint16_t)awb->rg_avg;|awb->red_gain = (uint16_t)awb->bg_avg;|RED
-t20 load|an exported function without a body (openimp #1166, #1600, #1601)|sdk/source/tx-isp-device.c|<end>|extern void flow_gone(void); void *flow_ref(void) { return flow_gone; } EXPORT_SYMBOL(flow_ref);|unresolved
+t20 load|an exported function without a body (openimp #1166, #1600, #1601)|tx_isp_t20_module_dev.c|<end>|extern void flow_gone(void); void *flow_ref(void) { return flow_gone; } EXPORT_SYMBOL(flow_ref);|unresolved
 t20 load|an interrupt is not given back|-|free_irq||RED load
 t20 load|memory is not given back|-|kfree||RED load
 t20 load|a video node stays|-|device_unregister||RED load
@@ -91,24 +91,24 @@ t20 load|a register region stays|-|__release_region||RED load
 t20 restart|the colour planes of a frame go to the address of the luma plane|tx_isp_t20_core_chan.c|buf->addr + offset);|buf->addr);|RED 0x13380
 t20 restart|the night tables of the tuning file are not loaded|tx_isp_t20_core_iqbin.c|core->isp_daynight_switch = 1;|core->isp_daynight_switch = 0;|RED 0x1338
 t20 calls|a mode that does not exist is taken|tx_isp_t20_core_iqbin.c|if ((unsigned int)dn >= ISP_CORE_RUNING_MODE_BUTT)|if (0)|mode 7
-t20 calls|the input ioctl reads a list without an entry (openimp #1950)|sdk/source/tx-isp-video-in.c|if (!vi->active)|if (0)|RED .*get input
+t20 calls|the input ioctl reads a list without an entry (openimp #1950)|tx_isp_t20_input_sensor.c|if (!vi->active)|if (0)|RED .*get input
 t20 picture|the brightness histogram is read wrong|tx_isp_t20_ae.c|uint32_t exponent = (word >> 12) & 15;|uint32_t exponent = (word >> 12) & 1;|RED
 t20 picture|the white balance gains of red and blue are swapped|tx_isp_t20_awb.c|awb->red_gain = (uint16_t)awb->rg_avg;|awb->red_gain = (uint16_t)awb->bg_avg;|RED
 t20 calls|two programs stop the same channel at once (openimp #1949)|tx_isp_t20_core_chan.c|	mutex_lock(&core->stop_lock);||RED two programs stop
 t20 picture|opening the device runs a scene preset and narrows the white balance range (openimp #2740)|tx_isp_t20_core_color.c|if (scene == AUTO && current_scene == AUTO)|if (0)|RED 80300
 t10 restart|memory is asked for with interrupts off (openimp #1449)|tx_isp_t20_core_iqbin.c|apical_isp_nr_reapply(table, GFP_ATOMIC);|apical_isp_nr_reapply(table, GFP_KERNEL);|may sleep
-t10 restart|an interrupt nobody acknowledged counts as handled (openimp #1123)|sdk/source/tx-isp-interrupt.c|return IRQ_NONE;|return IRQ_HANDLED;|interrupt storm
+t10 restart|an interrupt nobody acknowledged counts as handled (openimp #1123)|tx_isp_t20_irq_line.c|return IRQ_NONE;|return IRQ_HANDLED;|interrupt storm
 t10 shipped|the colour matrix does not follow the light (openimp #246)|tx_isp_t20_awb.c|	awb_process_light_source(awb_fsm);|	(void)awb_fsm;|RED 804
 t20 restart|memory is asked for with interrupts off (openimp #1449)|tx_isp_t20_core_iqbin.c|apical_isp_nr_reapply(table, GFP_ATOMIC);|apical_isp_nr_reapply(table, GFP_KERNEL);|may sleep
-t20 restart|an interrupt nobody acknowledged counts as handled (openimp #1123)|sdk/source/tx-isp-interrupt.c|return IRQ_NONE;|return IRQ_HANDLED;|interrupt storm
+t20 restart|an interrupt nobody acknowledged counts as handled (openimp #1123)|tx_isp_t20_irq_line.c|return IRQ_NONE;|return IRQ_HANDLED;|interrupt storm
 t20 shipped|the colour matrix does not follow the light (openimp #246)|tx_isp_t20_awb.c|	awb_process_light_source(awb_fsm);|	(void)awb_fsm;|RED 804
-t10 load|a parameter is registered twice (openimp #2744)|sdk/source/tx-isp-device.c|<end>|static int flow_twice; static const char flow_name[] = "isp_clk"; static const struct kernel_param flow_kp __used __attribute__((section("__param"), aligned(4))) = { .name = flow_name, .ops = &param_ops_int, .perm = 0444, { .arg = &flow_twice } };|parameter isp_clk is registered twice
-t10 load|a parameter is registered twice (openimp #2744)|sdk/source/tx-isp-device.c|<end>|static int flow_twice; static const char flow_name[] = "isp_clk"; static const struct kernel_param flow_kp __used __attribute__((section("__param"), aligned(4))) = { .name = flow_name, .ops = &param_ops_int, .perm = 0444, .arg = &flow_twice };|parameter isp_clk is registered twice
+t10 load|a parameter is registered twice (openimp #2744)|tx_isp_t20_module_dev.c|<end>|static int flow_twice; static const char flow_name[] = "isp_clk"; static const struct kernel_param flow_kp __used __attribute__((section("__param"), aligned(4))) = { .name = flow_name, .ops = &param_ops_int, .perm = 0444, { .arg = &flow_twice } };|parameter isp_clk is registered twice
+t10 load|a parameter is registered twice (openimp #2744)|tx_isp_t20_module_dev.c|<end>|static int flow_twice; static const char flow_name[] = "isp_clk"; static const struct kernel_param flow_kp __used __attribute__((section("__param"), aligned(4))) = { .name = flow_name, .ops = &param_ops_int, .perm = 0444, .arg = &flow_twice };|parameter isp_clk is registered twice
 t10 load|a misc device is registered twice|+|misc_register||is registered twice, the kernel returns
 t10 load|a /proc node is registered twice|+|proc_create_data||is registered twice, the kernel returns
 t10 load|a platform driver is registered twice|+|platform_driver_register||is registered twice, the kernel returns
 t10 load|a /dev node is registered twice|+|device_register||is registered twice, the kernel returns
-t20 load|a parameter is registered twice (openimp #2744)|sdk/source/tx-isp-device.c|<end>|static int flow_twice; static const char flow_name[] = "isp_clk"; static const struct kernel_param flow_kp __used __attribute__((section("__param"), aligned(4))) = { .name = flow_name, .ops = &param_ops_int, .perm = 0444, .arg = &flow_twice };|parameter isp_clk is registered twice
+t20 load|a parameter is registered twice (openimp #2744)|tx_isp_t20_module_dev.c|<end>|static int flow_twice; static const char flow_name[] = "isp_clk"; static const struct kernel_param flow_kp __used __attribute__((section("__param"), aligned(4))) = { .name = flow_name, .ops = &param_ops_int, .perm = 0444, .arg = &flow_twice };|parameter isp_clk is registered twice
 t20 load|a misc device is registered twice|+|misc_register||is registered twice, the kernel returns
 t20 load|a /proc node is registered twice|+|proc_create_data||is registered twice, the kernel returns
 t20 load|a platform driver is registered twice|+|platform_driver_register||is registered twice, the kernel returns

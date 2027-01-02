@@ -1,5 +1,5 @@
 /* openimp #1950: T10/T20 video-in input handling on the real function text (FN_FILE, cut from
- * tx-isp-video-in.c): G_INPUT without an active sensor, ENUMINPUT / S_INPUT for an index that is not
+ * tx_isp_t20_input_sensor.c): G_INPUT without an active sensor, ENUMINPUT / S_INPUT for an index that is not
  * registered.  The memory in front of the list head is prepared so that the old "sensor->index" read after
  * a walk without a hit (container_of on the list head) sees the wanted index. */
 #include <stdio.h>

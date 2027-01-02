@@ -4,6 +4,11 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2027-01-02: T10, T20: the last SDK-named files get theme names (openimp #1958)
+
+- Video-in, CSI, VIC, interrupt, frame channel and device are now `tx_isp_t20_<theme>_<part>.c` next to the other theme files
+  (list: docs/DRIVER_LAYOUT.md). Moved by a script; the modules for 3.10.14, 7.3.11 and 7.4 have the same functions and data as before.
+
 ## 2027-01-02: T10, T20: kernel differences move into the osdep files, part 2 (openimp #1958)
 
 - The last 43 places that asked for the kernel version are gone from the channel nodes and the media device; only Kbuild and the

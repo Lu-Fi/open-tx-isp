@@ -36,7 +36,19 @@ One unit per group, not one per theme, because of the size (T20, 3.10, code of t
   unit this means `static`, so the compiler merges small functions as before.
 - `make ... TX_ISP_ONE_UNIT=n` (T20 only) builds one unit per theme: proof that every theme declares what it uses.
 
-The smaller parts of the SDK (sensor input, MIPI, VIC, buffers, device) are in `driver/t20/sdk/source` under the names of the SDK.
+The smaller parts of the SDK are units of their own, named `<theme>_<part>`:
+
+| File | Was | Contents |
+|---|---|---|
+| `tx_isp_t20_module_dev.c` | `tx-isp-device.c` | module start and end, probe, pipeline |
+| `tx_isp_t20_irq_line.c` | `tx-isp-interrupt.c` | the interrupt line, enable mask, dispatch to the blocks |
+| `tx_isp_t20_input_sensor.c` | `tx-isp-video-in.c` | sensor registration and selection |
+| `tx_isp_t20_input_csi.c` | `tx-isp-csi.c` | MIPI receiver |
+| `tx_isp_t20_input_vic.c` | `tx-isp-vic.c` | VIC |
+| `tx_isp_t20_chan_node.c`, `.h` | `tx-isp-frame-channel.*` | channel nodes: ioctls, buffer queue |
+
+`driver/t20/sdk` keeps the one-line files that take a source of the SDK, small headers and the platform glue of 7.x. The headers of the SDK
+(`tx-isp-csi.h` ...) keep their names, they come from the SDK.
 
 ## Kernel versions (T10 / T20)
 

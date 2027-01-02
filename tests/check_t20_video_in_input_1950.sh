@@ -5,7 +5,7 @@
 # init undo their own work, an init failure unprepares once) and leaves no active sensor.  Beyond vendor (docs/BEYOND_VENDOR.md).
 set -e
 d=$(cd "$(dirname "$0")" && pwd)
-SRC=$d/../driver/t20/sdk/source/tx-isp-video-in.c
+SRC=$d/../driver/t20/tx_isp_t20_input_sensor.c
 CC=${HOSTCC:-cc}
 w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
 awk '/^static long subdev_core_ops_enum_input\(/{f=1} /^static long subdev_core_ops_streamon\(/{f=0} f' "$SRC" > "$w/fn.0"

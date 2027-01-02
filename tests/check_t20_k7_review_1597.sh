@@ -22,8 +22,8 @@ body() { awk -v f="$2" 'index($0, f "(") && $0 !~ /;[ \t]*$/ && $0 !~ /^[\/ \t#]
 
 check() {
 	D=$1; f=0
-	V=$D/tx_isp_t20_bridge.c; VI=$D/sdk/source/tx-isp-video-in.c; FC=$D/sdk/source/tx-isp-frame-channel.c
-	DV=$D/sdk/tx-isp-device.c; KB=$D/Kbuild; OD=$D/tx_isp_t20_osdep_dev.h; OS=$D/tx_isp_t20_osdep.h
+	V=$D/tx_isp_t20_bridge.c; VI=$D/tx_isp_t20_input_sensor.c; FC=$D/tx_isp_t20_chan_node.c
+	DV=$D/tx_isp_t20_module_dev.c; KB=$D/Kbuild; OD=$D/tx_isp_t20_osdep_dev.h; OS=$D/tx_isp_t20_osdep.h
 	# the 7.x forms of what init_module / cleanup_module call
 	k7=$(awk '/^#ifdef TX_ISP_T20_K7/{p=1} /^#else/{exit} p' $OD)
 	for m in 'osdep_glue_unregister() platform_driver_unregister(&tx_isp_glue_driver)' 'osdep_proc_cleanup() jz_proc_cleanup()' 'osdep_wait_links() device_link_wait_removal()'; do
@@ -100,16 +100,16 @@ mutant tx_isp_t20_bridge.c '/tx_isp_t20_v4l2_alloc_again(unsigned/,/^}/{s/if (!b
 mutant tx_isp_t20_bridge.c 's/b->link = device_link_add(isp, &b->core.client->dev,/b->link = NULL; (isp, \&b->core.client->dev,/' "no device link"
 mutant tx_isp_t20_bridge.c 's/\t\t\t\t\t DL_FLAG_AUTOREMOVE_CONSUMER);/\t\t\t\t\t 0);/' "link without autoremove"
 mutant tx_isp_t20_bridge.c 's|^\t/\* b->link stays until the ISP unbinds.*|\tif (b->link)\n\t\tdevice_link_del(b->link);|' "put deletes the managed link"
-mutant sdk/tx-isp-device.c '/^\tosdep_wait_links();$/d' "no device_link_wq flush"
-mutant sdk/tx-isp-device.c '/^void __exit cleanup_module/,/^}/{/^\tosdep_wait_links();$/d;s/^\tframe_channel_dmabuf_resolver_unregister();$/\tosdep_wait_links();\n&/}' "flush before the unregister"
-mutant sdk/source/tx-isp-video-in.c 's/\t\towner = tx_isp_t20_v4l2_sensor_owner(sd);//' "owner from the driver"
-mutant sdk/source/tx-isp-video-in.c 's/tx_isp_t20_v4l2_sensor_get(info, v4l2_dev->dev)/tx_isp_t20_v4l2_sensor_get(info, NULL)/' "no ISP device"
-mutant sdk/tx-isp-device.c '0,/\t\tosdep_proc_cleanup();/{/\t\tosdep_proc_cleanup();/d}' "sinfo error path leaves /proc/jz"
-mutant sdk/source/tx-isp-frame-channel.c '/^static int frame_channel_vb2_stop_streaming/,/^}/{/complete_all(&vdev->comp);/d}' "streamoff no wake"
-mutant sdk/source/tx-isp-frame-channel.c '/^void tx_isp_frame_channel_device_unregister/,/^}/{/complete_all(&vdev->comp);/d}' "unregister no wake"
-mutant sdk/source/tx-isp-frame-channel.c '/^static int frame_channel_vb2_start_streaming/,/^}/{/INIT_COMPLETION(vdev->comp);/d}' "stream-on not re-armed"
-mutant sdk/source/tx-isp-frame-channel.c 's/ACCESS_ONCE(vdev->comp.done) == UINT_MAX/0/' "wake-up seen as a frame"
-mutant sdk/source/tx-isp-frame-channel.c '0,/^\tif (OSDEP_WAIT_UNLOCKED)$/b;s/^\tif (OSDEP_WAIT_UNLOCKED)$/\tif (1)/' "wake-up in the 3.10 build"
+mutant tx_isp_t20_module_dev.c '/^\tosdep_wait_links();$/d' "no device_link_wq flush"
+mutant tx_isp_t20_module_dev.c '/^void __exit cleanup_module/,/^}/{/^\tosdep_wait_links();$/d;s/^\tframe_channel_dmabuf_resolver_unregister();$/\tosdep_wait_links();\n&/}' "flush before the unregister"
+mutant tx_isp_t20_input_sensor.c 's/\t\towner = tx_isp_t20_v4l2_sensor_owner(sd);//' "owner from the driver"
+mutant tx_isp_t20_input_sensor.c 's/tx_isp_t20_v4l2_sensor_get(info, v4l2_dev->dev)/tx_isp_t20_v4l2_sensor_get(info, NULL)/' "no ISP device"
+mutant tx_isp_t20_module_dev.c '0,/\t\tosdep_proc_cleanup();/{/\t\tosdep_proc_cleanup();/d}' "sinfo error path leaves /proc/jz"
+mutant tx_isp_t20_chan_node.c '/^static int frame_channel_vb2_stop_streaming/,/^}/{/complete_all(&vdev->comp);/d}' "streamoff no wake"
+mutant tx_isp_t20_chan_node.c '/^void tx_isp_frame_channel_device_unregister/,/^}/{/complete_all(&vdev->comp);/d}' "unregister no wake"
+mutant tx_isp_t20_chan_node.c '/^static int frame_channel_vb2_start_streaming/,/^}/{/INIT_COMPLETION(vdev->comp);/d}' "stream-on not re-armed"
+mutant tx_isp_t20_chan_node.c 's/ACCESS_ONCE(vdev->comp.done) == UINT_MAX/0/' "wake-up seen as a frame"
+mutant tx_isp_t20_chan_node.c '0,/^\tif (OSDEP_WAIT_UNLOCKED)$/b;s/^\tif (OSDEP_WAIT_UNLOCKED)$/\tif (1)/' "wake-up in the 3.10 build"
 mutant tx_isp_t20_osdep.h 's/^#define OSDEP_WAIT_UNLOCKED\t0/#define OSDEP_WAIT_UNLOCKED\t1/' "3.10 waits unlocked"
 mutant tx_isp_t20_osdep_dev.h 's/^#define osdep_wait_links()\tdevice_link_wait_removal()/#define osdep_wait_links()\tdo { } while (0)/' "no flush in the 7.x form"
 mutant Kbuild '/^CFLAGS_REMOVE_sdk\/platform.o += -w$/d' "platform unit with -w"

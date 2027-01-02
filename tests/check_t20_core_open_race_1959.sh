@@ -5,7 +5,7 @@
 # Host test on the real function text; --mutate must fail.  Beyond vendor.
 set -e
 d=$(cd "$(dirname "$0")" && pwd)
-S=$d/../driver/t20/sdk/source
+S=$d/../driver/t20
 CC=${HOSTCC:-cc}
 w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
 fn() { awk -v n="$2" 'index($0, n "(") && /^[a-z]/ && !/;$/{f=1} f{print} f&&/^}/{exit}' "$1"; }
@@ -14,7 +14,7 @@ for f in isp_core_frame_channel_init isp_gamma_put; do
 	[ -s "$w/one.c" ] || { echo "FAIL: $f not found"; exit 1; }
 	cat "$w/one.c" >> "$w/fn.c"
 done
-fn "$S/tx-isp-device.c" tx_isp_v4l2_dev_notify > "$w/one.c"
+fn "$S/tx_isp_t20_module_dev.c" tx_isp_v4l2_dev_notify > "$w/one.c"
 [ -s "$w/one.c" ] || { echo "FAIL: tx_isp_v4l2_dev_notify not found"; exit 1; }
 cat "$w/one.c" >> "$w/fn.c"
 run() { $CC -O1 -w -fpermissive -DFN_FILE="\"$1\"" -o "$w/t" "$d/t20_core_open_race_1959_host.c" && "$w/t"; }

@@ -16,8 +16,10 @@
 #include "tx-isp-vic.h"
 #include "tx-isp-csi.h"
 #include "tx-isp-video-in.h"
-#include "apical-isp/tx-isp-core.h"
-#include "../../tx_isp_t20_osdep_dev.h"
+#include "sdk/source/apical-isp/tx-isp-core.h"
+#include <tx_isp/tx_isp_sinfo.h>
+#include "tx_isp_t20_osdep_dev.h"
+#include "tx_isp_t20_osdep_video.h"
 
 /* Bring-up tracing of the pipeline, subdev notify and video-in paths (the
  * notify trace runs for every frame-channel event, ~5 lines a second while
@@ -573,8 +575,56 @@ static void tx_isp_exit(void)
 	tx_isp_t20_fw_free_event_sem();	/* #1951 B-07 */
 }
 
-module_init(tx_isp_init);
-module_exit(tx_isp_exit);
+/*
+ * The vendor T20 source only registers the platform driver.  The recovered
+ * T21/T23 drivers and the open T31 driver also initialize the shared sensor
+ * registry before a sensor module can call the exported tx_isp_sinfo_* ABI.
+ * T20 has the same lifecycle here.
+ */
+int __init init_module(void)
+{
+	int ret;
+
+	ret = tx_isp_init();
+	if (ret)
+		return ret;
+
+	ret = tx_isp_sinfo_init();
+	if (ret) {
+		tx_isp_exit();
+		osdep_proc_cleanup();	/* the sinfo may have created it */
+		return ret;
+	}
+
+	ret = frame_channel_dmabuf_resolver_register();
+	if (ret) {
+		tx_isp_sinfo_exit();
+		tx_isp_exit();
+		osdep_proc_cleanup();
+		return ret;
+	}
+
+	ret = osdep_glue_register();
+	if (ret) {
+		frame_channel_dmabuf_resolver_unregister();
+		tx_isp_sinfo_exit();
+		tx_isp_exit();
+		osdep_proc_cleanup();
+	}
+
+	return ret;
+}
+
+void __exit cleanup_module(void)
+{
+	frame_channel_dmabuf_resolver_unregister();
+	tx_isp_t20_v4l2_sensor_unpublish();
+	tx_isp_sinfo_exit();
+	osdep_glue_unregister();
+	tx_isp_exit();
+	osdep_proc_cleanup();
+	osdep_wait_links();
+}
 
 MODULE_AUTHOR("Ingenic xhshen");
 MODULE_DESCRIPTION("tx isp driver");

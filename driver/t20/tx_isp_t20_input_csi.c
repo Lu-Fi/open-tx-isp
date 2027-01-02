@@ -1,12 +1,12 @@
 #include <linux/delay.h>
-#include "tx-isp-t2x-wait.h"	/* #1098 P5 */
+#include "sdk/source/tx-isp-t2x-wait.h"	/* #1098 P5 */
 #include <media/v4l2-common.h>
 #include <linux/v4l2-mediabus.h>
 #include <linux/mm.h>
 
 #include "tx-isp-csi.h"
 #include "tx-isp-debug.h"
-#include "../../tx_isp_t20_osdep.h"
+#include "tx_isp_t20_osdep.h"
 
 #if TX_ISP_EXIST_CSI_DEVICE
 static int isp_csi_init_clk(struct tx_isp_csi_driver *csd)

@@ -10,14 +10,14 @@ TX_ISP_T20_FW := ae af awb chan color debug input iqbin irq lsc module noise osd
 TX_ISP_T20_CORE := core_module core_ae core_af core_awb core_chan core_color core_debug core_iqbin core_irq core_noise core_raw core_tone core_tunctl
 endif
 tx-isp-t20-objs := \
-	sdk/tx-isp-vic.o \
+	tx_isp_t20_input_vic.o \
 	tx_isp_t20_osdep_video.o \
-	sdk/tx-isp-video-in.o \
-	sdk/tx-isp-frame-channel.o \
-	sdk/tx-isp-csi.o \
-	sdk/tx-isp-interrupt.o \
+	tx_isp_t20_input_sensor.o \
+	tx_isp_t20_chan_node.o \
+	tx_isp_t20_input_csi.o \
+	tx_isp_t20_irq_line.o \
 	sdk/tx-isp-debug.o \
-	sdk/tx-isp-device.o \
+	tx_isp_t20_module_dev.o \
 	$(TX_ISP_T20_CORE:%=tx_isp_t20_%.o) \
 	sdk/apical-dynamic-calibrations.o \
 	sdk/apical-static-calibrations.o \
@@ -146,10 +146,8 @@ LDFLAGS_MODULE += --gc-sections --undefined=init_module --undefined=cleanup_modu
 # by the base name, 7.x by the path below $(obj): both keys, openimp #1958) let the GC drop those strings too.
 # Not module-wide: -fdata-sections disables -fsection-anchors and grows
 # .text/.rel.text elsewhere.  Same set as driver/t10/Kbuild.
-CFLAGS_tx-isp-vic.o += -fdata-sections
-CFLAGS_sdk/tx-isp-vic.o += -fdata-sections
-CFLAGS_tx-isp-csi.o += -fdata-sections
-CFLAGS_sdk/tx-isp-csi.o += -fdata-sections
+CFLAGS_tx_isp_t20_input_vic.o += -fdata-sections
+CFLAGS_tx_isp_t20_input_csi.o += -fdata-sections
 CFLAGS_system-isp-io.o += -fdata-sections
 CFLAGS_sdk/system-isp-io.o += -fdata-sections
 CFLAGS_system-i2c.o += -fdata-sections

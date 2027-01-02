@@ -1,11 +1,11 @@
 #include <linux/delay.h>
-#include "tx-isp-t2x-wait.h"	/* #1098 P5 */
+#include "sdk/source/tx-isp-t2x-wait.h"	/* #1098 P5 */
 #include <media/v4l2-common.h>
 #include <linux/v4l2-mediabus.h>
 #include <linux/mm.h>
 #include <linux/clk.h>
 #include "tx-isp-vic.h"
-#include "../../tx_isp_t20_osdep.h"
+#include "tx_isp_t20_osdep.h"
 
 static int isp_vic_init_clk(struct tx_isp_vic_driver *vsd)
 {
