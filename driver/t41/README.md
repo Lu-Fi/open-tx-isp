@@ -1294,7 +1294,7 @@ A 24-patch chart was measured on both T41 cameras against the vendor stack in th
 
 ## Testing in QEMU
 
-The modules can be loaded, unloaded and exercised without a camera in the `ingenic-t41` machine of the [gtxaspec/qemu](https://github.com/gtxaspec/qemu) `ingenic-txx` branch (boots the thingino image (64 MB, gc5603 sensor model, `eth0` present), all modules load, the streamer starts and 10 reload cycles are clean; frames and encoder output are not verified there). It is a crash-test bench, not a picture-quality bench: the ISP is a register-file model with a modelled frame path (synthetic colour-bar frames), there are no 3A statistics, and timing and image quality cannot be tested. Setup, per-SoC status and limits: [docs/QEMU_TESTING.md](../../docs/QEMU_TESTING.md).
+The modules can be loaded, unloaded and exercised without a camera in the `ingenic-t41` machine of the [thingino/qemu](https://github.com/thingino/qemu) fork (boots the thingino image (64 MB, gc5603 sensor model, `eth0` present), all modules load, the streamer starts and 10 reload cycles are clean; frames and encoder output are not verified there). It is a crash-test bench, not a picture-quality bench: the ISP is a register-file model with a modelled frame path (synthetic colour-bar frames), there are no 3A statistics, and timing and image quality cannot be tested. Setup, per-SoC status and limits: [docs/QEMU_TESTING.md](../../docs/QEMU_TESTING.md).
 
 ## AE tuning API (2026-10-27, issue 90)
 

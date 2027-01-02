@@ -896,7 +896,7 @@ ISP digital gain is 1x there. `SetModule_Ratio` defog -> literal `tisp_s_defog_r
 
 ## Testing in QEMU
 
-The modules can be loaded, unloaded and exercised without a camera in the `ingenic-t40` machine of the [gtxaspec/qemu](https://github.com/gtxaspec/qemu) `ingenic-txx` branch (boots the thingino image to a shell with the sc830ai sensor model, all modules load; it reproduced the `rmmod` oops and the frame-slot index crash of the ISR (both fixed) and is the bench for the reload tests). It is a crash-test bench, not a picture-quality bench: the ISP is a register-file model with a modelled frame path (synthetic colour-bar frames), there are no 3A statistics, and timing and image quality cannot be tested. Setup, per-SoC status and limits: [docs/QEMU_TESTING.md](../../docs/QEMU_TESTING.md).
+The modules can be loaded, unloaded and exercised without a camera in the `ingenic-t40` machine of the [thingino/qemu](https://github.com/thingino/qemu) fork (boots the thingino image to a shell with the sc830ai sensor model, all modules load; it reproduced the `rmmod` oops and the frame-slot index crash of the ISR (both fixed) and is the bench for the reload tests). It is a crash-test bench, not a picture-quality bench: the ISP is a register-file model with a modelled frame path (synthetic colour-bar frames), there are no 3A statistics, and timing and image quality cannot be tested. Setup, per-SoC status and limits: [docs/QEMU_TESTING.md](../../docs/QEMU_TESTING.md).
 
 ## Literal chains rebuilt as plain C (2026-10-25, `claude/t40-c-chains`)
 

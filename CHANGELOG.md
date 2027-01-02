@@ -69,6 +69,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Kernel 7.3 needs an `external/ingenic-sdk` whose `v4l2-shim-core.h` picks the form of `set_fmt` by kernel version
   (Lu-Fi/thingino-ingenic-sdk, branch `claude/2759-set-fmt-7.3`). Linux 7.4 added an argument to that call (7eef49c16461, v7.4-rc1).
 
+## 2027-01-02: docs: guest emulator thingino-0.8.1 (openimp #2761)
+
+- `docs/QEMU_TESTING.md`: the default is thingino-0.8.1 with three patches of ours, how it compares with 0.7.37 on ten chips, and the
+  way back. The flow tests and the comparisons with the stock modules run in Unicorn and do not change. No driver change.
+
 ## 2027-01-01: T32, T33, T40: findings of the flow tests (openimp #2749, #2750, #2754)
 
 - T40: an integration time, gain or limit set by hand no longer loses the exposure. The loop calculated its next step from the new value, not from the
