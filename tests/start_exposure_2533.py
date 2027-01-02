@@ -89,7 +89,7 @@ static void put(const char *s) { int n = 0, r; while (s[n]) n++; __asm__ volatil
 #define MODULE_PARM_DESC(a, b)
 #define TX_ISP_AE_APICAL_TOP_BINS 8
 #define __packed __attribute__((packed))
-#include "fsm.h"
+#include "algo/fsm.h"
 #define OK(c) do { if (!(c)) { put(#c "\n"); bad = 1; } } while (0)
 static struct { uint32_t global_manual_exposure, global_manual_exposure_time; } stab;
 static int32_t pi[2] = { 100, 40 }, bank;
