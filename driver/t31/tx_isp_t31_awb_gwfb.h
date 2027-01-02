@@ -35,6 +35,7 @@
 
 #include "../common/tx_isp_awb_t1x.h"
 #include "../common/tx_isp_awb_grayworld.h"
+#include "../common/tx_isp_awb_follow.h"
 
 #define T31_AWB_GWFB_ZONES 225U
 
@@ -206,6 +207,27 @@ hold:
 	return 1;
 }
 
+/*
+ * awb_gw_fallback 4: hold and follow (driver/common/tx_isp_awb_follow.h), T31 only.  Takes the unclamped zone ratios
+ * (the detector clamps its copy in place).  Returns 1 when the detector output was replaced.
+ */
+static inline int t31_awb_follow_apply(struct tx_isp_awb_follow *st, const struct tx_isp_awb_follow_in *in,
+				       const unsigned int *ct_mesh, unsigned int *status, unsigned int rgbg_out[2],
+				       unsigned int *ct_out)
+{
+	unsigned int pt[2] = { rgbg_out[0], rgbg_out[1] }, ct = *ct_out;
+
+	if (!in->q || in->q > 16 || !tx_isp_awb_follow_frame(st, in, *status, pt))
+		return 0;
+	if (tx_isp_awb_gw_ct(in->axis_r, in->axis_b, ct_mesh, in->q, in->q, pt[0] << in->q, pt[1] << in->q, &ct))
+		return 0;
+	rgbg_out[0] = pt[0];
+	rgbg_out[1] = pt[1];
+	*ct_out = ct;
+	*status = 0;
+	return 1;
+}
+
 #ifdef __KERNEL__
 
 /*
@@ -225,6 +247,17 @@ hold:
 			(const uint32_t *)_ls_w_lut, _AwbPointPos[0] & 0x1f, 1 };		\
 		t31_awb_gwfb_apply(awb_gw_fallback, &gin_, &(status), (rg_bg), &(ct),		\
 				   &t31_awb_gwfb_stats, &t31_awb_gwfb_ws);			\
+		if (awb_gw_fallback == 4) {							\
+			const struct tx_isp_awb_follow_in fin_ = {				\
+				awb_zone_rg, awb_zone_bg, awb_zone_pix_cnt,			\
+				(const uint32_t *)_awb_wght, (const uint32_t *)_rg_pos,		\
+				(const uint32_t *)_bg_pos, ct_wght_mesh_active,			\
+				_AwbPointPos[0] & 0x1f };					\
+			t31_awb_follow_apply(&t31_awb_follow_st, &fin_,				\
+				(const uint32_t *)_color_temp_mesh, &(status), (rg_bg), &(ct));	\
+		} else if (t31_awb_follow_st.ring_n) {						\
+			tx_isp_awb_follow_reset(&t31_awb_follow_st);				\
+		}										\
 	} while (0)
 
 #define T31_AWB_T1X_CALL(stock_call) do {							\
@@ -246,6 +279,7 @@ extern unsigned int awb_ev_blend, awb_sat_weight;
 extern struct tx_isp_awb_t1x_state t31_awb_t1x_state;
 extern struct t31_awb_gwfb_stat t31_awb_gwfb_stats;
 extern struct t31_awb_gwfb_ws t31_awb_gwfb_ws;
+extern struct tx_isp_awb_follow t31_awb_follow_st;
 #endif
 
 #endif /* TX_ISP_T31_AWB_GWFB_H */

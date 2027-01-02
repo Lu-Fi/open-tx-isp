@@ -14,7 +14,7 @@
 
 unsigned int awb_gw_fallback;
 module_param(awb_gw_fallback, uint, 0644);
-MODULE_PARM_DESC(awb_gw_fallback, "oimp_awb_plus: AWB on a failed CT detection: 0 = vendor static point (default), 1 = gray world, 2 = hold last, 3 = gray world then hold (1-3 beyond vendor)");
+MODULE_PARM_DESC(awb_gw_fallback, "oimp_awb_plus: AWB on a failed CT detection: 0 = vendor static point (default), 1 = gray world, 2 = hold last, 3 = gray world then hold, 4 = hold and follow the light (1-4 beyond vendor)");
 
 struct t31_awb_gwfb_stat t31_awb_gwfb_stats;
 struct t31_awb_gwfb_ws t31_awb_gwfb_ws;
@@ -23,6 +23,13 @@ module_param_named(awb_gwfb_used, t31_awb_gwfb_stats.used, uint, 0444);
 module_param_named(awb_gwfb_gw_fail, t31_awb_gwfb_stats.gw_fail, uint, 0444);
 module_param_named(awb_gwfb_shifted, t31_awb_gwfb_stats.shifted, uint, 0444);
 module_param_named(awb_gwfb_held, t31_awb_gwfb_stats.held, uint, 0444);
+/* awb_gw_fallback 4 */
+struct tx_isp_awb_follow t31_awb_follow_st;
+module_param_named(awb_follow_evidence, t31_awb_follow_st.evidence, uint, 0444);
+MODULE_PARM_DESC(awb_follow_evidence, "oimp_awb_plus: white evidence of the last frame (0..256, mode 4 only)");
+module_param_named(awb_follow_frames, t31_awb_follow_st.frames, uint, 0444);
+module_param_named(awb_follow_moved, t31_awb_follow_st.moved, uint, 0444);
+module_param_named(awb_follow_given_up, t31_awb_follow_st.given_up, uint, 0444);
 
 /*
  * AWB study items B and C (#1133, beyond vendor, default 0 = stock; driver/common/tx_isp_awb_t1x.h, call site

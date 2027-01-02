@@ -4,6 +4,17 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2027-01-02: T31: OIMP Plus second try (openimp #1133, #1162, #1163), all off by default, host-tested, light box owed
+
+- `awb_gw_fallback=4` (hold and follow): frames without white, or with hardly any evidence for it, keep the median light point of the
+  last 4 s, and the held point follows a lamp change (common factor of all zones). Scene model with the real detector and the sc4336p
+  calibration: a full green, red or foliage frame at 3000 K moves the stock white point by 36 %, here under 1 %. Not solved: a
+  full-frame colour that looks like a lamp (orange, blue).
+- `dn_vis=2`: `dn_vis_night` proposes day or night from exposure and colour, with hysteresis, dwell times and a growing wait against
+  pumping. The driver does not act on it. Tested on the light box series of 2027-01-02; part of its luma and EV values are estimates,
+  and the IR cases are assumptions.
+- `gamma_ev_toe`: limits the EV gamma law to the dark tones. The T41 law darkens the whole picture.
+
 ## 2027-01-02: T10, T20: last functions of the clean-up proven (openimp #1958, #2764)
 
 - Channel stream-off written again (one function per DMA writer); the same accesses in the same order as before (2160 cases).
