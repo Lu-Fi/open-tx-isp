@@ -175,3 +175,6 @@ t41 restart|memory is asked for in an interrupt (openimp #1449)|tx_isp_t41_recov
 t41 restart|freed memory is written in an interrupt (openimp #406)|tx_isp_t41_recovered.c|    writel(active0, regs + 0x1f0);|    writel(active0, regs + 0x1f0); { unsigned int *flow_p = kmalloc(64, GFP_ATOMIC); kfree(flow_p); *(volatile unsigned int *)&flow_p[3] = 1; }|write of freed memory
 t41 restart|an interrupt nobody took back counts as handled (openimp #1123, #2747)|tx_isp_t41_recovered.c|    return active0 |    return 1 + 0 * active0 |interrupt storm
 t41 settings|white balance gets the shifted exposure (openimp #2669)|tx_isp_t41_recovered.c|t41_native_awb_exposure(gain, ev_plain)|t41_native_awb_exposure(gain, (uint32_t)min_t(uint64_t, exposure, UINT_MAX))|RED state awb
+t10 kept|the anti-fog preset is lost at a day / night switch and with the first picture (openimp #2789)|tx_isp_t20_tone.c|	t20_antifog_again();||RED strength
+t20 kept|the anti-fog preset is lost at a day / night switch and with the first picture (openimp #2789)|tx_isp_t20_tone.c|	t20_antifog_again();||RED strength
+t20 kept|anti-fog off leaves its strength on a manual Iridix (openimp #2789)|tx_isp_t20_tone.c|			stab.global_iridix_strength_target = t20_antifog_saved_target;|			;|RED strength

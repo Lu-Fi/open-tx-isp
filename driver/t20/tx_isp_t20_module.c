@@ -25,6 +25,7 @@ int32_t apical_init(void)
 	apical_process();
 	apical_api_init_idx_array();
 	init_stab();
+	t20_antifog_start();
 	return apical_custom_initialization();
 }
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001a444 origin=model_output original=isp_system_state */

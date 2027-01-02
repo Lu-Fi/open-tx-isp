@@ -489,6 +489,7 @@ extern int32_t iridix_fsm_process_event(int32_t *fsm_ptr, int32_t event);
 T20_FW_FN void t20_gamma_plus_hook(int32_t exposure_log2, uint32_t wdr_mode);
 extern uint32_t luts_fetch(uint32_t pos, uint32_t start, uint32_t end, uint32_t step, uint16_t *lut, uint16_t count);
 T20_FW_FN void t20_antifog_hw_apply(void);
+void t20_antifog_start(void);
 extern uint32_t histogramspace_to_gamma_space(int32_t value);
 
 /* tx_isp_t20_tunctl.c */

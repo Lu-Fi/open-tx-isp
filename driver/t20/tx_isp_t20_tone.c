@@ -7,6 +7,7 @@ extern volatile uint32_t t20_antifog_level;
 extern volatile uint32_t t20_antifog_gen;
 extern volatile uint32_t t20_antifog_hw_want;
 static void t20_antifog_apply(void);
+static void t20_antifog_again(void);
 int32_t iridix_request_interrupt(int32_t *arg1, int32_t arg2);
 
 static int t20_iridix_last_hist_factor;
@@ -575,6 +576,7 @@ int32_t iridix_initialize(int32_t *fsm)
 	}
 
 	stab.global_iridix_strength_target = byte_val;
+	t20_antifog_again();
 
 	base_ptr = *(uint32_t **)iridix_fsm;
 	mode = ((struct t20_isp_ctx *)base_ptr)->general.wdr_mode;
@@ -1006,6 +1008,7 @@ volatile uint32_t t20_antifog_hw_want;	/* bit 8 pending, bit 9 enable, bits 0..7
 static uint32_t t20_antifog_seen_gen;
 static uint32_t t20_antifog_on;		/* level applied by this path, 0 = none */
 static uint8_t t20_antifog_saved_max;	/* stab.global_maximum_iridix_strength before the preset */
+static uint8_t t20_antifog_saved_target;	/* the same for stab.global_iridix_strength_target */
 static uint8_t t20_antifog_prev_manual;	/* stab.global_manual_iridix before the preset */
 static uint8_t t20_antifog_var_saved;
 static uint8_t t20_antifog_var_valid;
@@ -1031,6 +1034,31 @@ int t20_antifog_request(uint32_t level)
 	return 0;
 }
 
+/*
+ * Start of the firmware: init_stab() and the register sequence took the
+ * preset away.  The control keeps its value, so it is applied again with
+ * the first picture.
+ */
+void t20_antifog_start(void)
+{
+	t20_antifog_on = 0;
+	t20_antifog_var_valid = 0;
+	t20_antifog_hw_want = 0;
+	t20_antifog_seen_gen = t20_antifog_gen - (t20_antifog_level ? 1 : 0);
+}
+
+/*
+ * iridix_initialize() (first picture, day / night, WDR mode) sets strength 0
+ * and the upper clamp of the tuning file.  A preset that is on is applied
+ * again by the next iridix_update(); not when the application chose auto
+ * Iridix in the meantime.
+ */
+static void t20_antifog_again(void)
+{
+	if (t20_antifog_on && stab.global_manual_iridix)
+		t20_antifog_seen_gen = t20_antifog_gen - 1;
+}
+
 static void t20_antifog_apply(void)
 {
 	static const uint8_t strength[4] = { 0, 0xff, 0xc0, 0x80 };
@@ -1051,6 +1079,8 @@ static void t20_antifog_apply(void)
 		/* manual Iridix only if this path switched it on */
 		if (!t20_antifog_prev_manual)
 			stab.global_manual_iridix = 0;
+		else
+			stab.global_iridix_strength_target = t20_antifog_saved_target;
 		if (stab.global_maximum_iridix_strength == 0xff)
 			stab.global_maximum_iridix_strength = t20_antifog_saved_max;
 		t20_antifog_on = 0;
@@ -1065,6 +1095,10 @@ static void t20_antifog_apply(void)
 	}
 	if (!t20_antifog_on) {
 		t20_antifog_prev_manual = stab.global_manual_iridix;
+		t20_antifog_saved_target = stab.global_iridix_strength_target;
+		t20_antifog_saved_max = stab.global_maximum_iridix_strength;
+	} else if (stab.global_maximum_iridix_strength != 0xff) {
+		/* the clamp of the tuning file was loaded again */
 		t20_antifog_saved_max = stab.global_maximum_iridix_strength;
 	}
 	stab.global_iridix_strength_target = strength[level];

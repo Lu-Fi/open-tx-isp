@@ -4,6 +4,14 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2027-01-02: T10, T20: the anti-fog preset stays on (openimp #2789, #2764)
+
+- The start of the tone mapping block (first picture of a session, day / night switch) set strength 0 while the switch "by hand" of the
+  preset stayed on: 12 to 18 of 255 instead of up to 255, less than without a preset. The preset is applied again now, also after a
+  restart, and off gives back a strength that was set by hand before.
+- New flow test part `kept` (T10, T20): anti-fog, DPC and DRC ratio over day, night, stop, the end of the process and back. Not run on
+  a camera yet.
+
 ## 2027-01-02: T10, T20, T23: /dev/ipu on kernel 7.x (openimp #2780, #2640)
 
 - `t31_ipu.ko` also binds to `ingenic,t10-ipu`, `ingenic,t20-ipu` and `ingenic,t23-ipu`. Without it the OSD text and pictures were

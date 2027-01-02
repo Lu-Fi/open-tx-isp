@@ -268,6 +268,16 @@ class Cam20(Cam31):
             if i == self.BUFS: self.setting('table 109 x 1.5'); self.night(1)          # the switch puts the strength into the night table, with interrupts off (openimp #1449)
             self.frame(i, self.scene(q, self.c['w'], self.c['h'], .05, 5000, *self.expo())[0])
 
+    def pictures(self, n):
+        q = random.Random(7)
+        for i in range(n): self.frame(i, self.scene(q, self.c['w'], self.c['h'], .05, 5000, *self.expo())[0])
+        return self.state()[0]
+
+    def val(self, i, v):
+        """a control that carries the value itself"""
+        r = self.k.ioctl('isp-m0', *((0xc00c56c6, struct.pack('<3I', 0, i, v).ljust(0x200, b'\0')) if i >> 24 == 8 else (0xc008561c, struct.pack('<2I', i, v))))[0]
+        if r: raise Stopped('control %#x returns %d' % (i, r))
+
     def expo(self):
         g = lambda r: self.k.sreg.get(r, 0); return max(1, g(1) | g(2) << 8), (1 + (g(0) & 15) / 16) * (1 << (g(0) >> 4))
     def scene(self, *a): return scene20(*a)
