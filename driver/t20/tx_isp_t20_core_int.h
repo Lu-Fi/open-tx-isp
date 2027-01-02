@@ -115,7 +115,7 @@ T20_CORE_FN int isp_enable_dma_transfer(struct tx_isp_frame_channel *chan, int o
 T20_CORE_FN int isp_configure_base_addr(struct tx_isp_core_device *core);
 T20_CORE_FN int isp_modify_dma_direction(struct tx_isp_frame_channel *chan);
 extern spinlock_t t20_isp_top_lock;
-extern struct frame_channel_format isp_output_fmt[APICAL_ISP_FMT_MAX_INDEX];
+T20_CORE_FN void isp_output_fmt_raw(const char *name, u32 fourcc);
 T20_CORE_FN int isp_core_frame_channel_enum_fmt (struct tx_isp_core_device *core, int value);
 T20_CORE_FN int isp_core_frame_channel_try_fmt (struct tx_isp_core_device *core, int value);
 T20_CORE_FN int isp_core_frame_channel_set_fmt(struct tx_isp_core_device *core, int value);
@@ -168,12 +168,12 @@ T20_CORE_FN int apical_isp_table_g_attr(struct tx_isp_core_device *core, struct 
 T20_CORE_FN int apical_isp_table_s_attr(struct tx_isp_core_device *core, struct v4l2_control *control);
 
 /* tx_isp_t20_core_irq.c */
-extern struct v4l2_subdev *use_to_intc_sd;
+T20_CORE_FN void isp_set_interrupt_ops(struct v4l2_subdev *sd);
 extern void system_program_interrupt_event(uint8_t event, uint8_t id);
 T20_CORE_FN int isp_core_interrupt_service_routine(struct v4l2_subdev *sd, u32 status, bool *handled);
 T20_CORE_FN void isp_core_send_sensor_regs(struct tx_isp_core_device *core);
 T20_CORE_FN int isp_fw_process(void *data);
-extern uint64_t frame_done_cnt;
+T20_CORE_FN void isp_frame_done_reset(void);
 T20_CORE_FN int apical_isp_wait_frame_done(struct tx_isp_core_device *core, struct v4l2_control *control);
 
 /* tx_isp_t20_core_module.c */
@@ -233,15 +233,10 @@ extern void tx_isp_image_tuning_device_release(struct video_device *vfd);
 extern int isp_core_ops_g_ctrl(struct v4l2_subdev *sd, struct v4l2_control *ctrl);
 
 /* SDK sources (sdk/), other units */
-extern int t20_fw_context_ready(void);
+#include "tx_isp_t20_units.h"
 extern unsigned long ispmem_base;
 extern unsigned long ispmem_size;
 extern system_tab stab;
-
-static void inline isp_set_interrupt_ops(struct v4l2_subdev *sd)
-{
-	use_to_intc_sd = sd;
-}
 
 static inline void isp_clear_irq_source(void)
 {

@@ -15,16 +15,10 @@ int32_t system_timer_init(void);
 int32_t cmos_get_lines_per_second(int32_t *arg1);
 int32_t cmos_request_interrupt(int32_t *arg1, int32_t arg2);
 int32_t ae_initialize(int32_t *arg1);
-int tx_isp_t20_simple_ae_apply(int32_t *total_exposure_log2,
-	uint32_t *integration_time, int32_t *analog_gain_log2,
-	uint32_t *analog_gain_code, int32_t *isp_dgain_log2,
-	const uint8_t *partition_steps, uint32_t partition_step_count);
 uint16_t* ae_calculate_target(uintptr_t a0);
 int32_t ae_calculate_exposure(int32_t *arg1);
 int32_t ae_exposure_correction(uintptr_t a0, uint32_t a1);
 
-/* OEM AWB progress counters, printed with the T20AWB cmos trace line */
-unsigned int t20_awb_ev[20], t20_awb_irq4, t20_awb_switch[12];
 static unsigned int t20_cmos_trace_count;
 /*
  * t20_simple_ae / t20_simple_awb / t20_park_fw_after_first_pass are load-time
@@ -40,7 +34,7 @@ static unsigned int t20_cmos_trace_count;
  * light box 2026-11-17 at 3000 / 5000 K) the firmware thread does not park.
  * t20_simple_ae=1 selects the compact histogram AE (the default before).
  */
-bool t20_simple_ae;
+static bool t20_simple_ae;
 module_param(t20_simple_ae, bool, 0444);
 MODULE_PARM_DESC(t20_simple_ae,
 	"use bounded histogram AE instead of the recovered OEM AE state graph");
@@ -58,17 +52,6 @@ static bool t20_simple_sharpen;
 module_param(t20_simple_sharpen, bool, 0644);
 MODULE_PARM_DESC(t20_simple_sharpen,
 	"always apply gain-driven ISP sharpening from the compact AE (it already runs whenever the firmware thread is parked)");
-/*
- * Colour-matrix updates since the last AE frame.  The OEM firmware runs
- * color_matrix_update() (CT-blended CCM with the gain-modulated or manual
- * saturation, LSC CT banks/blend and LSC strength) from the colour-matrix
- * FSM on every AE-statistics event 11, whether or not AWB found usable
- * zones.  With the firmware thread parked only the simple AWB called it,
- * after an AWB update with valid zones, so in dark/IR scenes the CCM,
- * saturation and LSC state froze.  The AE frame path below now runs it
- * once per frame unless the AWB already did.
- */
-unsigned int t20_ccm_awb_updates;
 static unsigned int t20_ccm_frame_updates;
 module_param(t20_ccm_frame_updates, uint, 0444);
 /* Read-only controller telemetry for bounded device-side AE experiments. */
@@ -87,17 +70,14 @@ module_param(t20_ae_last_exposure_log2, int, 0444);
 /* #246: ISP digital gain of the last compact AE frame (log2 <<16). */
 static int t20_ae_last_isp_dgain_log2;
 module_param(t20_ae_last_isp_dgain_log2, int, 0444);
-bool t20_simple_awb_initialized;
-unsigned int t20_awb_stable_ae_frames;
-module_param(t20_awb_stable_ae_frames, uint, 0444);
 #define T20_EXPOSURE_RATIO_Q6_ONE 0x40
 /* (the image_resize_height jump-table stand-ins lived here) */
-uintptr_t apical_api_buffer_data_size;
 static unsigned char __attribute__((aligned(4))) exposure_partition_int_priority[20] = {
     0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x00,
     0x00, 0x00, 0x01, 0x00,
 };
-unsigned char __attribute__((aligned(4))) exposure_partitions_balanced[66] = {
+/* ten partitions {type, limit}; the matrices behind them (stock layout) are read in color */
+static unsigned char __attribute__((aligned(4))) exposure_partitions_balanced[66] = {
     0x00, 0x0a, 0x01, 0x02, 0x00, 0x1e, 0x01, 0x04, 0x00, 0x3c, 0x01, 0x06, 0x00, 0x64, 0x01, 0x08,
     0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00,
@@ -404,7 +384,7 @@ int32_t histogram_lum(uintptr_t ctx_addr, uint32_t value, uint32_t direction, ui
 		return 1;
 	if (fw->irq_locked == 0)
 		system_hw_interrupts_disable();
-	apical_api_buffer_data_size = 0;
+	t20_api_buffer_set(0);
 	isp->ae.hist_request = 1;
 	if (isp->fw->irq_locked == 0)
 		system_hw_interrupts_enable();
@@ -728,7 +708,7 @@ int32_t cmos_store_frame_exposure_set(int32_t *cmos_words, int32_t *set_words)
 	struct t20_exposure_set *set = (struct t20_exposure_set *)set_words;
 	struct t20_isp_ctx *isp = cmos->hdr.isp;
 	const struct t20_sensor_context *sensor =
-		&isp->sensor.ctrl.param.sensor_ctx;
+		&t20_sensor_ctrl(isp)->param.sensor_ctx;
 	uint32_t integration_time = cmos->integration_time;
 	uint32_t again_reg = sensor->again;
 	int32_t again_log2 = cmos->sensor_again_log2;
@@ -802,10 +782,10 @@ uint32_t cmos_alloc_integration_time(int32_t *cmos_words, int32_t target_log2)
 {
 	struct t20_fsm_cmos *cmos = (struct t20_fsm_cmos *)cmos_words;
 	struct t20_isp_ctx *isp = cmos->hdr.isp;
-	uint32_t sensor_min = isp->sensor.ctrl.param.integration_time_min;
+	uint32_t sensor_min = t20_sensor_ctrl(isp)->param.integration_time_min;
 	uint16_t user_max = stab.global_max_integration_time;
 	uint32_t limit =
-		t20_member(isp, sensor.ctrl.param.integration_time_limit);
+		t20_sensor_param(isp)->integration_time_limit;
 	uint32_t wanted;
 	uint16_t new_time;
 	uint32_t old_time;
@@ -852,7 +832,7 @@ int32_t cmos_alloc_sensor_analog_gain(struct t20_fsm_cmos *cmos, uint32_t gain_l
 	if (gain_limit >= (int32_t)gain_log2)
 		gain_limit = (int32_t)gain_log2;
 
-	return isp->sensor.ctrl.alloc_analog_gain(gain_limit, &isp->sensor.ctrl.param.sensor_ctx);
+	return t20_sensor_ctrl(isp)->alloc_analog_gain(gain_limit, &t20_sensor_ctrl(isp)->param.sensor_ctx);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001e9f4 origin=model_output original=cmos_alloc_sensor_digital_gain */
@@ -872,7 +852,7 @@ int32_t cmos_alloc_sensor_digital_gain(struct t20_fsm_cmos *cmos, uint32_t gain_
 	if (gain_limit >= (int32_t)gain_log2)
 		requested_gain = (int32_t)gain_log2;
 
-	result = isp->sensor.ctrl.alloc_digital_gain(requested_gain, &isp->sensor.ctrl.param.sensor_ctx);
+	result = t20_sensor_ctrl(isp)->alloc_digital_gain(requested_gain, &t20_sensor_ctrl(isp)->param.sensor_ctx);
 	if (result < 0)
 		return 0;
 
@@ -928,9 +908,9 @@ uint32_t cmos_convert_integration_time_ms2lines(uint32_t *cmos_words, uint32_t m
 {
 	struct t20_isp_ctx *isp = (struct t20_isp_ctx *)(uintptr_t)cmos_words[0];
 	uint32_t (*get_lines_per_second)(void *, uint32_t) =
-		(void *)isp->sensor.ctrl.get_normal_fps;
-	uint32_t result = get_lines_per_second(&isp->sensor.ctrl.param, 0);
-	uint32_t line_length = isp->sensor.ctrl.param.total.height;
+		(void *)t20_sensor_ctrl(isp)->get_normal_fps;
+	uint32_t result = get_lines_per_second(&t20_sensor_ctrl(isp)->param, 0);
+	uint32_t line_length = t20_sensor_ctrl(isp)->param.total.height;
 
 	return ((result * line_length) >> 8) * ms / 1000;
 }
@@ -940,6 +920,7 @@ int32_t cmos_update_exposure_partitioning_lut(int32_t *cmos_words)
 {
 	int32_t *sensor = (int32_t *)cmos_words[0];
 	int32_t priority = ((struct t20_fsm_cmos *)cmos_words)->partition_mode;
+	const struct t20_sensor_param *param = t20_sensor_param((struct t20_isp_ctx *)sensor);
 	int32_t *partition;
 	int32_t total_log2;
 	int32_t *lut_slot;
@@ -955,7 +936,7 @@ int32_t cmos_update_exposure_partitioning_lut(int32_t *cmos_words)
 	else
 		partition = (int32_t *)&exposure_partitions_balanced;
 
-	total_log2 = sensor[0x64/4] + sensor[0x68/4] + ((struct t20_fsm_cmos *)cmos_words)->isp_dgain_hw_max_log2;
+	total_log2 = param->again_log2_max + param->dgain_log2_max + ((struct t20_fsm_cmos *)cmos_words)->isp_dgain_hw_max_log2;
 
 	/* OEM 0x1e1fc: one accumulator per partition type (0 integration
 	 * time, 1 gain) in two stack words sp+16/sp+20, zeroed per call; the
@@ -977,12 +958,12 @@ int32_t cmos_update_exposure_partitioning_lut(int32_t *cmos_words)
 				log2_limit = log2_fixed_to_fixed(limit, 0, 0x10);
 		} else if (limit != 0) {
 			int32_t lines = cmos_convert_integration_time_ms2lines(cmos_words, limit);
-			int32_t min_lines = sensor[0x6c/4];
+			int32_t min_lines = param->integration_time_min;
 			if ((uint32_t)lines >= (uint32_t)min_lines)
 				min_lines = lines;
 			log2_limit = log2_fixed_to_fixed(min_lines, 0, 0x10);
 		} else {
-			log2_limit = log2_fixed_to_fixed(sensor[0x78/4], 0, 0x10);
+			log2_limit = log2_fixed_to_fixed(param->integration_time_limit, 0, 0x10);
 		}
 		acc = accs[type];
 		slot_value = log2_limit - acc;
@@ -1048,7 +1029,7 @@ uint32_t cmos_update_exposure_history(int32_t *cmos_words)
 
 	if ((int32_t)cmos->history_index < 0) {
 		cmos->history_index = 0;
-		for (i = 0; i <= isp->sensor.ctrl.param.integration_time_apply_delay; i++)
+		for (i = 0; i <= t20_sensor_ctrl(isp)->param.integration_time_apply_delay; i++)
 			cmos_store_frame_exposure_set(
 				cmos_words, cmos_get_frame_exposure_set(cmos_words, i));
 	}
@@ -1112,15 +1093,15 @@ uint32_t cmos_move_exposure_history(uint32_t *cmos_words)
 	isp = cmos->hdr.isp;
 	cmos->history_index = index;
 	cur = cmos_get_frame_exposure_set(cmos,
-		isp->sensor.ctrl.param.integration_time_apply_delay);
+		t20_sensor_ctrl(isp)->param.integration_time_apply_delay);
 	memcpy(cur, &cmos->next, sizeof(cmos->next));
-	wdr_mode = isp->general.wdr_mode;
+	wdr_mode = t20_wdr_mode(isp);
 
 	if (wdr_mode == 1 || wdr_mode == 3) {
 		/* the gains of this frame act on the exposure pair one
 		 * integration-time delay later: rescale the ratio */
 		prev = cmos_get_frame_exposure_set(cmos,
-			isp->sensor.ctrl.param.integration_time_apply_delay - 1);
+			t20_sensor_ctrl(isp)->param.integration_time_apply_delay - 1);
 		result = cmos->exposure_ratio;
 		if (result != 0x40) {
 			long_first = APICAL_READ_32(0x7c) & 1;
@@ -1189,7 +1170,7 @@ uint32_t cmos_fsm_process_interrupt(int32_t *fsm_ptr, char irq)
 	uint32_t interrupt = (uint32_t)(uint8_t)irq;
 
 	if (interrupt == 0) {
-		uint32_t wdr_mode = isp->general.wdr_mode;
+		uint32_t wdr_mode = t20_wdr_mode(isp);
 		int32_t isp_dgain = cmos->frame_update.isp_dgain;
 		uint32_t value;
 		int16_t wb_gain[4];
@@ -1209,8 +1190,8 @@ uint32_t cmos_fsm_process_interrupt(int32_t *fsm_ptr, char irq)
 		 * and the precision.
 		 */
 		for (i = 4; i != 0; i--) {
-			int32_t gain_log2 = isp->awb.wb_log2[4 - i];
-			uint32_t mode = isp->general.wdr_mode;
+			int32_t gain_log2 = t20_awb_gain_log2(isp, 4 - i);
+			uint32_t mode = t20_wdr_mode(isp);
 
 			value = math_exp2(gain_log2,
 				(mode - 1) < 2 ? 0x11 : 0x10, 8);
@@ -1218,7 +1199,7 @@ uint32_t cmos_fsm_process_interrupt(int32_t *fsm_ptr, char irq)
 				0xfff : (int16_t)value;
 		}
 
-		wdr_mode = isp->general.wdr_mode;
+		wdr_mode = t20_wdr_mode(isp);
 		/* black-level compensation in sensor modes 1..3 (firmware
 		 * 0xd90: skipped when mode - 1 > 2) */
 		if ((wdr_mode - 1) <= 2) {
@@ -1239,17 +1220,7 @@ uint32_t cmos_fsm_process_interrupt(int32_t *fsm_ptr, char irq)
 			}
 		}
 
-		if (t20_simple_awb && t20_simple_awb_initialized) {
-			/*
-			 * AWB owns four normalized IQ-derived gains.  Preserve them across
-			 * the frame-start writer instead of multiplying feedback into the
-			 * recovered OEM log-domain scratch fields a second time.
-			 */
-			wb_gain[0] = t20_simple_awb_gain_00;
-			wb_gain[1] = t20_simple_awb_gain_01;
-			wb_gain[2] = t20_simple_awb_gain_10;
-			wb_gain[3] = t20_simple_awb_gain_11;
-		}
+		t20_awb_compact_gains(wb_gain);
 
 		APICAL_WRITE_32(0x300, (APICAL_READ_32(0x300) & 0xfffff000) |
 			((uint16_t)wb_gain[0] & 0xfff));
@@ -1259,28 +1230,8 @@ uint32_t cmos_fsm_process_interrupt(int32_t *fsm_ptr, char irq)
 			((uint16_t)wb_gain[2] & 0xfff));
 		APICAL_WRITE_32(0x30c, (APICAL_READ_32(0x30c) & 0xfffff000) |
 			((uint16_t)wb_gain[3] & 0xfff));
-		if (t20_trace_events) {
-			static unsigned int wb_calls, wb_prints;
-
-			if (wb_calls++ % 64 == 0 && wb_prints++ < 40)
-			{
-				struct t20_fsm_awb *awb = &isp->awb;
-
-				printk(KERN_INFO "T20AWB cmos wb=%03x/%03x/%03x/%03x mode=%u awb state=%d req=%08x pend=%08x irq4=%u ev4=%u ev11=%u ev15=%u ev16=%u sw4=%u sw7=%u sw8=%u sw11=%u sensor state=%d\n",
-				       APICAL_READ_32(0x300) & 0xfff,
-				       APICAL_READ_32(0x304) & 0xfff,
-				       APICAL_READ_32(0x308) & 0xfff,
-				       APICAL_READ_32(0x30c) & 0xfff,
-				       isp->general.wdr_mode,
-				       awb->hdr.state, awb->hdr.pending_irq,
-				       awb->word_0c, t20_awb_irq4,
-				       t20_awb_ev[4], t20_awb_ev[11], t20_awb_ev[15],
-				       t20_awb_ev[16], t20_awb_switch[4],
-				       t20_awb_switch[7], t20_awb_switch[8],
-				       t20_awb_switch[11],
-				       isp->sensor.hdr.state);
-			}
-		}
+		if (t20_trace_events)
+			t20_awb_trace_gains(isp);
 
 		if (wdr_mode == 1 || wdr_mode == 3) {
 			int32_t exposure_ratio = cmos->frame_update.exposure_ratio;
@@ -1297,7 +1248,7 @@ uint32_t cmos_fsm_process_interrupt(int32_t *fsm_ptr, char irq)
 
 		value = t20_cmos_frame_set(cmos, 0)->integration_time;
 		return _process_fps_cnt((uintptr_t)&cmos->fps_cnt,
-			!(isp->sensor.ctrl.param.integration_time_max < value));
+			!(t20_sensor_ctrl(isp)->param.integration_time_max < value));
 	}
 
 	if (interrupt != 7)
@@ -1316,8 +1267,8 @@ uint32_t cmos_fsm_process_interrupt(int32_t *fsm_ptr, char irq)
 	if (t20_simple_ae)
 		return result;
 	{
-		struct t20_sensor_control *sensor = &isp->sensor.ctrl;
-		uint32_t wdr_mode = isp->general.wdr_mode;
+		struct t20_sensor_control *sensor = t20_sensor_ctrl(isp);
+		uint32_t wdr_mode = t20_wdr_mode(isp);
 		uint32_t delay = sensor->param.integration_time_apply_delay;
 		int32_t exposure;
 		int32_t exposure_ratio;
@@ -1481,7 +1432,7 @@ int32_t cmos_inttime_update(int32_t *cmos_words)
 			    stab.global_antiflicker_enable != 0) {
 				/* lines per half mains period */
 				fps = cmos_get_fps(cmos);
-				period = fps * ((struct t20_isp_ctx *)cmos->hdr.isp)->sensor.ctrl.param.total.height;
+				period = fps * t20_sensor_ctrl((struct t20_isp_ctx *)cmos->hdr.isp)->param.total.height;
 				period_div = (uint32_t)cmos->antiflicker_freq << 1;
 				if (period_div == 0)
 					__builtin_trap();
@@ -1500,7 +1451,7 @@ int32_t cmos_inttime_update(int32_t *cmos_words)
 					/* keep the count of flicker periods
 					 * when one tuning step is enough */
 					tuning = (const struct t20_exposure_tuning *)_GET_UINT_PTR(
-						_GET_HDR_TABLE_INDEX(0x92, isp->general.wdr_mode));
+						_GET_HDR_TABLE_INDEX(0x92, t20_wdr_mode(isp)));
 					cur_periods = cmos->integration_time / period;
 					new_periods = math_exp2(time_log2, 0x10, 0) / period;
 
@@ -1607,7 +1558,7 @@ int32_t get_quantised_integration_time(uint32_t *cmos, uint32_t time)
 
     fps = cmos_get_fps(cmos);
     sensor = *(uint32_t *)cmos;
-    line_len = ((struct t20_isp_ctx *)sensor)->sensor.ctrl.param.total.height;
+    line_len = t20_sensor_ctrl((struct t20_isp_ctx *)sensor)->param.total.height;
     quantum = (fps * line_len) / (fsm->antiflicker_freq << 1);
 
     if (quantum == 0)
@@ -1658,23 +1609,23 @@ uint32_t cmos_long_exposure_update(struct t20_fsm_cmos *cmos)
 	 * limits the long time and exposure_ratio is the Q6 ratio that was
 	 * actually programmed. */
 	struct t20_isp_ctx *dev = cmos->hdr.isp;
-	uint8_t wdr_mode = dev->general.wdr_mode;
+	uint8_t wdr_mode = t20_wdr_mode(dev);
 	void (*alloc_integration_time)(uint16_t *, struct t20_sensor_context *) =
-		dev->sensor.ctrl.alloc_integration_time;
+		t20_sensor_ctrl(dev)->alloc_integration_time;
 	uint32_t ratio, max_long_time, long_time;
 	uint16_t short_time;
 
 	if (wdr_mode != 1 && wdr_mode != 3) {
 		cmos->exposure_ratio = 0x40;	/* Q6 unity */
 		alloc_integration_time(&cmos->integration_time,
-				       &dev->sensor.ctrl.param.sensor_ctx);
+				       &t20_sensor_ctrl(dev)->param.sensor_ctx);
 		return 0;
 	}
 
 	ratio = cmos->ratio_request;
 	if (ratio < 0x40)
 		ratio = 0x40;
-	max_long_time = dev->sensor.ctrl.param.integration_time_long_max;
+	max_long_time = t20_sensor_ctrl(dev)->param.integration_time_long_max;
 	long_time = (ratio * cmos->integration_time) >> 6;
 	if (long_time >= 0x10000)
 		long_time = 0xffff;
@@ -1685,8 +1636,8 @@ uint32_t cmos_long_exposure_update(struct t20_fsm_cmos *cmos)
 		max_long_time = long_time;
 	dev = cmos->hdr.isp;		/* reload: the callback may have changed it */
 	cmos->integration_time_long = (uint16_t)max_long_time;
-	dev->sensor.ctrl.alloc_integration_time(&cmos->integration_time,
-						&dev->sensor.ctrl.param.sensor_ctx);
+	t20_sensor_ctrl(dev)->alloc_integration_time(&cmos->integration_time,
+						&t20_sensor_ctrl(dev)->param.sensor_ctx);
 
 	short_time = cmos->integration_time;
 	/* #1964: stock has GCC's divide trap here (kernel stop); keep the last ratio */
@@ -1738,11 +1689,11 @@ int32_t cmos_set_exposure_target(void *cmos_ptr, int32_t target, int32_t ratio)
 	int32_t diff;
 	int32_t sign;
 
-	if (isp->defect_pixel.field_14 != 0)
+	if (t20_dpc_table_busy(isp))
 		return 0;
 
 	tuning = (const struct t20_exposure_tuning *)_GET_UINT_PTR(
-		_GET_HDR_TABLE_INDEX(0x92, isp->general.wdr_mode));
+		_GET_HDR_TABLE_INDEX(0x92, t20_wdr_mode(isp)));
 	exposure = cmos->exposure_log2;
 	jump = tuning->target_jump;
 
@@ -1934,10 +1885,7 @@ int32_t cmos_fsm_process_event(int32_t *fsm_ptr, int32_t event)
 		if (fsm->state != 1)
 			return 0;
 		cmos_request_interrupt(fsm_ptr, 0x80);
-		{
-			int32_t *dev = *fsm_ptr;
-			*(uint8_t *)((uintptr_t)dev + 0xea) += 1;
-		}
+		t20_sensor_count_settled((struct t20_isp_ctx *)(uintptr_t)*fsm_ptr);
 		cmos_fsm_process_state(fsm_ptr);
 		return 1;
 	case 8:
@@ -2121,8 +2069,7 @@ uint32_t ae_read_full_histogram_data(uintptr_t ae_addr)
 		ae->hist_request = 0;
 		for (bin = 0; bin != 256; bin++)
 			api_buffer[bin] = ae->hist[bin];
-		apical_api_buffer_data_size = sizeof(ae->hist);
-		result = (uintptr_t)&apical_api_buffer_data_size;
+		result = t20_api_buffer_set(sizeof(ae->hist));
 	}
 	return result;
 }
@@ -2275,7 +2222,7 @@ T20_FW_FN void t20_compact_ae_reset(void)
 	t20_ae_last_population = 0;
 	t20_ae_last_exposure_log2 = 0;
 	t20_ae_last_isp_dgain_log2 = 0;
-	t20_ccm_awb_updates = 0;
+	t20_awb_ccm_frame_done();
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002b5bc origin=model_output original=AE_fsm_process_interrupt */
@@ -2322,7 +2269,7 @@ int32_t AE_fsm_process_interrupt(int32_t *fsm_ptr, char irq)
 		 * leave the seeded sensor exposure unchanged.
 		 */
 		target_table = _GET_HDR_TABLE_INDEX(T20_CAL_AE_BALANCED_START,
-			isp->general.wdr_mode);
+			t20_wdr_mode(isp));
 		if (_GET_WIDTH(target_table) == sizeof(u32) &&
 		    _GET_ROWS(target_table) * _GET_COLS(target_table) >= 7) {
 			const u32 *balanced = (void *)(uintptr_t)
@@ -2344,7 +2291,7 @@ int32_t AE_fsm_process_interrupt(int32_t *fsm_ptr, char irq)
 			ARRAY_SIZE(exposure_partition_int_priority) / 2);
 		if (result == 0 && raw_target && pi_coefficient && gain_accuracy)
 			target = t20_ae_corrected_target(raw_target,
-				simple_exposure_log2, isp->general.wdr_mode, &curve_value);
+				simple_exposure_log2, t20_wdr_mode(isp), &curve_value);
 		/*
 		 * #252: the error is log2(target) - log2(mean) in Q16 like the
 		 * OEM ae_calculate_target() (ae_balanced_func.c.o 0x37c-0x820),
@@ -2379,7 +2326,6 @@ int32_t AE_fsm_process_interrupt(int32_t *fsm_ptr, char irq)
 			struct t20_isp_ctx *ctx = ae->hdr.isp;
 			struct tx_isp_t20_nr_state *nr =
 				t20_fsm_sibling(ae, ae, noise_reduction);
-			struct t20_fsm_sharpening *sharpening = &ctx->sharpening;
 
 			/* openimp #285: like the OEM cmos_update_exposure_
 			 * history(), a manual time (stab.global_manual_integration_time) / analog gain
@@ -2417,7 +2363,7 @@ int32_t AE_fsm_process_interrupt(int32_t *fsm_ptr, char irq)
 			if (!stab.global_manual_isp_digital_gain)
 				stab.global_isp_digital_gain = (uint8_t)clamp_t(int32_t,
 					isp_dgain_log2 >> 11, 0, 255);
-			if (isp->general.wdr_mode == 0 && !isp->cmos.exposure_ratio)
+			if (t20_wdr_mode(isp) == 0 && !isp->cmos.exposure_ratio)
 				isp->cmos.exposure_ratio = T20_EXPOSURE_RATIO_Q6_ONE;
 			if (t20_simple_nr) {
 				int nr_result = 0;
@@ -2445,7 +2391,7 @@ int32_t AE_fsm_process_interrupt(int32_t *fsm_ptr, char irq)
 			 * effect; run the same update from here instead.
 			 */
 			if (t20_simple_sharpen || tx_isp_t20_fw_parked())
-				sharpening_update((int32_t *)sharpening);
+				sharpening_update((int32_t *)&ctx->sharpening);
 
 			/*
 			 * The quarantined event worker no longer fans AE gain changes out to
@@ -2454,25 +2400,23 @@ int32_t AE_fsm_process_interrupt(int32_t *fsm_ptr, char irq)
 			 * frame-start IRQ owns its temporal average and hardware commit.
 			 */
 			{
-				struct t20_fsm_color_matrix *color = &ctx->color_matrix;
-				struct t20_fsm_iridix *iridix = &ctx->iridix;
 				int iridix_result;
 
-				if (tx_isp_t20_fw_parked() && !t20_ccm_awb_updates) {
+				if (tx_isp_t20_fw_parked() && !t20_awb_ccm_ran()) {
 					/* OEM: color_matrix_update() per event 11;
 					 * includes mesh_shading_modulate_strength() */
-					color_matrix_update((int32_t *)color);
+					color_matrix_update((int32_t *)&ctx->color_matrix);
 					t20_ccm_frame_updates++;
 				} else if (tuning_feedback) {
-					mesh_shading_modulate_strength((int32_t *)color);
+					mesh_shading_modulate_strength((int32_t *)&ctx->color_matrix);
 				}
-				t20_ccm_awb_updates = 0;
+				t20_awb_ccm_frame_done();
 				if (!simple_iridix_initialized) {
-					iridix_initialize((int32_t *)iridix);
+					iridix_initialize((int32_t *)&ctx->iridix);
 					simple_iridix_initialized = true;
 				}
 				/* Fresh AE histograms own the target; frame-start owns its EMA. */
-				iridix_result = iridix_update((int32_t *)iridix);
+				iridix_result = iridix_update((int32_t *)&ctx->iridix);
 				if (t20_trace_events && tuning_feedback &&
 				    iq_trace_count++ < 16)
 					printk(KERN_INFO
@@ -2483,8 +2427,8 @@ int32_t AE_fsm_process_interrupt(int32_t *fsm_ptr, char irq)
 					       isp->cmos.exposure_log2,
 					       APICAL_READ_32(0x39c) & 0xffff,
 					       APICAL_READ_32(0x3c4) & 0xff,
-					       iridix->strength_q8 >> 8,
-					       iridix->hdr.state, iridix_result);
+					       t20_iridix_strength_q8(ctx) >> 8,
+					       ctx->iridix.hdr.state, iridix_result);
 			}
 		}
 		if (t20_trace_events && simple_trace_count++ < 32)
@@ -2500,18 +2444,9 @@ int32_t AE_fsm_process_interrupt(int32_t *fsm_ptr, char irq)
 		t20_ae_last_population = total;
 		t20_ae_last_exposure_log2 = simple_exposure_log2;
 		t20_ae_last_isp_dgain_log2 = isp_dgain_log2;
-		if (!t20_awb_feedback_ready) {
-			/* #252: "AE stable" = inside the log2 deadband (was
-			 * +-1 linear, i.e. +-10 % at comp 40, +-1.25 % at night) */
-			if (target && mean && t20_ae_log2_stable(error)) {
-				if (t20_awb_stable_ae_frames < 4)
-					t20_awb_stable_ae_frames++;
-				if (t20_awb_stable_ae_frames >= 4)
-					t20_awb_feedback_ready = true;
-			} else {
-				t20_awb_stable_ae_frames = 0;
-			}
-		}
+		/* #252: "AE stable" = inside the log2 deadband (was
+		 * +-1 linear, i.e. +-10 % at comp 40, +-1.25 % at night) */
+		t20_awb_ae_frame(target && mean && t20_ae_log2_stable(error));
 		return AE_request_interrupt(fsm_ptr, 1 << 3);
 	}
 
@@ -2539,7 +2474,7 @@ uint32_t ae_calculate_exposure_ratio(int32_t *ae_words)
 	uint32_t filtered;
 
 	tuning = (const struct t20_exposure_tuning *)_GET_UINT_PTR(
-		_GET_HDR_TABLE_INDEX(0x92, isp->general.wdr_mode));
+		_GET_HDR_TABLE_INDEX(0x92, t20_wdr_mode(isp)));
 
 	manual = (uint8_t)stab.global_manual_exposure_ratio;
 	ratio_out = (uint8_t)stab.global_max_exposure_ratio << 6;
@@ -2575,7 +2510,7 @@ uint32_t ae_calculate_exposure_ratio(int32_t *ae_words)
 
 		/* WDR modes 1 and 2 only: unsigned compare like the vendor
 		 * (0x2af10, openimp #595); linear mode keeps the plain ratio */
-		if ((uint32_t)(isp->general.wdr_mode - 1) < 2)
+		if ((uint32_t)(t20_wdr_mode(isp) - 1) < 2)
 			ratio = (ratio * ratio) >> 6;
 	} else {
 		ratio = (uint8_t)stab.global_exposure_ratio << 3;
@@ -2625,7 +2560,7 @@ uint16_t* ae_calculate_target(uintptr_t ae_addr)
 	 */
 	struct t20_fsm_ae *ae = (struct t20_fsm_ae *)ae_addr;
 	struct t20_isp_ctx *isp = ae->hdr.isp;
-	uint32_t mode = isp->general.wdr_mode;
+	uint32_t mode = t20_wdr_mode(isp);
 	uint32_t *tbl = (uint32_t *)_GET_UINT_PTR(_GET_HDR_TABLE_INDEX(146, mode));
 	uint32_t pop = ae->hist_total;
 	uint32_t comp = stab.global_ae_compensation;
@@ -2712,11 +2647,8 @@ static struct {
 	uint32_t key[3];	/* active size, lines per second, maximum analog gain */
 	struct t20_exposure_set set;	/* its time and gains, taken at the stream-off */
 	uint32_t look[14];	/* t20_ae_look_reg[] at the stream-off */
-	int32_t wb_log2[4];	/* the frame start writes the gains from here (t20_simple_awb=0) */
+	struct t20_awb_kept awb;
 	uint16_t iridix_q8;
-	bool wb;		/* or from the gains of the compact AWB: look[1..4], with its red / blue result */
-	bool wb_manual;		/* these are the manual gains: red / blue are not what they hold */
-	uint32_t red_q8, blue_q8, red_sum, blue_sum;
 } t20_ae_last;
 /* openimp #2606: written from the first frame start on, so the first picture had their init values */
 static const uint16_t t20_ae_look_reg[14] = {
@@ -2728,7 +2660,7 @@ static int32_t t20_ae_first;	/* the session starts with this exposure */
 
 static void t20_ae_session_key(const struct t20_isp_ctx *isp, uint32_t *key)
 {
-	const struct t20_sensor_param *p = &isp->sensor.ctrl.param;
+	const struct t20_sensor_param *p = t20_sensor_param(isp);
 
 	key[0] = (uint32_t)p->active.width << 16 | p->active.height;
 	key[1] = p->lines_per_second;
@@ -2750,37 +2682,15 @@ static void t20_ae_preset(struct t20_fsm_ae *ae, int32_t pi_coeff, int32_t expos
  */
 static void t20_ae_look(struct t20_isp_ctx *isp, bool save)
 {
-	struct t20_fsm_iridix *iridix = &isp->iridix;
 	uint32_t i;
 
 	if (save) {
-		t20_ae_last.wb = t20_simple_awb_initialized;
-		t20_ae_last.wb_manual = t20_simple_awb_manual_applied;
-		t20_ae_last.red_q8 = t20_simple_awb_red_q8;
-		t20_ae_last.blue_q8 = t20_simple_awb_blue_q8;
-		t20_ae_last.red_sum = t20_simple_awb_red_target_sum;
-		t20_ae_last.blue_sum = t20_simple_awb_blue_target_sum;
-		t20_ae_last.iridix_q8 = iridix->strength_q8;
-		memcpy(t20_ae_last.wb_log2, isp->awb.wb_log2, sizeof(t20_ae_last.wb_log2));
+		t20_awb_keep(isp, &t20_ae_last.awb);
+		t20_ae_last.iridix_q8 = t20_iridix_strength_q8(isp);
 	} else {
-		if (t20_ae_last.wb) {	/* the statistics are taken behind these gains */
-			/* after manual gains the first AWB run applies red / blue and skips its statistics, as inside a session */
-			t20_simple_awb_manual_applied = t20_ae_last.wb_manual;
-			t20_simple_awb_red_q8 = t20_ae_last.red_q8;
-			t20_simple_awb_blue_q8 = t20_ae_last.blue_q8;
-			if (t20_ae_start.quick) {	/* after a longer pause the first statistics fill the filter */
-				t20_simple_awb_red_target_sum = t20_ae_last.red_sum;
-				t20_simple_awb_blue_target_sum = t20_ae_last.blue_sum;
-			}
-			t20_simple_awb_gain_00 = t20_ae_last.look[1] & 0xfff;
-			t20_simple_awb_gain_01 = t20_ae_last.look[2] & 0xfff;
-			t20_simple_awb_gain_10 = t20_ae_last.look[3] & 0xfff;
-			t20_simple_awb_gain_11 = t20_ae_last.look[4] & 0xfff;
-			t20_simple_awb_initialized = true;
-		}
-		memcpy(isp->awb.wb_log2, t20_ae_last.wb_log2, sizeof(t20_ae_last.wb_log2));
-		iridix->strength_q8 = t20_ae_last.iridix_q8;
-		iridix->strength_acc = t20_ae_last.iridix_q8 * *(uint8_t *)_GET_UCHAR_PTR(0x107);
+		/* after a longer pause the first statistics fill the filter */
+		t20_awb_resume(isp, &t20_ae_last.awb, &t20_ae_last.look[1], t20_ae_start.quick);
+		t20_iridix_resume(isp, t20_ae_last.iridix_q8);
 	}
 	for (i = 0; i < ARRAY_SIZE(t20_ae_look_reg); i++) {
 		if (save)
@@ -2805,7 +2715,7 @@ static int32_t t20_ae_log2(uint32_t ev)
 bool t20_ae_session_stream(int on)
 {
 	struct t20_isp_ctx *isp = ((struct t20_fw_outer *)(void *)__fw)->isp;
-	struct t20_sensor_control *c = &isp->sensor.ctrl;
+	struct t20_sensor_control *c = t20_sensor_ctrl(isp);
 	struct t20_exposure_set set = t20_ae_last.set;
 	uint16_t lines = 0xffff;
 	uint32_t key[3], i;
@@ -2924,12 +2834,12 @@ int32_t ae_calculate_exposure(int32_t *ae_fsm)
 	int32_t exposure_log2;
 
 	if (manual_exposure == 0) {
-		int32_t hdr_byte = isp->general.wdr_mode;
+		int32_t hdr_byte = t20_wdr_mode(isp);
 		int32_t hdr_idx = _GET_HDR_TABLE_INDEX(0x92, hdr_byte);
 		int32_t tuning_addr = _GET_UINT_PTR(hdr_idx);
 		int32_t pi_coeff = *(int32_t *)(uintptr_t)tuning_addr;
-		int32_t again_log2 = isp->sensor.ctrl.param.again_log2_max;
-		int32_t dgain_log2 = isp->sensor.ctrl.param.dgain_log2_max;
+		int32_t again_log2 = t20_sensor_ctrl(isp)->param.again_log2_max;
+		int32_t dgain_log2 = t20_sensor_ctrl(isp)->param.dgain_log2_max;
 		int32_t isp_dgain_log2 = isp->cmos.isp_dgain_hw_max_log2;
 		int32_t max_inttime_word = APICAL_READ_32(0x40114); /* OEM: ext max_integration_time word (vendor 0x2b348) */
 		int32_t max_inttime_log2 = log2_fixed_to_fixed((uint32_t)max_inttime_word >> 0x10, 0, 0x10);
@@ -3007,7 +2917,7 @@ int32_t ae_calculate_exposure(int32_t *ae_fsm)
 	}
 
 	ae->exposure_log2 = (uint32_t)exposure_log2;
-	t20_gamma_plus_hook(exposure_log2, isp->general.wdr_mode);	/* #1337 oimp_gamma_plus (default: no write) */
+	t20_gamma_plus_hook(exposure_log2, t20_wdr_mode(isp));	/* #1337 oimp_gamma_plus (default: no write) */
 	uint32_t exposure_ratio = ae_calculate_exposure_ratio(ae_fsm);
 	ae->exposure_ratio = exposure_ratio;
 	return cmos_set_exposure_target(&isp->cmos, exposure_log2, (int32_t)exposure_ratio);
@@ -3024,7 +2934,7 @@ int32_t ae_exposure_correction(uintptr_t fsm_addr, uint32_t scale)
 	uint32_t lo, hi;
 
 	/* fsm_addr/scale are reused as scratch (OEM register reuse). */
-	table = _GET_UINT_PTR(_GET_HDR_TABLE_INDEX(146, ctx->general.wdr_mode));
+	table = _GET_UINT_PTR(_GET_HDR_TABLE_INDEX(146, t20_wdr_mode(ctx)));
 	scale = *(uint32_t *)table;
 	lo = ae->exposure_correction_lo;
 	fsm_addr = weight * scale;

@@ -6353,6 +6353,12 @@ t20_switches_1958_check:
 	sh ./check_t20_switches_1958.sh --mutate
 
 # openimp #1958: T10/T20: only Kbuild and the osdep files ask for the kernel version
+# T10/T20: a topic does not reach into the state of another one (openimp #1958)
+.PHONY: t20_topics_check
+CHECK_TARGETS += t20_topics_check
+t20_topics_check:
+	python3 ./t20_topics.py --mutate ../driver
+
 .PHONY: t20_osdep_1958_check
 CHECK_TARGETS += t20_osdep_1958_check
 t20_osdep_1958_check:

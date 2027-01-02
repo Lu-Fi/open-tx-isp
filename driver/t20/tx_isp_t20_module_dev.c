@@ -20,16 +20,14 @@
 #include <tx_isp/tx_isp_sinfo.h>
 #include "tx_isp_t20_osdep_dev.h"
 #include "tx_isp_t20_osdep_video.h"
+#include "tx_isp_t20_units.h"
 
 /* Bring-up tracing of the pipeline, subdev notify and video-in paths (the
  * notify trace runs for every frame-channel event, ~5 lines a second while
  * streaming). The vendor module prints none of it: off unless t20_trace=1.
  * TX_ISP_TRACE=n (Kbuild, TX_ISP_NO_TRACE) compiles all of these traces and
  * their t20_trace / t1x_runtime_trace / t20_trace_events parameters out. */
-#ifdef TX_ISP_NO_TRACE
-#define t20_trace 0
-#define isp_runtime_trace 0
-#else
+#ifndef TX_ISP_NO_TRACE
 int t20_trace;
 /* Hot-path progress prints (T20IRQ/T20I2C/T20TOPIRQ/T20IRQGUARD/T20FW write):
  * off by default so the dmesg ring keeps the real warnings/oopses. Errors and
@@ -229,7 +227,7 @@ static int tx_isp_media_pipeline_set_stream(struct tx_isp_media_pipeline *p, int
 	return ret;
 }
 
-struct tx_isp_media_pipeline_ops tx_isp_pipeline_ops = {
+static struct tx_isp_media_pipeline_ops tx_isp_pipeline_ops = {
 	.prepare = tx_isp_media_pipeline_prepare,
 	.unprepare = tx_isp_media_pipeline_unprepare,
 	.reset = tx_isp_media_pipeline_reset,
@@ -576,7 +574,6 @@ static int __init tx_isp_init(void)
 
 /* The composite open module also calls this on init rollback, so the helper
  * cannot live in discarded exit-only text. */
-void tx_isp_t20_fw_free_event_sem(void);
 static void tx_isp_exit(void)
 {
 	platform_driver_unregister(&tx_isp_driver);

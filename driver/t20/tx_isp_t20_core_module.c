@@ -21,11 +21,7 @@
 
 #include "apical_scaler_lut.h"
 
-void tx_isp_t20_sensor_exposure_invalidate(struct tx_isp_core_device *core);
-extern uint32_t t20_fw_context_word(unsigned int offset);
 static void t20_daynight_work(struct work_struct *work);
-extern bool t20_ae_session_stream(int on);	/* openimp #2591 */
-extern void tx_isp_t20_simple_awb_thread_reset(void);
 
 #define APICAL_LS_WORK_DAYNIGHT		17
 #if defined(CONFIG_SOC_T10)
@@ -462,10 +458,7 @@ static int isp_config_input_port(struct tx_isp_core_device *core)
 		case V4L2_MBUS_FMT_SBGGR10_1X10:
 		case V4L2_MBUS_FMT_SBGGR12_1X12:
 			color = APICAL_ISP_TOP_RGGB_START_B_GB_GR_R;
-			memcpy(isp_output_fmt[APICAL_ISP_RAW_FMT_INDEX].name, "Bayer formats (sBGGR)", 32);
-			isp_output_fmt[APICAL_ISP_RAW_FMT_INDEX].fourcc = V4L2_PIX_FMT_SBGGR12;
-			isp_output_fmt[APICAL_ISP_RAW_FMT_INDEX].depth = 16;
-			isp_output_fmt[APICAL_ISP_RAW_FMT_INDEX].priv = DMA_FORMAT_RAW16;
+			isp_output_fmt_raw("Bayer formats (sBGGR)", V4L2_PIX_FMT_SBGGR12);
 			contrl->fmt_start = APICAL_ISP_INPUT_RAW_FMT_INDEX_START;
 			contrl->fmt_end = APICAL_ISP_INPUT_RAW_FMT_INDEX_END;
 			break;
@@ -474,10 +467,7 @@ static int isp_config_input_port(struct tx_isp_core_device *core)
 		case V4L2_MBUS_FMT_SGBRG10_1X10:
 		case V4L2_MBUS_FMT_SGBRG12_1X12:
 			color = APICAL_ISP_TOP_RGGB_START_GB_B_R_GR;
-			memcpy(isp_output_fmt[APICAL_ISP_RAW_FMT_INDEX].name, "Bayer formats (sGBRG)", 32);
-			isp_output_fmt[APICAL_ISP_RAW_FMT_INDEX].fourcc = V4L2_PIX_FMT_SGBRG12;
-			isp_output_fmt[APICAL_ISP_RAW_FMT_INDEX].depth = 16;
-			isp_output_fmt[APICAL_ISP_RAW_FMT_INDEX].priv = DMA_FORMAT_RAW16;
+			isp_output_fmt_raw("Bayer formats (sGBRG)", V4L2_PIX_FMT_SGBRG12);
 			contrl->fmt_start = APICAL_ISP_INPUT_RAW_FMT_INDEX_START;
 			contrl->fmt_end = APICAL_ISP_INPUT_RAW_FMT_INDEX_END;
 			break;
@@ -486,10 +476,7 @@ static int isp_config_input_port(struct tx_isp_core_device *core)
 		case V4L2_MBUS_FMT_SGRBG10_1X10:
 		case V4L2_MBUS_FMT_SGRBG12_1X12:
 			color = APICAL_ISP_TOP_RGGB_START_GR_R_B_GB;
-			memcpy(isp_output_fmt[APICAL_ISP_RAW_FMT_INDEX].name, "Bayer formats (sGRBG)", 32);
-			isp_output_fmt[APICAL_ISP_RAW_FMT_INDEX].fourcc = V4L2_PIX_FMT_SGRBG12;
-			isp_output_fmt[APICAL_ISP_RAW_FMT_INDEX].depth = 16;
-			isp_output_fmt[APICAL_ISP_RAW_FMT_INDEX].priv = DMA_FORMAT_RAW16;
+			isp_output_fmt_raw("Bayer formats (sGRBG)", V4L2_PIX_FMT_SGRBG12);
 			contrl->fmt_start = APICAL_ISP_INPUT_RAW_FMT_INDEX_START;
 			contrl->fmt_end = APICAL_ISP_INPUT_RAW_FMT_INDEX_END;
 			break;
@@ -498,10 +485,7 @@ static int isp_config_input_port(struct tx_isp_core_device *core)
 		case V4L2_MBUS_FMT_SRGGB10_1X10:
 		case V4L2_MBUS_FMT_SRGGB12_1X12:
 			color = APICAL_ISP_TOP_RGGB_START_R_GR_GB_B;
-			memcpy(isp_output_fmt[APICAL_ISP_RAW_FMT_INDEX].name, "Bayer formats (sRGGB)", 32);
-			isp_output_fmt[APICAL_ISP_RAW_FMT_INDEX].fourcc = V4L2_PIX_FMT_SRGGB12;
-			isp_output_fmt[APICAL_ISP_RAW_FMT_INDEX].depth = 16;
-			isp_output_fmt[APICAL_ISP_RAW_FMT_INDEX].priv = DMA_FORMAT_RAW16;
+			isp_output_fmt_raw("Bayer formats (sRGGB)", V4L2_PIX_FMT_SRGGB12);
 			contrl->fmt_start = APICAL_ISP_INPUT_RAW_FMT_INDEX_START;
 			contrl->fmt_end = APICAL_ISP_INPUT_RAW_FMT_INDEX_END;
 			break;

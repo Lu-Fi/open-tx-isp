@@ -207,7 +207,7 @@ int32_t apical_isp_init(uintptr_t ctx_addr)
 	t20fw_trace("T20FW process ae\n"); AE_fsm_process_state((int32_t *)&isp->ae);
 	t20fw_trace("T20FW process awb\n"); AWB_fsm_process_state((int32_t *)&isp->awb);
 	/* The incomplete OEM state graph stops before arming AWB statistics. */
-	if (t20_simple_awb)
+	if (tx_isp_t20_simple_awb_enabled())
 		AWB_request_interrupt((int32_t *)&isp->awb, 1 << 4);
 	t20fw_trace("T20FW process color_matrix\n"); color_matrix_fsm_process_state((int32_t *)&isp->color_matrix);
 	t20fw_trace("T20FW process iridix\n"); iridix_fsm_process_state((int32_t *)&isp->iridix);

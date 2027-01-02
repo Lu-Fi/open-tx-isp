@@ -67,6 +67,23 @@ The driver builds for 3.10.14, 7.3.11 and 7.4. Only Kbuild and these files may a
   `if (OSDEP_WAIT_UNLOCKED)`, a constant, so the compiler drops the other way.
 - `tests/check_t20_osdep_1958.sh` fails on any other place.
 
+## Boundaries between the topics (T10 / T20)
+
+Every topic of the firmware has a header `tx_isp_t20_<topic>.h` (`osdep`: `tx_isp_t20_osdep_bus.h`) with what the others may use: its
+functions, and small functions that read or set a part of its state (`t20_ae_gain_log2()`, `t20_wdr_mode()`, `t20_awb_keep()`).
+`tx_isp_t20_int.h` includes them all. Everything else of a topic is private:
+
+- its variables are `static`, also when another topic needs the value: it gets a function;
+- its object in the firmware context (`struct t20_fsm_<name>`) is used by this topic only. The context keeps the layout of stock. The
+  dispatcher (`irq`, `module`) knows state and interrupt mask (`hdr`) of each object.
+
+`tx_isp_t20_units.h` has the functions one compile unit calls in another (firmware, ISP core, sensor, interrupt line); both sides include it.
+No `.c` file declares something from outside itself.
+
+The topics are one compile unit, so the compiler does not see a violation. `tests/t20_topics.py` does; it also has the list of what is
+shared on purpose: `stab` (the table of the tuning interface), `__fw` (memory of the firmware), the lock of the top registers and the
+trace switches.
+
 Rules:
 
 - `tx_isp_<soc>_int.h` holds only what more than one theme uses: types, macros, prototypes, `extern` variables. No variables, no

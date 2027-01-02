@@ -1,11 +1,8 @@
 /* Apical firmware of the T10 / T20: gamma, Iridix (local tone mapping), contrast, anti fog */
 #include "tx_isp_t20_int.h"
 
-extern uint32_t t20_drc_ratio;
-extern uint32_t t20_defog_floor;
-extern volatile uint32_t t20_antifog_level;
-extern volatile uint32_t t20_antifog_gen;
-extern volatile uint32_t t20_antifog_hw_want;
+static uint32_t t20_drc_ratio = 128;
+static uint32_t t20_defog_floor;	/* 0 = off, else minimum auto Iridix strength */
 static void t20_antifog_apply(void);
 static void t20_antifog_again(void);
 int32_t iridix_request_interrupt(int32_t *arg1, int32_t arg2);
@@ -46,7 +43,7 @@ static unsigned int t20_iridix_lut_init_count;
 module_param(t20_iridix_lut_init_count, uint, 0444);
 static unsigned int t20_gamma_ev_knot[TX_ISP_GAMMA_PLUS_KNOTS] = TX_ISP_GAMMA_PLUS_KNOT_INIT;
 static unsigned int t20_gamma_ev_str[TX_ISP_GAMMA_PLUS_KNOTS] = TX_ISP_GAMMA_PLUS_STR_INIT;
-struct tx_isp_gamma_plus t20_gamma_plus_st;
+static struct tx_isp_gamma_plus t20_gamma_plus_st;
 module_param_array_named(gamma_ev_knot, t20_gamma_ev_knot, uint, NULL, 0644);
 MODULE_PARM_DESC(gamma_ev_knot, "oimp_gamma_plus: 10 EV knots (integration lines x gain, strictly increasing)");
 module_param_array_named(gamma_ev_str, t20_gamma_ev_str, uint, NULL, 0644);
@@ -225,28 +222,6 @@ int32_t iridix_strength(int32_t unused_ctx, int32_t value, char direction, int32
 	return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001da68 origin=model_output original=contrast_strength */
-int32_t contrast_strength(void *ctx, int32_t value, char direction, int32_t *result)
-{
-	struct t20_isp_ctx *isp = ctx;
-	uint32_t mode = (uint32_t)(uint8_t)direction;
-
-	*result = 0;
-
-	if (mode == 0) {
-		isp->matrix_yuv.strength[1] = (uint8_t)value;
-		if ((uint32_t)value < 0x100) {
-			matrix_yuv_update((void *)&isp->matrix_yuv);
-			return 0;
-		}
-	} else if (mode == 1) {
-		*result = isp->matrix_yuv.strength[1];
-		return 0;
-	}
-
-	return 2;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001db38 origin=model_output original=antifog_mode */
 int32_t antifog_mode(int32_t ctx, int32_t value, char direction, int32_t *result)
 {
@@ -294,7 +269,7 @@ int32_t antifog_set_preset(void *ctx, int32_t value, char direction, int32_t *re
 	 * 0xffffffff on cam-E with ANTIFOG_STRONG).  Rewritten from the
 	 * disassembly; only applies while antifog is enabled (base+0x1526).
 	 */
-	uint8_t *base = (uint8_t *)ctx;
+	struct t20_isp_ctx *isp = ctx;
 	uint32_t nib;
 	uint8_t strength;
 
@@ -302,7 +277,7 @@ int32_t antifog_set_preset(void *ctx, int32_t value, char direction, int32_t *re
 	if ((uint8_t)direction != 0) {
 		if ((uint8_t)direction != 1)
 			return 1;
-		*result = (int32_t)base[0x1525];
+		*result = (int32_t)isp->general.antifog_preset;
 		return 0;
 	}
 
@@ -323,13 +298,13 @@ int32_t antifog_set_preset(void *ctx, int32_t value, char direction, int32_t *re
 		*result = 1;
 		return 5;
 	}
-	if (!base[0x1526])
+	if (!isp->general.antifog_on)
 		return 0;
 	stab.global_manual_iridix = 1;
 	APICAL_WRITE_32(0x3c8, (APICAL_READ_32(0x3c8) & 0xfffffff0) | nib);
 	APICAL_WRITE_32(0x3c8, (APICAL_READ_32(0x3c8) & 0xffffff0f) | (nib << 4));
 	stab.global_iridix_strength_target = strength;
-	base[0x1525] = (uint8_t)value;
+	isp->general.antifog_preset = (uint8_t)value;
 	return 0;
 }
 
@@ -337,8 +312,6 @@ int32_t antifog_set_preset(void *ctx, int32_t value, char direction, int32_t *re
 void iridix_fsm_process_interrupt(struct t20_fsm_iridix *fsm, char irq)
 {
 	struct t20_isp_ctx *isp;
-	struct t20_fsm_cmos *cmos;
-	struct t20_exposure_set *exposure;
 	int32_t reg_val;
 	int32_t prev_idx;
 	int32_t exp_cur;
@@ -359,12 +332,9 @@ void iridix_fsm_process_interrupt(struct t20_fsm_iridix *fsm, char irq)
 
 	reg_val = APICAL_READ_32(0x2c0);
 	isp = fsm->hdr.isp;
-	cmos = &isp->cmos;
 	prev_idx = (reg_val & 0x80) ? 0 : -1;
-	exposure = cmos_get_frame_exposure_set(cmos, (reg_val & 0x80) ? 1 : 0);
-	exp_cur = exposure->exposure_log2;
-	exposure = cmos_get_frame_exposure_set(cmos, prev_idx);
-	exp_prev = exposure->exposure_log2;
+	exp_cur = t20_ae_frame_exposure_log2(isp, (reg_val & 0x80) ? 1 : 0);
+	exp_prev = t20_ae_frame_exposure_log2(isp, prev_idx);
 	exp_delta = exp_prev - exp_cur;
 	strength = (int32_t)math_exp2(exp_delta, 0x10, 8);
 
@@ -442,8 +412,7 @@ int32_t iridix_init_pre_post_gamma(struct t20_fsm_iridix *fsm)
 		}
 	} else {
 		for (i = 0; i < (uint32_t)_GET_LEN(T20_CAL_IRIDIX_RGB2REC709); i++) {
-			mode = ((struct t20_isp_ctx *)(uintptr_t)fsm->hdr.isp)
-				->general.wdr_mode - 1;
+			mode = t20_wdr_mode((struct t20_isp_ctx *)(uintptr_t)fsm->hdr.isp) - 1;
 			node_offset = (uintptr_t)i << 1;
 			if (mode >= 2) {
 				lut_cc16 = _GET_USHORT_PTR(T20_CAL_IRIDIX_REC709TORGB);
@@ -579,7 +548,7 @@ int32_t iridix_initialize(int32_t *fsm)
 	t20_antifog_again();
 
 	base_ptr = *(uint32_t **)iridix_fsm;
-	mode = ((struct t20_isp_ctx *)base_ptr)->general.wdr_mode;
+	mode = t20_wdr_mode((struct t20_isp_ctx *)base_ptr);
 
 	if (mode != 0) {
 		if (mode == 3) {
@@ -632,12 +601,12 @@ unsigned int iridix_control_strength_calculate(int32_t * fsm) {
     };
     void *isp = *(void **)fsm;
     int32_t weighted_sum = 0;
-    uint32_t target_cumulative_count = (uint32_t)TUNING_U16(IRIDIX_HISTOGRAM_TARGET) * (uint32_t)ISP_CTX->ae.hist_total / PERCENT_SCALE;
+    uint32_t target_cumulative_count = (uint32_t)TUNING_U16(IRIDIX_HISTOGRAM_TARGET) * (uint32_t)t20_ae_hist_total(ISP_CTX) / PERCENT_SCALE;
     int32_t cum_count = 0;
     int32_t *bin_index = 0;
 
     do {
-        int32_t bin_count = ISP_CTX->ae.hist[(uintptr_t)bin_index];
+        int32_t bin_count = t20_ae_hist(ISP_CTX)[(uintptr_t)bin_index];
         cum_count += bin_count;
         weighted_sum += bin_count * (uintptr_t)bin_index;
 
@@ -670,14 +639,14 @@ unsigned int iridix_control_strength_calculate(int32_t * fsm) {
      * 32-bit read sees 0x01000001 in FS-HDR mode, takes the linear branch
      * and asks for HDR table 0x24 + 0x1000001: _GET_LUT_PTR() finds no
      * such table and never returns. */
-    if (ISP_CTX->general.wdr_mode != 1) {
+    if (t20_wdr_mode(ISP_CTX) != 1) {
         active_isp = *(void **)fsm;
     } else {
         percentile_bin = (int32_t)TUNING_U16(IRIDIX_HISTOGRAM_MAX) << 2;
         active_isp = *(void **)fsm;
     }
 
-    uint32_t wdr_mode = (uint32_t)(ACTIVE_ISP_CTX->general.wdr_mode);
+    uint32_t wdr_mode = (uint32_t)(t20_wdr_mode(ACTIVE_ISP_CTX));
     uint16_t strength_q8;
 
     if (wdr_mode != 1) {
@@ -696,13 +665,13 @@ unsigned int iridix_control_strength_calculate(int32_t * fsm) {
             percentile_range = 1;
 
         int32_t histogram_percent = (percentile_bin - 1) * PERCENT_SCALE / percentile_range;
-        int32_t full_strength_exposure = *(int32_t *)_GET_UINT_PTR(_GET_HDR_TABLE_INDEX(T20_CAL_IRIDIX_EV_LIM_NO_STR_LINEAR, (int32_t)ISP_CTX->general.wdr_mode));
+        int32_t full_strength_exposure = *(int32_t *)_GET_UINT_PTR(_GET_HDR_TABLE_INDEX(T20_CAL_IRIDIX_EV_LIM_NO_STR_LINEAR, (int32_t)t20_wdr_mode(ISP_CTX)));
         /* OEM 0x22028-0x22038 clamps the signed percentile to zero. */
         int32_t histogram_factor = max_t(int32_t, (int16_t)histogram_percent, 0);
         int32_t exposure_factor = PERCENT_SCALE;
 
-        if ((uint32_t)ISP_CTX->cmos.exposure_log2 >= TUNING_U32(IRIDIX_NO_STRENGTH_EXPOSURE)) {
-            int32_t current_exposure = ISP_CTX->cmos.exposure_log2;
+        if ((uint32_t)t20_ae_exposure_log2(ISP_CTX) >= TUNING_U32(IRIDIX_NO_STRENGTH_EXPOSURE)) {
+            int32_t current_exposure = t20_ae_exposure_log2(ISP_CTX);
             exposure_factor = 0;
 
             if ((uint32_t)full_strength_exposure >= (uint32_t)current_exposure) {
@@ -719,7 +688,7 @@ unsigned int iridix_control_strength_calculate(int32_t * fsm) {
         int32_t exposure_below_histogram = exposure_factor < histogram_factor ? 1 : 0;
 
         if (exposure_factor < (int32_t)TUNING_U16(IRIDIX_MIN_EXPOSURE_FACTOR)) {
-            if ((uint32_t)ISP_CTX->cmos.exposure_log2 < TUNING_U32(IRIDIX_NO_STRENGTH_EXPOSURE)) {
+            if ((uint32_t)t20_ae_exposure_log2(ISP_CTX) < TUNING_U32(IRIDIX_NO_STRENGTH_EXPOSURE)) {
                 exposure_factor = (int32_t)TUNING_U16(IRIDIX_MIN_EXPOSURE_FACTOR);
             } else if (exposure_factor < 0) {
                 exposure_factor = 0;
@@ -805,7 +774,7 @@ uint32_t calc_fe_lut_output(int32_t *fsm, int16_t value)
 {
 	uint32_t result = (uint32_t)(uint16_t)value;
 	struct t20_isp_ctx *isp = (struct t20_isp_ctx *)(uintptr_t)*(uint32_t *)fsm;
-	uint8_t hdr_idx = isp->general.wdr_mode;
+	uint8_t hdr_idx = t20_wdr_mode(isp);
 
 	if (hdr_idx == 0)
 		return result;
@@ -816,7 +785,7 @@ uint32_t calc_fe_lut_output(int32_t *fsm, int16_t value)
 	uint32_t mid = calc_equidistant_modulation_u16((uint16_t)result, table1, (uint16_t)len1);
 
 	isp = (struct t20_isp_ctx *)(uintptr_t)*(uint32_t *)fsm;
-	hdr_idx = isp->general.wdr_mode;
+	hdr_idx = t20_wdr_mode(isp);
 	int32_t idx2 = _GET_HDR_TABLE_INDEX(0x1f, hdr_idx);
 	uint16_t *table2 = (uint16_t *)_GET_USHORT_PTR(idx2);
 	uint32_t len2 = (uint32_t)_GET_LEN(_GET_HDR_TABLE_INDEX(0x1f, hdr_idx));
@@ -926,6 +895,12 @@ int32_t iridix_fsm_process_event(int32_t *fsm_ptr, int32_t event)
 }
 
 /* openimp #1337 oimp_gamma_plus: EV event from the AE exposure, rewrites the three LUT blocks only when the strength changed */
+/* the gamma table to load instead of lut, NULL = lut itself */
+T20_FW_FN const uint16_t *t20_gamma_plus_lut(const uint16_t *lut, uint32_t len, uint32_t wdr_mode, uint16_t *buf)
+{
+	return tx_isp_gamma_plus_apical_lut(&t20_gamma_plus_st, lut, len, wdr_mode, buf);
+}
+
 T20_FW_FN noinline void t20_gamma_plus_hook(int32_t exposure_log2, uint32_t wdr_mode)
 {
 	uint16_t buf[TX_ISP_GAMMA_PLUS_POINTS];
@@ -1002,9 +977,9 @@ uint32_t luts_fetch(uint32_t pos, uint32_t start, uint32_t end, uint32_t step, u
  *     and puts the original value back on "off".
  * Device test pending (the host harness cannot reproduce the hangs).
  */
-volatile uint32_t t20_antifog_level;
-volatile uint32_t t20_antifog_gen;
-volatile uint32_t t20_antifog_hw_want;	/* bit 8 pending, bit 9 enable, bits 0..7 value */
+static volatile uint32_t t20_antifog_level;
+static volatile uint32_t t20_antifog_gen;
+static volatile uint32_t t20_antifog_hw_want;	/* bit 8 pending, bit 9 enable, bits 0..7 value */
 static uint32_t t20_antifog_seen_gen;
 static uint32_t t20_antifog_on;		/* level applied by this path, 0 = none */
 static uint8_t t20_antifog_saved_max;	/* stab.global_maximum_iridix_strength before the preset */
@@ -1012,8 +987,8 @@ static uint8_t t20_antifog_saved_target;	/* the same for stab.global_iridix_stre
 static uint8_t t20_antifog_prev_manual;	/* stab.global_manual_iridix before the preset */
 static uint8_t t20_antifog_var_saved;
 static uint8_t t20_antifog_var_valid;
-uint32_t t20_antifog_variance;
-uint32_t t20_antifog_ignored;		/* requests with the Iridix block off */
+static uint32_t t20_antifog_variance;
+static uint32_t t20_antifog_ignored;		/* requests with the Iridix block off */
 module_param(t20_antifog_variance, uint, 0644);
 MODULE_PARM_DESC(t20_antifog_variance,
 	"1: the anti-fog presets also write the Iridix variance nibbles (0x3c8) at the frame-start commit; 0 (default): strength only");
@@ -1132,8 +1107,22 @@ T20_FW_FN void t20_antifog_hw_apply(void)
 		t20_antifog_var_valid = 0;
 	}
 }
-uint32_t t20_drc_ratio = 128;
-uint32_t t20_defog_floor;	/* 0 = off, else minimum auto Iridix strength */
+
+void t20_drc_ratio_set(uint32_t ratio)
+{
+	t20_drc_ratio = ratio;
+}
+
+uint32_t t20_drc_ratio_get(void)
+{
+	return t20_drc_ratio;
+}
+
+/* 0..128 off, 129..255 lower bound for the auto Iridix strength */
+void t20_defog_set(uint32_t strength)
+{
+	t20_defog_floor = strength > 128 ? strength : 0;
+}
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002f430 origin=model_output original=histogramspace_to_gamma_space */
 uint32_t histogramspace_to_gamma_space(int32_t value)

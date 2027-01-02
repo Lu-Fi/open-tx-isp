@@ -357,8 +357,7 @@ int32_t apical_api_calibration(uint32_t cal_id, uint32_t direction, void *data, 
 #define CAL_CTX(member) (fw_ctx + (__builtin_offsetof(struct t20_fw_outer, isp) + \
 				   __builtin_offsetof(struct t20_isp_ctx, member)))
 /* WDR mode of the context that owns the general FSM. */
-#define CAL_WDR_MODE() (*(uint8_t *)(owner + \
-				     __builtin_offsetof(struct t20_isp_ctx, general.wdr_mode)))
+#define CAL_WDR_MODE() t20_wdr_mode((struct t20_isp_ctx *)(uintptr_t)(owner))
 
 	*result_out = 0;
 	api2frm = (uint32_t)(uintptr_t)GET_API2FRM_IDX();

@@ -23,6 +23,7 @@
 #include "apical_modulation.h"
 #include "sensor_drv.h"
 #include "tx_isp_t20_ae_max.h"
+#include "tx_isp_t20_units.h"
 
 /* the sensor modules convert their gain tables with these */
 EXPORT_SYMBOL(log2_fixed_to_fixed);

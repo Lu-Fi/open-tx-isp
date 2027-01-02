@@ -575,10 +575,10 @@ int32_t register_value(void *api, uint32_t data, char direction, uint32_t *resul
 	if (reg_id == 0x5d) {
 		bus = &isp->general.sbus;
 	} else if (reg_id == 0x5e) {
-		bus = &isp->sensor.isp_sbus;
+		bus = t20_sensor_isp_bus(isp);
 		isp->general.register_size = 0x10;
 	} else if (reg_id == 0x5b) {
-		bus = &isp->sensor.ctrl.sbus;
+		bus = &t20_sensor_ctrl(isp)->sbus;
 	} else {
 		*result_out = 1;
 		return 5;

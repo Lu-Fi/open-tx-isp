@@ -22,7 +22,7 @@ int32_t flash_processing(struct t20_fsm_flash *flash);
  */
 bool tx_isp_t20_fw_may_park(void)
 {
-	return t20_simple_ae && t20_simple_awb;
+	return tx_isp_t20_compact_ae_enabled() && tx_isp_t20_simple_awb_enabled();
 }
 static uintptr_t __key_0;
 static int32_t flock;
@@ -435,7 +435,7 @@ int32_t apical_cmd_process(void)
 
 	if (cmd >= 14) {
 		if (apical_api_read_buffer(api_buffer))
-			apical_api_buffer_data_size = 0;
+			t20_api_buffer_set(0);
 		return 0x50000;
 	}
 
@@ -558,7 +558,7 @@ int32_t apical_cmd_process(void)
 
 	/* a non-empty read-out consumes the pending buffer size (vendor 0x17ff8) */
 	if (apical_api_read_buffer(api_buffer))
-		apical_api_buffer_data_size = 0;
+		t20_api_buffer_set(0);
 
 	return 0x50000;
 }
@@ -618,18 +618,18 @@ uint32_t general_frame_start(uint32_t *fsm)
 
 	/* Brightest bins: hist[246..255]. */
 	for (i = 0; i < T20_HIST_BRIGHT_COUNT; i++)
-		pixel_sum += isp->ae.hist[T20_HIST_BRIGHT_FIRST + i];
+		pixel_sum += t20_ae_hist(isp)[T20_HIST_BRIGHT_FIRST + i];
 
 	if (general->wdr_mode != 0) {
-		uint32_t *dark_bins = isp->ae.hist;
-		uint32_t *dark_end = dark_bins + T20_HIST_DARK_WDR_COUNT;
+		const uint32_t *dark_bins = t20_ae_hist(isp);
+		const uint32_t *dark_end = dark_bins + T20_HIST_DARK_WDR_COUNT;
 
 		/* WDR: widest dark range, hist[0..49]. */
 		do {
 			pixel_sum += *dark_bins++;
 		} while (dark_end != dark_bins);
 
-		total_pixels = isp->ae.hist_total;
+		total_pixels = t20_ae_hist_total(isp);
 		if (!total_pixels)
 			BUG();
 
@@ -650,9 +650,9 @@ uint32_t general_frame_start(uint32_t *fsm)
 
 	/* Linear mode: narrow dark range, hist[0..9]. */
 	for (i = 0; i < T20_HIST_DARK_LINEAR_COUNT; i++)
-		pixel_sum += isp->ae.hist[i];
+		pixel_sum += t20_ae_hist(isp)[i];
 
-	total_pixels = isp->ae.hist_total;
+	total_pixels = t20_ae_hist_total(isp);
 	if (!total_pixels)
 		BUG();
 
@@ -685,9 +685,9 @@ uint32_t general_frame_end(uint32_t *fsm)
 
 	isp = general->hdr.isp;
 	general->wdr_mode = new_mode;
-	isp->sensor.ctrl.set_wdr_mode(&isp->sensor.ctrl.sbus, new_mode,
-				      &isp->sensor.ctrl.param);
-	isp->sensor.ctrl.param.sensor_ctx.wdr_mode = general->wdr_mode_request;
+	t20_sensor_ctrl(isp)->set_wdr_mode(&t20_sensor_ctrl(isp)->sbus, new_mode,
+				      &t20_sensor_ctrl(isp)->param);
+	t20_sensor_ctrl(isp)->param.sensor_ctx.wdr_mode = general->wdr_mode_request;
 	general_set_wdr_mode((int32_t *)fsm);
 	result = color_matrix_change_CCMs((uintptr_t)&isp->color_matrix);
 	general->extreme_streak = 0;
@@ -764,7 +764,7 @@ int32_t apical_isp_process_interrupt(void *ctx, char event)
 		if (trace_ae)
 			printk(KERN_INFO "T20AE dispatch before event=%u status=%08x pending=%08x ae=%p isp=%p fw=%p\n",
 			       bit, (uint32_t)isp->ae.hdr.pending_irq,
-			       isp->ae.word_0c, (char *)&isp->ae,
+			       (uint32_t)IRQ_MASK(ae), (char *)&isp->ae,
 			       isp->ae.hdr.isp, (void *)isp->fw);
 		IRQ_STATUS(ae) = (~v | IRQ_MASK(ae)) & IRQ_STATUS(ae);
 		AE_fsm_process_interrupt((int32_t *)&isp->ae, (char)bit);
@@ -1091,15 +1091,14 @@ sequence_step = fl->sequence_step;
 
 if (sequence_step == 0) {
 	fl->sequence_step = 1;
-	fl->ref_val = isp->ae.exposure_log2;
+	fl->ref_val = t20_ae_wanted_log2(isp);
 	stab.global_manual_awb = 1;
-	isp->awb.ccm_transition_steps = 1;
-	isp->awb.light_source_hold_frames = 1;
+	t20_awb_set_speed(isp, 1, 1);
 	write_to_flash_output_port(1);
 	fl->count = 0;
-	result = isp->ae.exposure_log2;
+	result = t20_ae_wanted_log2(isp);
 } else if (sequence_step == 1) {
-	exposure_log2 = isp->ae.exposure_log2;
+	exposure_log2 = t20_ae_wanted_log2(isp);
 	reference_log2 = fl->ref_val;
 	ref_delta = exposure_log2 - reference_log2;
 	ref_delta_abs = (ref_delta >> 31) ^ ref_delta;
@@ -1113,7 +1112,7 @@ if (sequence_step == 0) {
 	delta_limit = ref_delta_abs / 1000;
 
 	if (delta_limit < last_delta_abs || fl->count >= 0x10) {
-		result = isp->ae.exposure_log2;
+		result = t20_ae_wanted_log2(isp);
 	} else {
 		/* Blend towards the flash white-balance targets. */
 		blend = (ref_delta_abs << 8) / 0x61a80;
@@ -1135,20 +1134,19 @@ if (sequence_step == 0) {
 		stab.global_awb_blue_gain = (uint8_t)((delta_blue * blend_step) >> 8) + old_blue;
 
 		fl->sequence_step = 2;
-		result = isp->ae.exposure_log2;
+		result = t20_ae_wanted_log2(isp);
 	}
 } else if (sequence_step < 6) {
 	fl->count += 1;
 	fl->sequence_step = sequence_step + 1;
-	result = isp->ae.exposure_log2;
+	result = t20_ae_wanted_log2(isp);
 } else {
 	stab.global_manual_awb = 0;
 	fl->sequence_step = 0;
-	isp->awb.ccm_transition_steps = 0x23;
-	isp->awb.light_source_hold_frames = 0xf;
+	t20_awb_set_speed(isp, 0x23, 0xf);
 	apical_isp_raise_event(fl->hdr.isp, 0xa);
 	write_to_flash_output_port(0);
-	result = isp->ae.exposure_log2;
+	result = t20_ae_wanted_log2(isp);
 }
 
 fl->last_val = result;

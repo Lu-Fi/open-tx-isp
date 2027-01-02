@@ -33,10 +33,6 @@
  */
 #include "tx_isp_t20_ae_max.h"
 
-extern bool tx_isp_t20_compact_ae_enabled(void);
-extern uint32_t tx_isp_t20_ae_max_integration_time(void);
-extern int t20_mesh_mirrored;
-extern int t20_mesh_mode;
 
 #define SOFT_VERSION "H201709151519"
 #define FIRMWARE_VERSION "H01-380"
@@ -291,7 +287,7 @@ static void isp_m0_show_ccm_lsc(struct seq_file *m)
 	unsigned int bank = APICAL_READ_32(0x394);
 	unsigned int alpha = APICAL_READ_32(0x398);
 	int c[9];
-	int i;
+	int i, mesh_mode, mesh_mirrored = t20_mesh_state(&mesh_mode);
 
 	for (i = 0; i < 9; i++)
 		c[i] = isp_m0_s16(APICAL_READ_32(0x480 + 4 * i) & 0xffff);
@@ -307,9 +303,9 @@ static void isp_m0_show_ccm_lsc(struct seq_file *m)
 		   bank & 7, (bank >> 8) & 7, (bank >> 16) & 7,
 		   alpha & 0xff, (alpha >> 8) & 0xff, (alpha >> 16) & 0xff);
 	seq_printf(m, "ISP LSC mesh : mode %d, %s, ISP mirror %s\n",
-		   t20_mesh_mode,
-		   t20_mesh_mirrored < 0 ? "not loaded" :
-		   t20_mesh_mirrored ? "mirrored" : "normal",
+		   mesh_mode,
+		   mesh_mirrored < 0 ? "not loaded" :
+		   mesh_mirrored ? "mirrored" : "normal",
 		   (top & 2) ? "Disable" : "Enable");
 	seq_printf(m, "ISP Iridix module : %s\n", (top & (1 << 15)) ? "Bypass" : "Enable");
 	seq_printf(m, "ISP Iridix strength : %d\n", APICAL_READ_32(0x3c4) & 0xff);

@@ -13,7 +13,7 @@ cut_all() { # frame-channel.c device.c firmware.c -> $w/*.c
 	awk '/^	if\(a->c.top < 0\|\| a->c.left < 0/{f=1} f{print} f&&/\)\{$/{exit}' "$1" | sed '$s/{$//' > "$w/crop.c"
 	awk '/^static int frame_channel_vidioc_g_fmt_vid_cap\(/{f=1} f{print} f&&/^}/{exit}' "$1" > "$w/gfmt.c"
 	awk '/^static int tx_isp_media_pipeline_set_clk\(/{f=1} /^static int tx_isp_media_pipeline_prepare\(/{f=0}
-	     /^static int tx_isp_media_pipeline_init\(/{f=1} /^struct tx_isp_media_pipeline_ops/{f=0} f' "$2" |
+	     /^static int tx_isp_media_pipeline_init\(/{f=1} /^(static )?struct tx_isp_media_pipeline_ops/{f=0} f' "$2" |
 		awk '/^static int tx_isp_media_pipeline_reset\(/{f=1} f&&/^}/{f=0; next} !f' > "$w/pipe.c"
 	# the 3.10 forms of the stream questions (tx_isp_t20_osdep_dev.h)
 	awk '/^#else/{p=1} p&&/^#define osdep_stream_/' "$S/tx_isp_t20_osdep_dev.h" > "$w/osdep.h"; cat "$w/pipe.c" >> "$w/osdep.h"; mv "$w/osdep.h" "$w/pipe.c"

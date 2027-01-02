@@ -395,7 +395,7 @@ static int isp_core_config_dma_channel_write(struct tx_isp_core_device *core,
 
 	return ISP_SUCCESS;
 }
-struct frame_channel_format isp_output_fmt[APICAL_ISP_FMT_MAX_INDEX] = {
+static struct frame_channel_format isp_output_fmt[APICAL_ISP_FMT_MAX_INDEX] = {
 	{
 		.name     = "YUV 4:2:0 semi planar, Y/CbCr",
 		.fourcc   = V4L2_PIX_FMT_NV12,
@@ -458,6 +458,17 @@ struct frame_channel_format isp_output_fmt[APICAL_ISP_FMT_MAX_INDEX] = {
 		.priv     = 0,
 	},
 };
+
+/* the RAW format of the channels is the Bayer order of the sensor */
+T20_CORE_FN void isp_output_fmt_raw(const char *name, u32 fourcc)
+{
+	struct frame_channel_format *fmt = &isp_output_fmt[APICAL_ISP_RAW_FMT_INDEX];
+
+	memcpy(fmt->name, name, 32);
+	fmt->fourcc = fourcc;
+	fmt->depth = 16;
+	fmt->priv = DMA_FORMAT_RAW16;
+}
 
 T20_CORE_FN int isp_core_frame_channel_enum_fmt (struct tx_isp_core_device *core, int value)
 {

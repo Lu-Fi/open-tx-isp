@@ -10,9 +10,9 @@ struct t20_isp_ctx {
 	struct { uint8_t wdr_mode; } general;
 	struct {
 		uint8_t sensor_mode;
-		struct {
+		struct t20_sensor_control {
 			void (*alloc_integration_time)(uint16_t *, struct t20_sensor_context *);
-			struct { struct t20_sensor_context sensor_ctx; uint32_t integration_time_long_max; } param;
+			struct t20_sensor_param { struct t20_sensor_context sensor_ctx; uint32_t integration_time_long_max; } param;
 		} ctrl;
 	} sensor;
 };

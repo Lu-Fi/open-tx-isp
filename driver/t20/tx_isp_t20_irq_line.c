@@ -5,11 +5,7 @@
 #include <linux/moduleparam.h>
 
 static unsigned int refcnt = 0;
-#ifdef TX_ISP_NO_TRACE
-#define isp_runtime_trace 0	/* TX_ISP_TRACE=n: traces compiled out */
-#else
-extern int isp_runtime_trace;
-#endif
+#include "tx_isp_t20_units.h"
 static unsigned int t20_top_irq_trace_count;
 /* openimp #1123: top interrupts with only non-enabled sources latched */
 static unsigned int t20_top_irq_none;
@@ -145,7 +141,6 @@ static irqreturn_t isp_irq_handle(int this_irq, void *dev)
 	return retval;
 }
 
-extern irqreturn_t isp_irq_thread_handle(int this_irq, void *dev);
 int tx_isp_request_irq(struct platform_device *pdev, tx_isp_device_t *ispdev)
 {
 	struct v4l2_device *v4l2_dev;

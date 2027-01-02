@@ -25,8 +25,10 @@ int32_t awb_process_light_source(int32_t *arg1);
 int32_t awb_update(void);
 int32_t * awb_normalise(int32_t *arg1);
 static inline uint16_t *t20_awb_lut16(int32_t id);
+uint32_t fifo_push(uint32_t rg_in, uint32_t bg_in);
+uint16_t *get_point(uint16_t *out);
 
-bool t20_simple_awb = true;
+static bool t20_simple_awb = true;
 module_param(t20_simple_awb, bool, 0444);
 MODULE_PARM_DESC(t20_simple_awb,
 	"use bounded metering feedback instead of the recovered OEM AWB state graph");
@@ -43,15 +45,34 @@ bool tx_isp_t20_simple_awb_enabled(void)
  * made AWB bring-up delicate on T31: statistics and frame-start IRQs are both
  * valid writers, so the persistent controller state cannot live in registers.
  */
-u32 t20_simple_awb_red_q8 = 0x100;
-u32 t20_simple_awb_blue_q8 = 0x100;
-u16 t20_simple_awb_gain_00 = 0x100;
-u16 t20_simple_awb_gain_01 = 0x100;
-u16 t20_simple_awb_gain_10 = 0x100;
-u16 t20_simple_awb_gain_11 = 0x100;
-u32 t20_simple_awb_red_target_sum;
-u32 t20_simple_awb_blue_target_sum;
+static u32 t20_simple_awb_red_q8 = 0x100;
+static u32 t20_simple_awb_blue_q8 = 0x100;
+static u16 t20_simple_awb_gain_00 = 0x100;
+static u16 t20_simple_awb_gain_01 = 0x100;
+static u16 t20_simple_awb_gain_10 = 0x100;
+static u16 t20_simple_awb_gain_11 = 0x100;
+static u32 t20_simple_awb_red_target_sum;
+static u32 t20_simple_awb_blue_target_sum;
 static u16 t20_simple_awb_color_temperature = 5000;
+/* red / blue ratio of the last frames, sum over the depth of the filter */
+static uint32_t fifo_rg_avg;
+static uint32_t fifo_gb_avg;
+static bool t20_simple_awb_initialized;
+static unsigned int t20_awb_stable_ae_frames;
+module_param(t20_awb_stable_ae_frames, uint, 0444);
+/* OEM AWB progress counters, printed with the T20AWB cmos trace line */
+static unsigned int t20_awb_ev[20], t20_awb_irq4, t20_awb_switch[12];
+/*
+ * Colour-matrix updates since the last AE frame.  The OEM firmware runs
+ * color_matrix_update() (CT-blended CCM with the gain-modulated or manual
+ * saturation, LSC CT banks/blend and LSC strength) from the colour-matrix
+ * FSM on every AE-statistics event 11, whether or not AWB found usable
+ * zones.  With the firmware thread parked only the simple AWB called it,
+ * after an AWB update with valid zones, so in dark/IR scenes the CCM,
+ * saturation and LSC state froze.  The AE frame (tx_isp_t20_ae.c) now runs it
+ * once per frame unless the AWB already did.
+ */
+static unsigned int t20_ccm_awb_updates;
 /* openimp #1092: AWB zone snapshot (IRQ) for the firmware-thread calculation */
 /* own section: the lifted objects keep their .bss/.data offsets (de-lift check) */
 #define T20_AWB1092_BSS __attribute__((section(".bss.t20_awb1092")))
@@ -62,9 +83,9 @@ module_param(t20_simple_awb_thread_runs, uint, 0444);
 MODULE_PARM_DESC(t20_simple_awb_thread_runs,
 	"compact AWB calculations run in the firmware thread (openimp #1092)");
 /* the last update applied the manual/preset gains, not the AWB result */
-bool t20_simple_awb_manual_applied;
+static bool t20_simple_awb_manual_applied;
 static unsigned int t20_simple_awb_updates;
-bool t20_awb_feedback_ready;
+static bool t20_awb_feedback_ready;
 module_param(t20_awb_feedback_ready, bool, 0444);
 static unsigned int t20_awb_last_population;
 module_param(t20_awb_last_population, uint, 0444);
@@ -114,6 +135,103 @@ module_param(t20_ccm_last_light_source, uint, 0444);
  * row of the one before (INCANDESCENT got CLOUDY, SHADE got TWILIGHT). */
 static const uint8_t awb_idx_table[6] = { 1, 2, 3, 4, 5, 6 };
 #define AWB_mesh AWB_mesh_isra_1
+
+/* The frame start writes the four gains: those of the compact AWB replace the ones of the OEM graph. */
+T20_FW_FN void t20_awb_compact_gains(int16_t *wb_gain)
+{
+	if (!t20_simple_awb || !t20_simple_awb_initialized)
+		return;
+	/*
+	 * AWB owns four normalized IQ-derived gains.  Preserve them across
+	 * the frame-start writer instead of multiplying feedback into the
+	 * recovered OEM log-domain scratch fields a second time.
+	 */
+	wb_gain[0] = t20_simple_awb_gain_00;
+	wb_gain[1] = t20_simple_awb_gain_01;
+	wb_gain[2] = t20_simple_awb_gain_10;
+	wb_gain[3] = t20_simple_awb_gain_11;
+}
+
+T20_FW_FN void t20_awb_trace_gains(const struct t20_isp_ctx *isp)
+{
+	static unsigned int wb_calls, wb_prints;
+	const struct t20_fsm_awb *awb = &isp->awb;
+
+	if (wb_calls++ % 64 != 0 || wb_prints++ >= 40)
+		return;
+	printk(KERN_INFO "T20AWB cmos wb=%03x/%03x/%03x/%03x mode=%u awb state=%d req=%08x pend=%08x irq4=%u ev4=%u ev11=%u ev15=%u ev16=%u sw4=%u sw7=%u sw8=%u sw11=%u sensor state=%d\n",
+	       APICAL_READ_32(0x300) & 0xfff,
+	       APICAL_READ_32(0x304) & 0xfff,
+	       APICAL_READ_32(0x308) & 0xfff,
+	       APICAL_READ_32(0x30c) & 0xfff,
+	       t20_wdr_mode(isp),
+	       awb->hdr.state, awb->hdr.pending_irq,
+	       awb->word_0c, t20_awb_irq4,
+	       t20_awb_ev[4], t20_awb_ev[11], t20_awb_ev[15],
+	       t20_awb_ev[16], t20_awb_switch[4],
+	       t20_awb_switch[7], t20_awb_switch[8],
+	       t20_awb_switch[11],
+	       isp->sensor.hdr.state);
+}
+
+/* One frame of the compact AE: after four stable ones the AWB feedback may start. */
+T20_FW_FN void t20_awb_ae_frame(bool stable)
+{
+	if (t20_awb_feedback_ready)
+		return;
+	if (!stable) {
+		t20_awb_stable_ae_frames = 0;
+		return;
+	}
+	if (t20_awb_stable_ae_frames < 4)
+		t20_awb_stable_ae_frames++;
+	if (t20_awb_stable_ae_frames >= 4)
+		t20_awb_feedback_ready = true;
+}
+
+/* The AWB has updated the colour matrix since the last AE frame (t20_ccm_awb_updates above). */
+T20_FW_FN bool t20_awb_ccm_ran(void)
+{
+	return t20_ccm_awb_updates != 0;
+}
+
+T20_FW_FN void t20_awb_ccm_frame_done(void)
+{
+	t20_ccm_awb_updates = 0;
+}
+
+/* openimp #2606: the white balance of a session, kept at the stream-off for the first picture of the next one (t20_ae_look) */
+T20_FW_FN void t20_awb_keep(const struct t20_isp_ctx *isp, struct t20_awb_kept *kept)
+{
+	kept->compact = t20_simple_awb_initialized;
+	kept->manual = t20_simple_awb_manual_applied;
+	kept->red_q8 = t20_simple_awb_red_q8;
+	kept->blue_q8 = t20_simple_awb_blue_q8;
+	kept->red_sum = t20_simple_awb_red_target_sum;
+	kept->blue_sum = t20_simple_awb_blue_target_sum;
+	memcpy(kept->wb_log2, isp->awb.wb_log2, sizeof(kept->wb_log2));
+}
+
+/* gain: the four gain registers of then; filter: the filter goes on from its kept sums, too */
+T20_FW_FN void t20_awb_resume(struct t20_isp_ctx *isp, const struct t20_awb_kept *kept, const uint32_t *gain, bool filter)
+{
+	if (kept->compact) {	/* the statistics are taken behind these gains */
+		/* after manual gains the first AWB run applies red / blue and skips its statistics, as inside a session */
+		t20_simple_awb_manual_applied = kept->manual;
+		t20_simple_awb_red_q8 = kept->red_q8;
+		t20_simple_awb_blue_q8 = kept->blue_q8;
+		if (filter) {
+			t20_simple_awb_red_target_sum = kept->red_sum;
+			t20_simple_awb_blue_target_sum = kept->blue_sum;
+		}
+		t20_simple_awb_gain_00 = gain[0] & 0xfff;
+		t20_simple_awb_gain_01 = gain[1] & 0xfff;
+		t20_simple_awb_gain_10 = gain[2] & 0xfff;
+		t20_simple_awb_gain_11 = gain[3] & 0xfff;
+		t20_simple_awb_initialized = true;
+	}
+	memcpy(isp->awb.wb_log2, kept->wb_log2, sizeof(kept->wb_log2));
+}
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000015d98 origin=model_output original=apical_interrupt_awb_stats */
 int32_t apical_interrupt_awb_stats(int32_t *fsm_ptr)
@@ -1639,7 +1757,7 @@ static void tx_isp_t20_simple_awb_update(int32_t *awb_fsm, const u32 *zone_stats
 	 * the first statistics frame (openimp #609: the gate stayed closed,
 	 * static WB, CT/CCM/LSC frozen).
 	 */
-	if (!t20_awb_feedback_ready && t20_simple_ae)
+	if (!t20_awb_feedback_ready && tx_isp_t20_compact_ae_enabled())
 		return;
 
 	static_wb = tx_isp_t20_awb_u16_table(T20_CAL_STATIC_WB, 1, 4);
@@ -2054,8 +2172,8 @@ T20_NO_STORE_MERGE int32_t awb_calc_avg_weighted_gr_gb_mesh(uintptr_t awb_fsm)
 	}
 
 	/* colour-temperature limit from the sensor gain (tables 151 -> 243) */
-	gain = (uint32_t)isp_ctx->cmos.exposure_log2;
-	idx = (uint8_t)_GET_HDR_TABLE_INDEX(151, isp_ctx->general.wdr_mode);
+	gain = (uint32_t)t20_ae_exposure_log2(isp_ctx);
+	idx = (uint8_t)_GET_HDR_TABLE_INDEX(151, t20_wdr_mode(isp_ctx));
 	gains = (uint32_t *)(uintptr_t)_GET_UINT_PTR(idx);
 	cts = (uint32_t *)(uintptr_t)_GET_UINT_PTR(243);
 	len = _GET_LEN(idx);
@@ -2457,14 +2575,8 @@ int32_t awb_process_light_source(int32_t *awb_fsm)
 {
 #define AWB(type, field) \
 	(*(type *)((char *)awb_fsm + __builtin_offsetof(struct t20_fsm_awb, field)))
-#define CTX(type, field) \
-	(*(type *)((char *)isp + __builtin_offsetof(struct t20_isp_ctx, field)))
-	int32_t *isp = *(int32_t **)awb_fsm;	/* awb->hdr.isp */
-	int32_t gain_log2 = CTX(int32_t, cmos.sensor_again_log2);
-	int32_t gain_part = CTX(int32_t, cmos.sensor_dgain_log2);
-	gain_log2 += gain_part;
-	gain_part = CTX(int32_t, cmos.isp_dgain_log2);
-	gain_log2 += gain_part;
+	struct t20_isp_ctx *isp = *(struct t20_isp_ctx **)awb_fsm;	/* awb->hdr.isp */
+	int32_t gain_log2 = t20_ae_gain_log2(isp);
 	int32_t *threshold_ptr = _GET_USHORT_PTR(T20_CAL_CCM_ONE_GAIN_THRESHOLD);
 	uint16_t threshold = *(uint16_t *)threshold_ptr;
 	uint8_t light_source = AWB(uint8_t, light_source);
@@ -2483,7 +2595,7 @@ int32_t awb_process_light_source(int32_t *awb_fsm)
 			AWB(uint8_t, light_source_hold_counter) = 0;
 			result = candidate;
 		} else {
-			uint8_t applied_source = CTX(uint8_t, color_matrix.applied_light_source);
+			uint8_t applied_source = t20_color_light_source(isp);
 			uint8_t applied_ccm;
 			uint8_t counter;
 
@@ -2492,7 +2604,7 @@ int32_t awb_process_light_source(int32_t *awb_fsm)
 				if (applied_source != candidate) {
 					counter = AWB(uint8_t, light_source_hold_counter);
 				} else {
-					applied_ccm = CTX(uint8_t, color_matrix.ccm_to);
+					applied_ccm = t20_color_ccm(isp);
 					if (is_bright == 0) {
 						if (applied_ccm == 0) {
 							counter = AWB(uint8_t, light_source_hold_counter);
@@ -2516,14 +2628,11 @@ int32_t awb_process_light_source(int32_t *awb_fsm)
 				if ((uint32_t)new_counter < (uint32_t)hold_frames) {
 					result = AWB(uint8_t, light_source_cand);
 				} else {
-					CTX(uint8_t, color_matrix.previous_light_source) = CTX(uint8_t, color_matrix.applied_light_source);
-					CTX(uint8_t, color_matrix.applied_light_source) = AWB(uint8_t, light_source_cand);
-					CTX(uint8_t, color_matrix.ccm_from) = CTX(uint8_t, color_matrix.ccm_to);
 					if (is_bright == 0)
 						new_ccm = AWB(uint8_t, light_source_cand);
-					CTX(uint8_t, color_matrix.ccm_to) = new_ccm;
-					CTX(uint8_t, color_matrix.ccm_steps) = (uint8_t)(AWB(int32_t, ccm_transition_steps));
-					CTX(uint8_t, color_matrix.ccm_countdown) = (uint8_t)(AWB(int32_t, ccm_transition_steps));
+					t20_color_blend_steps(isp, (uint8_t)(AWB(int32_t, ccm_transition_steps)));
+					t20_color_change_ccm(isp, AWB(uint8_t, light_source_cand), new_ccm,
+							     (uint8_t)(AWB(int32_t, ccm_transition_steps)));
 					result = AWB(uint8_t, light_source_cand);
 				}
 			} while (0);
@@ -2536,20 +2645,16 @@ int32_t awb_process_light_source(int32_t *awb_fsm)
 		if ((uint32_t)new_counter < (uint32_t)hold_frames) {
 			result = AWB(uint8_t, light_source_cand);
 		} else {
-			CTX(uint8_t, color_matrix.previous_light_source) = CTX(uint8_t, color_matrix.applied_light_source);
-			CTX(uint8_t, color_matrix.applied_light_source) = AWB(uint8_t, light_source_cand);
-			CTX(uint8_t, color_matrix.ccm_from) = CTX(uint8_t, color_matrix.ccm_to);
 			if (is_bright == 0)
 				new_ccm = AWB(uint8_t, light_source_cand);
-			CTX(uint8_t, color_matrix.ccm_to) = new_ccm;
-			CTX(uint8_t, color_matrix.ccm_countdown) = (uint8_t)(AWB(int32_t, ccm_transition_steps));
+			t20_color_change_ccm(isp, AWB(uint8_t, light_source_cand), new_ccm,
+					     (uint8_t)(AWB(int32_t, ccm_transition_steps)));
 			result = AWB(uint8_t, light_source_cand);
 		}
 	}
 
 	AWB(uint8_t, reported_light_source) = (uint8_t)result;
 	return result;
-#undef CTX
 #undef AWB
 }
 
@@ -2626,4 +2731,41 @@ int32_t *awb_normalise(int32_t *fsm_words)
 			       awb->wb_log2[2], awb->wb_log2[3]);
 	}
 	return awb->wb_log2;
+}
+
+/* WHOLE_DRIVER_CANDIDATE fn_000000000002bf2c origin=model_output original=fifo_push */
+uint32_t fifo_push(uint32_t rg_in, uint32_t bg_in)
+{
+	uint32_t rg = rg_in & 0xffff;
+	uint32_t bg = bg_in & 0xffff;
+	uint32_t depth = *(uint8_t *)(uintptr_t)_GET_UCHAR_PTR(262);
+
+	if (depth == 0) {
+		fifo_rg_avg = rg;
+		fifo_gb_avg = bg;
+	} else if (fifo_rg_avg == 0 && fifo_gb_avg == 0) {
+		fifo_rg_avg = depth * rg;
+		fifo_gb_avg = depth * bg;
+	} else {
+		fifo_rg_avg = rg + fifo_rg_avg - fifo_rg_avg / depth;
+		fifo_gb_avg = bg + fifo_gb_avg - fifo_gb_avg / depth;
+	}
+	return depth;
+}
+
+/* WHOLE_DRIVER_CANDIDATE fn_000000000002bfdc origin=model_output original=get_point */
+uint16_t *get_point(uint16_t *out)
+{
+	struct t20_awb_point *point = (struct t20_awb_point *)out;
+	uint32_t depth = *(uint8_t *)(uintptr_t)_GET_UCHAR_PTR(262);
+
+	if (depth) {
+		point->x = (uint16_t)(fifo_rg_avg / depth);
+		point->y = (uint16_t)(fifo_gb_avg / depth);
+	} else {
+		point->x = (uint16_t)fifo_rg_avg;
+		point->y = (uint16_t)fifo_gb_avg;
+	}
+	point->value = 0;
+	return out;
 }

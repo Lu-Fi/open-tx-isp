@@ -1,7 +1,6 @@
 /* ISP core of the SDK of the T10 / T20: day / night switch of the tuning file, tables and tuning values */
 #include "tx_isp_t20_core_int.h"
 
-extern void tx_isp_t20_ae_curve_hold_reset(void);
 
 system_tab stab ;
 

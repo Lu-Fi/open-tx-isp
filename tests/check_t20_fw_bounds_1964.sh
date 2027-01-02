@@ -7,7 +7,7 @@ d=$(cd "$(dirname "$0")" && pwd)
 SRC=$("$d/t20_fw/onefile.sh")
 CC=${HOSTCC:-cc}
 w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
-for f in t20_wait_isp_state_clear resolution_active_image apical_wdr_fs_isp_setup cmos_long_exposure_update ae_calculate_exposure_ratio; do
+for f in t20_sensor_ctrl t20_sensor_param t20_sensor_mode t20_sensor_set_mode t20_wdr_mode t20_wait_isp_state_clear resolution_active_image apical_wdr_fs_isp_setup cmos_long_exposure_update ae_calculate_exposure_ratio; do
 	awk -v n="$f" 'index($0, n "(") && /^[a-z]/ && !/;$/{f=1} f{print} f&&/^}/{exit}' "$SRC" > "$w/one.c"
 	[ -s "$w/one.c" ] || { echo "FAIL: $f not found"; exit 1; }
 	cat "$w/one.c" >> "$w/fn.c"

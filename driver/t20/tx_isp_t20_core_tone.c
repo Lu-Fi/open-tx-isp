@@ -1,9 +1,6 @@
 /* ISP core of the SDK of the T10 / T20: DRC, WDR, gamma, contrast, brightness, anti fog, highlight commands */
 #include "tx_isp_t20_core_int.h"
 
-extern int t20_antifog_request(uint32_t level);
-void t20_gamma_plus_fix(void);
-extern uint32_t t20_defog_floor;
 
 /* Reserved-memory shortfall: log once per module load, never per frame.
  * need: bytes this feature wants; have: ispmem bytes left for it;
@@ -494,8 +491,7 @@ T20_CORE_FN int apical_isp_hi_light_depress_g_ctrl(struct tx_isp_core_device *co
 	return 0;
 }
 
-/* 0..128 off, 129..255 lower bound for the auto Iridix strength */
 T20_CORE_FN void t2x_defog_apply(uint32_t v)
 {
-	t20_defog_floor = v > 128 ? v : 0;
+	t20_defog_set(v);
 }

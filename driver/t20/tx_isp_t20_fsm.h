@@ -873,27 +873,12 @@ t20_cmos_frame_set(struct t20_fsm_cmos *cmos, int32_t frame)
 		  (__builtin_offsetof(struct t20_isp_ctx, other) -	\
 		   __builtin_offsetof(struct t20_isp_ctx, self))))
 
-/*
- * Layout of the exposure_partitions_balanced[] read-only block: the
- * balanced partition list and the two fixed matrices that follow it.
- */
 struct t20_exposure_partition {
 	uint8_t type;		/* 0 integration time, 1 gain, >= 2 unused */
 	uint8_t limit;
 };
 
 #define T20_EXPOSURE_PARTITIONS 10
-
-struct t20_partition_tables {
-	struct t20_exposure_partition balanced[T20_EXPOSURE_PARTITIONS];
-	uint8_t pad_14[8];
-	int16_t ccm_identity[9];	/* 0x1c: Q8 unity matrix */
-	uint8_t pad_2e[2];
-	int16_t ccm_gray[9];		/* 0x30: Q8 luma weights 0x4c/0x96/0x1d */
-};
-_Static_assert(__builtin_offsetof(struct t20_partition_tables, ccm_identity) == 0x1c, "t20_partition_tables.ccm_identity");
-_Static_assert(__builtin_offsetof(struct t20_partition_tables, ccm_gray) == 0x30, "t20_partition_tables.ccm_gray");
-_Static_assert(sizeof(struct t20_partition_tables) == 66, "t20_partition_tables size");
 
 /*
  * Pointer to a named member, computed as integer "object + offset" the way

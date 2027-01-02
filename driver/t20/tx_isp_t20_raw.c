@@ -207,8 +207,8 @@ int32_t defect_pixel_fsm_process_event(int32_t *fsm_ptr, int32_t event)
 int32_t sensor_update_black(int32_t *fsm)
 {
 	struct t20_isp_ctx *dev = (struct t20_isp_ctx *)(uintptr_t)*fsm;
-	uint8_t idx = dev->general.wdr_mode;
-	int32_t val = dev->cmos.sensor_again_log2;
+	uint8_t idx = t20_wdr_mode(dev);
+	int32_t val = t20_ae_sensor_again_log2(dev);
 	int32_t hdr1 = _GET_HDR_TABLE_INDEX(0x74, idx);
 	int32_t hdr2 = _GET_HDR_TABLE_INDEX(0x79, idx);
 	int32_t hdr3 = _GET_HDR_TABLE_INDEX(0x83, idx);
@@ -248,10 +248,10 @@ int32_t sensor_update_black(int32_t *fsm)
  *    towards full strength (255) above 128.  Manual Iridix (antifog/defog,
  *    DRC MANUAL) is left alone.
  */
-uint32_t t20_dpc_ratio = 128;
-uint16_t t20_dpc_raw_slope;
-uint16_t t20_dpc_raw_thresh;
-int t20_dpc_raw_valid;
+static uint32_t t20_dpc_ratio = 128;
+static uint16_t t20_dpc_raw_slope;
+static uint16_t t20_dpc_raw_thresh;
+static int t20_dpc_raw_valid;
 
 static int32_t t20_dpc_scale_thresh(uint32_t v)
 {
@@ -279,7 +279,7 @@ static int32_t t20_dpc_scale_slope(uint32_t v)
 /* Called from the tuning ioctl: re-write the registers from the last
  * gain-interpolated values so the new ratio acts before the next gain
  * change. */
-void t20_dpc_apply_ratio(void)
+static void t20_dpc_apply_ratio(void)
 {
 	unsigned long flags;
 
@@ -302,26 +302,24 @@ void t20_dpc_apply_ratio(void)
 int32_t dynamic_dpc_strength_calculate(int32_t *fsm)
 {
     struct t20_isp_ctx *isp = (struct t20_isp_ctx *)(uintptr_t)*fsm;
-    int32_t gain_again = isp->cmos.sensor_again_log2;
-    int32_t gain_dgain = isp->cmos.sensor_dgain_log2;
-    int32_t gain_isp = isp->cmos.isp_dgain_log2;
+    int32_t gain = t20_ae_gain_log2(isp);
     int32_t reg_slope = APICAL_READ_32(0x1d4);
     int32_t reg_thresh = APICAL_READ_32(0x1cc);
     struct t20_isp_ctx *isp_now = (struct t20_isp_ctx *)(uintptr_t)*fsm;
-    uint32_t wdr_mode = (uint32_t)isp_now->general.wdr_mode;
+    uint32_t wdr_mode = (uint32_t)t20_wdr_mode(isp_now);
     int32_t slope;
     int32_t thresh;
 
     if (wdr_mode != 3) {
         int32_t slope_hdr = _GET_HDR_TABLE_INDEX(0x88, (int32_t)wdr_mode);
         struct t20_isp_ctx *isp_again = (struct t20_isp_ctx *)(uintptr_t)*fsm;
-        uint32_t wdr_mode2 = (uint32_t)isp_again->general.wdr_mode;
+        uint32_t wdr_mode2 = (uint32_t)t20_wdr_mode(isp_again);
         int32_t thresh_hdr = _GET_HDR_TABLE_INDEX(0x8d, (int32_t)wdr_mode2);
         int16_t *slope_table = (int16_t *)_GET_MOD_ENTRY16_PTR(slope_hdr);
         int32_t slope_rows = _GET_ROWS(slope_hdr);
         int16_t *thresh_table = (int16_t *)_GET_MOD_ENTRY16_PTR(thresh_hdr);
         int32_t thresh_rows = _GET_ROWS(thresh_hdr);
-        int32_t sum = gain_again + gain_dgain + gain_isp;
+        int32_t sum = gain;
         uint16_t shifted = (uint16_t)(sum >> 8);
         slope = (int32_t)calc_modulation_u16(shifted, slope_table, slope_rows);
         thresh = (int32_t)calc_modulation_u16(shifted, thresh_table, thresh_rows);
@@ -343,4 +341,15 @@ int32_t dynamic_dpc_strength_calculate(int32_t *fsm)
     int32_t cur_thresh = APICAL_READ_32(0x1cc);
     int32_t new_thresh = (thresh & 0xfff) | (cur_thresh & 0xfffff000);
     return APICAL_WRITE_32(0x1cc, (uint32_t)new_thresh);
+}
+
+void t20_dpc_ratio_set(uint32_t ratio)
+{
+	t20_dpc_ratio = ratio;
+	t20_dpc_apply_ratio();
+}
+
+uint32_t t20_dpc_ratio_get(void)
+{
+	return t20_dpc_ratio;
 }

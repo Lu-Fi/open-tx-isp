@@ -89,7 +89,7 @@ int32_t apical_switch_wdr_mode(uint32_t wdr_mode)
 	uint32_t lut_len = _GET_LEN(_GET_HDR_TABLE_INDEX(11, mode));
 	uint32_t i;
 	uint16_t gamma_plus[TX_ISP_GAMMA_PLUS_POINTS];
-	const uint16_t *lut_out = tx_isp_gamma_plus_apical_lut(&t20_gamma_plus_st, lut_ptr, lut_len, mode, gamma_plus);
+	const uint16_t *lut_out = t20_gamma_plus_lut(lut_ptr, lut_len, mode, gamma_plus);
 
 	t20fw_trace("T20FW switch_wdr mode=%u idx11=%u len11=%u lut=%p\n",
 	       mode, hdr_idx_11, lut_len, lut_ptr);
@@ -224,7 +224,7 @@ int32_t general_set_wdr_mode(int32_t *fsm)
 	t20fw_trace("T20FW general_wdr switch done\n");
 
 	if (mode == T20_WDR_MODE_FS_HDR) {
-		stab.global_max_integration_time = *(uint16_t *)t20_member_ptr(base, sensor.ctrl.param.integration_time_max);
+		stab.global_max_integration_time = (uint16_t)t20_sensor_param(base)->integration_time_max;
 		first_entry = _GET_MOD_ENTRY16_PTR(T20_CAL_SINTER_STRENGTH_FS_HDR);
 		strength = T20_MOD_ENTRY_Y_LO(first_entry, 0);
 		stab.global_minimum_sinter_strength = strength;
@@ -236,7 +236,7 @@ int32_t general_set_wdr_mode(int32_t *fsm)
 		t20fw_trace("T20FW general_wdr sequence 0 done\n");
 		isp = general->hdr.isp;
 	} else if (mode == T20_WDR_MODE_LINEAR) {
-		stab.global_max_integration_time = *(uint16_t *)t20_member_ptr(base, sensor.ctrl.param.integration_time_limit);
+		stab.global_max_integration_time = (uint16_t)t20_sensor_param(base)->integration_time_limit;
 		first_entry = _GET_MOD_ENTRY16_PTR(T20_CAL_SINTER_STRENGTH_LINEAR);
 		strength = T20_MOD_ENTRY_Y_LO(first_entry, 0);
 		stab.global_minimum_sinter_strength = strength;
@@ -248,7 +248,7 @@ int32_t general_set_wdr_mode(int32_t *fsm)
 		t20fw_trace("T20FW general_wdr sequence 1 done\n");
 		isp = general->hdr.isp;
 	} else if (mode == T20_WDR_MODE_NATIVE) {
-		stab.global_max_integration_time = *(uint16_t *)t20_member_ptr(base, sensor.ctrl.param.integration_time_max);
+		stab.global_max_integration_time = (uint16_t)t20_sensor_param(base)->integration_time_max;
 		rows = _GET_ROWS(T20_CAL_SINTER_STRENGTH_NATIVE);
 		first_entry = _GET_MOD_ENTRY16_PTR(T20_CAL_SINTER_STRENGTH_NATIVE);
 		strength = T20_MOD_ENTRY_Y_LO(first_entry, 0);
@@ -287,13 +287,13 @@ uint32_t stitching_error_calculate(int32_t *fsm)
     uint32_t mod;
     uint32_t status;
 
-    sum = (uint32_t)base[0x2cc / 4] + (uint32_t)base[0x2d0 / 4] + (uint32_t)base[0x2d4 / 4];
+    sum = t20_ae_gain_log2((struct t20_isp_ctx *)base);
     entry = _GET_MOD_ENTRY16_PTR(0xc9);
     rows = _GET_ROWS(0xc9);
     sum = (sum >> 8) & 0xffff;
     mod = calc_modulation_u16(sum, entry, rows);
 
-    status = (uint32_t)(uint8_t)base[0x1524 / 4];
+    status = t20_wdr_mode((struct t20_isp_ctx *)base);
 
     if (status == 1 || status == 3) {
         uint32_t cur = APICAL_READ_32(0x254);

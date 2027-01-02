@@ -1,10 +1,8 @@
 /* ISP core of the SDK of the T10 / T20: interrupt routine, interrupt thread, firmware thread, frame done */
 #include "tx_isp_t20_core_int.h"
 
-extern bool tx_isp_t20_fw_may_park(void);
-extern void isp_frame_done_wakeup(void);
+void isp_frame_done_wakeup(void);
 static irqreturn_t isp_irq_thread_handle_body(int this_irq, void *dev);
-extern void tx_isp_t20_simple_awb_thread(void);
 
 #define APICAL_LS_WORK_IRQ_THREAD	16
 static bool t20_park_fw_after_first_pass = true;
@@ -31,14 +29,14 @@ bool tx_isp_t20_fw_parked(void)
 static system_interrupt_handler_t isr_func[APICAL_IRQ_COUNT] = {NULL};
 static void* isr_param[APICAL_IRQ_COUNT] = {NULL};
 
-#ifdef TX_ISP_NO_TRACE
-#define isp_runtime_trace 0	/* TX_ISP_TRACE=n: traces compiled out */
-#else
-extern int isp_runtime_trace;
-#endif
 static unsigned int t20_irq_trace_count;
 static unsigned int t20_irq_context_guard_count;
-struct v4l2_subdev *use_to_intc_sd = NULL;
+static struct v4l2_subdev *use_to_intc_sd;
+
+T20_CORE_FN void isp_set_interrupt_ops(struct v4l2_subdev *sd)
+{
+	use_to_intc_sd = sd;
+}
 
 static inline unsigned short isp_intc_state(void)
 {
@@ -423,7 +421,6 @@ T20_CORE_FN void isp_core_send_sensor_regs(struct tx_isp_core_device *core)
 }
 
 #if !ISP_HAS_CONNECTION_DEBUG
-int32_t apical_cmd_process(void);	/* tx_isp_t20_irq.c */
 #endif
 
 T20_CORE_FN int isp_fw_process(void *data)
@@ -432,7 +429,7 @@ T20_CORE_FN int isp_fw_process(void *data)
 		apical_process();
 		/* openimp #1749: stock tx-isp-t20.ko 0xe6d4/0xe6dc (t10 0xe2a4/0xe2ac)
 		 * polls the API mailbox (0x2048) after apical_process in every loop */
-		apical_cmd_process();
+		apical_cmd_process();	/* tx_isp_t20_irq.c, declared by the SDK */
 		/* openimp #1092: compact AWB calculation, as the vendor AWB in
 		 * the firmware thread (statistics were read in the IRQ) */
 		tx_isp_t20_simple_awb_thread();
@@ -471,9 +468,14 @@ struct isp_frame_done_info {
 	uint64_t cnt;
 	int reserved;
 };
-uint64_t frame_done_cnt = 0;
+static uint64_t frame_done_cnt;
+
+T20_CORE_FN void isp_frame_done_reset(void)
+{
+	frame_done_cnt = 0;
+}
 DECLARE_WAIT_QUEUE_HEAD(frame_done_wq);
-atomic_t frame_done_cond = ATOMIC_INIT(0);
+static atomic_t frame_done_cond = ATOMIC_INIT(0);
 
 int isp_frame_done_wait(int timeout, uint64_t *cnt)
 {

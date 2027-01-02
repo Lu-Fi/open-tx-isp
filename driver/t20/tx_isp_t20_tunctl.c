@@ -74,7 +74,7 @@ int32_t fps_mode(void *ctx, int32_t unused_value, char direction, int32_t *resul
 	if (mode != 1)
 		return 1;
 
-	*result = cmos_get_fps((char *)ctx + 0x100);
+	*result = cmos_get_fps(&((struct t20_isp_ctx *)ctx)->cmos);
 	return 0;
 }
 
@@ -87,7 +87,7 @@ int32_t flash_mode(void *ctx, char value, char direction, int32_t *result)
 	*result = 0;
 
 	if (mode == 0) {
-		isp->flash.state = (uint8_t)value;
+		t20_flash_set(isp, value);
 		apical_isp_raise_event(isp->flash.hdr.isp, 9);
 		return 0;
 	}
@@ -95,7 +95,7 @@ int32_t flash_mode(void *ctx, char value, char direction, int32_t *result)
 	if (mode != 1)
 		return 2;
 
-	*result = isp->flash.state;
+	*result = t20_flash_get(isp);
 	return 0;
 }
 
@@ -150,23 +150,23 @@ int32_t scene_mode(void *isp, int32_t mode, char direction, int32_t *result_ptr)
 	apical_command(3, 0x61, 0x15, 0, result_ptr);
 	apical_command(3, 0x62, 0x64, 0, result_ptr);
 
-	ctx->color_matrix.manual_matrix_enabled = 0;
+	t20_color_manual(ctx, 0);
 
 	if (apical_command(4, 0x79, 0x80, 0, result_ptr) != 0)
 		reset_ok = 0;
 
-	ctx->sharpening.strength_scale = 0x80;
+	t20_sharp_set_scale(ctx, 0x80);
 
 	switch (mode) {
 	case 0x40:
 		break;
 	case 0x45:
 		stab.global_max_integration_time =
-			ctx->sensor.ctrl.param.total.height << 1;
+			t20_sensor_ctrl(ctx)->param.total.height << 1;
 		break;
 	case 0x46:
 		stab.global_max_integration_time =
-			ctx->sensor.ctrl.param.total.height / 100;
+			t20_sensor_ctrl(ctx)->param.total.height / 100;
 		break;
 	case 0x47:
 		extra_ok = apical_command(3, 0x61, 0x15, 0, result_ptr) == 0;
@@ -203,14 +203,14 @@ int32_t scene_mode(void *isp, int32_t mode, char direction, int32_t *result_ptr)
 		stab.global_manual_isp_digital_gain = 1;
 		stab.global_isp_digital_gain = 1;
 		stab.global_max_integration_time =
-			ctx->sensor.ctrl.param.total.height << 1;
+			t20_sensor_ctrl(ctx)->param.total.height << 1;
 		break;
 	case 0x4c:
-		ctx->sharpening.strength_scale = 0x9a;
+		t20_sharp_set_scale(ctx, 0x9a);
 		break;
 	case 0x4d:
 		stab.global_max_integration_time =
-			ctx->sensor.ctrl.param.total.height;
+			t20_sensor_ctrl(ctx)->param.total.height;
 		extra_ok = apical_command(3, 0x61, 0x14, 0, result_ptr) == 0;
 		if (apical_command(3, 0x62, 0x14, 0, result_ptr) != 0)
 			return 5;
@@ -219,29 +219,20 @@ int32_t scene_mode(void *isp, int32_t mode, char direction, int32_t *result_ptr)
 		break;
 	case 0x4e:
 		stab.global_max_integration_time =
-			ctx->sensor.ctrl.param.total.height;
+			t20_sensor_ctrl(ctx)->param.total.height;
 		/* fall through */
 	case 0x43:
 		/* manual colour matrix from calibration table 0xe8 */
-		ctx->color_matrix.manual_matrix_enabled = 1;
-		ctx->color_matrix.manual_matrix[0] =
-			((const uint8_t *)_GET_UCHAR_PTR(0xe8))[0];
-		ctx->color_matrix.manual_matrix[1] =
-			((const uint8_t *)_GET_UCHAR_PTR(0xe8))[1];
-		ctx->color_matrix.manual_matrix[2] =
-			((const uint8_t *)_GET_UCHAR_PTR(0xe8))[2];
-		ctx->color_matrix.manual_matrix[3] =
-			((const uint8_t *)_GET_UCHAR_PTR(0xe8))[3];
-		ctx->color_matrix.manual_matrix[4] =
-			((const uint8_t *)_GET_UCHAR_PTR(0xe8))[4];
-		ctx->color_matrix.manual_matrix[5] =
-			((const uint8_t *)_GET_UCHAR_PTR(0xe8))[5];
-		ctx->color_matrix.manual_matrix[6] =
-			((const uint8_t *)_GET_UCHAR_PTR(0xe8))[6];
-		ctx->color_matrix.manual_matrix[7] =
-			((const uint8_t *)_GET_UCHAR_PTR(0xe8))[7];
-		ctx->color_matrix.manual_matrix[8] =
-			((const uint8_t *)_GET_UCHAR_PTR(0xe8))[8];
+		t20_color_manual(ctx, 1);
+		t20_color_manual_set(ctx, 0, ((const uint8_t *)_GET_UCHAR_PTR(0xe8))[0]);
+		t20_color_manual_set(ctx, 1, ((const uint8_t *)_GET_UCHAR_PTR(0xe8))[1]);
+		t20_color_manual_set(ctx, 2, ((const uint8_t *)_GET_UCHAR_PTR(0xe8))[2]);
+		t20_color_manual_set(ctx, 3, ((const uint8_t *)_GET_UCHAR_PTR(0xe8))[3]);
+		t20_color_manual_set(ctx, 4, ((const uint8_t *)_GET_UCHAR_PTR(0xe8))[4]);
+		t20_color_manual_set(ctx, 5, ((const uint8_t *)_GET_UCHAR_PTR(0xe8))[5]);
+		t20_color_manual_set(ctx, 6, ((const uint8_t *)_GET_UCHAR_PTR(0xe8))[6]);
+		t20_color_manual_set(ctx, 7, ((const uint8_t *)_GET_UCHAR_PTR(0xe8))[7]);
+		t20_color_manual_set(ctx, 8, ((const uint8_t *)_GET_UCHAR_PTR(0xe8))[8]);
 		break;
 	default:
 		/* 0x41, 0x42, 0x44 and everything outside 0x40..0x4e */
@@ -255,7 +246,7 @@ int32_t scene_mode(void *isp, int32_t mode, char direction, int32_t *result_ptr)
 /* T21/T23 keep this API-to-firmware mapping in one dedicated table.  The
  * T20 OEM image does the same at .bss + 0x8290; the recovered fragment had
  * incorrectly spread the 140 entries across unrelated globals. */
-uint16_t t20_api2frm_idx[140];
+static uint16_t t20_api2frm_idx[140];
 static const uint16_t t20_api2frm_init[140] = {
 	239, 226, 251, 238, 217, 214, 231, 246, 227, 212,
 	250, 252, 244, 253, 236, 240, 229, 248, 215, 225,
@@ -630,4 +621,9 @@ int32_t apical_command(uint32_t cmd, uint32_t sub, uint32_t val, uint32_t type, 
 	/* OEM 0x2605c: unmatched sub-commands fall through to "return 4".
 	 * Without this the status was whatever was left in v0 (-O0 only). */
 	return 4;
+}
+
+int32_t GET_API2FRM_IDX(void)
+{
+	return (int32_t)(uintptr_t)t20_api2frm_idx;
 }

@@ -250,28 +250,6 @@ int32_t math_log2(uint32_t value, char iter_bits, char out_frac_bits)
 			((uint32_t)(frac_bits + (pos << (iterations & 0x1f))) << (out_shift & 0x1f)));
 }
 
-int32_t GET_API2FRM_IDX(void)
-{
-	return (int32_t)(uintptr_t)t20_api2frm_idx;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000002bfdc origin=model_output original=get_point */
-uint16_t *get_point(uint16_t *out)
-{
-	struct t20_awb_point *point = (struct t20_awb_point *)out;
-	uint32_t depth = *(uint8_t *)(uintptr_t)_GET_UCHAR_PTR(262);
-
-	if (depth) {
-		point->x = (uint16_t)(fifo_rg_avg / depth);
-		point->y = (uint16_t)(fifo_gb_avg / depth);
-	} else {
-		point->x = (uint16_t)fifo_rg_avg;
-		point->y = (uint16_t)fifo_gb_avg;
-	}
-	point->value = 0;
-	return out;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002c060 origin=model_output original=interpl */
 int32_t interpl(int32_t x0, int32_t x1, int32_t y0, int32_t x2, int32_t y1)
 {

@@ -12,11 +12,7 @@
 #include "tx_isp_t20_osdep.h"
 #include "tx_isp_t20_bridge.h"
 
-#ifdef TX_ISP_NO_TRACE
-#define t20_trace 0	/* TX_ISP_TRACE=n: traces compiled out */
-#else
-extern int t20_trace;   /* tx_isp_t20_module_dev.c */
-#endif
+#include "tx_isp_t20_units.h"
 #define T20_TRACE(fmt, ...) do {                                        \
 		if (unlikely(t20_trace))                                \
 			printk(KERN_INFO "T20TRACE " fmt, ##__VA_ARGS__); \

@@ -187,12 +187,12 @@ chan	dis_update_bg_map
 chan	dis_update_settings
 chan	dis_update_stats
 chan	disable_all_frame_buffers
-chan	ds1_output_mode
+color	ds1_output_mode
 chan	ds1_pipe_status
-chan	ds2_output_mode
+color	ds2_output_mode
 chan	ds2_pipe_status
-chan	fifo_push
-chan	fr_output_mode
+awb	fifo_push
+color	fr_output_mode
 chan	fr_pipe_status
 chan	get_apical_api_buffer
 chan	get_exp
@@ -427,7 +427,7 @@ sharp	system_un_directional_sharpening_target
 tone	antifog_mode
 tone	antifog_set_preset
 tone	calc_fe_lut_output
-tone	contrast_strength
+color	contrast_strength
 tone	histogramspace_to_gamma_space
 tone	iridix
 tone	iridix_control_strength_calculate
@@ -464,7 +464,7 @@ tunctl	system_slow_frame_rate_enable
 tunctl	t20_api_stab_u16
 tunctl	t20_api_stab_u32
 tunctl	t20_api_stab_u8
-util	GET_API2FRM_IDX
+tunctl	GET_API2FRM_IDX
 util	apical_byte_swap16
 util	calc_adjust_modulation_u16
 util	calc_equidistant_modulation_u16
@@ -473,7 +473,7 @@ util	calc_modulation_u16
 util	calc_scaled_modulation_u16
 util	compute_weight
 util	get_index
-util	get_point
+awb	get_point
 util	init_interp_2d_point
 util	init_interp_2d_point_LUT
 util	interpl

@@ -321,7 +321,7 @@ M32 = ['-m32', '-ffreestanding', '-fno-builtin', '-fno-pic', '-fno-stack-protect
 
 
 def func(s, name):
-    m = re.search(r'^(static )?(inline )?[a-z_0-9]+ (\*)?%s\([^;{]*\)\s*\{.*?^\}\n' % name, s, re.M | re.S)
+    m = re.search(r'^(static )?(inline )?(const )?(struct )?[a-z_0-9]+ (\*)?%s\([^;{]*\)\s*\{.*?^\}\n' % name, s, re.M | re.S)
     if not m:
         raise SystemExit('start_exposure_2533: %s not found' % name)
     return m.group(0)
@@ -375,7 +375,12 @@ def run(src, repo, tmp):
     reset = ''.join(re.findall(r'^\t(t20_ae_new_session = [^\n]*|t20_ae_start.armed = [^\n]*)\n', func(t, 't20_compact_ae_reset'), re.M))
     if not m:
         return 'T20: session block not found'
-    code = '#include "../common/tx_isp_ae_start.h"\nstatic bool t20_ae_new_session;\nstatic struct tx_isp_ae_start t20_ae_start;\n' + m.group(0) + func(t, 'ae_calculate_exposure')
+    kept = re.search(r'^struct t20_awb_kept \{.*?^\};\n', t, re.M | re.S)
+    if not kept:
+        return 'T20: struct t20_awb_kept not found'
+    get = ''.join(func(t, n) for n in ('t20_sensor_ctrl', 't20_sensor_param', 't20_wdr_mode', 't20_iridix_strength_q8', 't20_iridix_resume'))
+    awb = get + kept.group(0) + func(t, 't20_awb_keep') + func(t, 't20_awb_resume')
+    code = awb + '#include "../common/tx_isp_ae_start.h"\nstatic bool t20_ae_new_session;\nstatic struct tx_isp_ae_start t20_ae_start;\n' + m.group(0) + func(t, 'ae_calculate_exposure')
     return build_run(tmp, 't20', C20.replace('@CODE@', code).replace('@RESET@', reset), [os.path.join(repo, 'driver/t20')], M32)
 
 
@@ -394,12 +399,13 @@ MUT = [
     (T32A, '		aec_last_expo = t32_ae_keep_expo(aec_last_expo, t32_ld32(S, 72));\n', ''),
     (T33A, '		aec_last_expo = t32_ae_keep_expo(aec_last_expo, t32_ld32(sblk, 72));\n', ''),
     (T33A, '		aec_last_expo = aec_sent;\n', ''),
-    (T20F, '		t20_ae_look(isp, true);\n', ''), (T20F, '		t20_ae_look(isp, false);\n', ''), (T20F, '		iridix->strength_q8 = t20_ae_last.iridix_q8;\n', ''),
-    (T20F, 't20_ae_last.iridix_q8 * *(uint8_t *)_GET_UCHAR_PTR(0x107)', 't20_ae_last.iridix_q8'), (T20F, '	0x3c4,						/* iridix', '	0x300,						/* iridix'),
-    (T20F, '	0x480, 0x484, 0x488,', '	0x300, 0x484, 0x488,'), (T20F, '			t20_simple_awb_initialized = true;\n', ''), (T20F, '		if (t20_ae_last.wb) {', '		if (1) {'),
-    (T20F, '			t20_simple_awb_manual_applied = t20_ae_last.wb_manual;\n', ''), (T20F, '		t20_ae_last.wb_manual = t20_simple_awb_manual_applied;\n', ''),
-    (T20F, '			t20_simple_awb_red_q8 = t20_ae_last.red_q8;\n', ''), (T20F, '			t20_simple_awb_blue_q8 = t20_ae_last.blue_q8;\n', ''), (T20F, '			if (t20_ae_start.quick) {', '			if (1) {'),
-    (T20F, 't20_simple_awb_gain_11 = t20_ae_last.look[4]', 't20_simple_awb_gain_11 = t20_ae_last.look[3]'), (T20F, '		memcpy(isp->awb.wb_log2, t20_ae_last.wb_log2, sizeof(t20_ae_last.wb_log2));\n', ''),
+    (T20F, '		t20_ae_look(isp, true);\n', ''), (T20F, '		t20_ae_look(isp, false);\n', ''), (T20F, '	isp->iridix.strength_q8 = strength_q8;\n', ''),
+    (T20F, 'strength_q8 * *(uint8_t *)_GET_UCHAR_PTR(0x107)', 'strength_q8'), (T20F, '	0x3c4,						/* iridix', '	0x300,						/* iridix'),
+    (T20F, '	0x480, 0x484, 0x488,', '	0x300, 0x484, 0x488,'), (T20F, '		t20_simple_awb_initialized = true;\n	}\n	memcpy', '	}\n	memcpy'), (T20F, '	if (kept->compact) {', '	if (1) {'),
+    (T20F, '		t20_simple_awb_manual_applied = kept->manual;\n', ''), (T20F, '	kept->manual = t20_simple_awb_manual_applied;\n', ''),
+    (T20F, '		t20_simple_awb_red_q8 = kept->red_q8;\n', ''), (T20F, '		t20_simple_awb_blue_q8 = kept->blue_q8;\n', ''), (T20F, '		if (filter) {', '		if (1) {'),
+    (T20F, 't20_simple_awb_gain_11 = gain[3] & 0xfff', 't20_simple_awb_gain_11 = gain[2] & 0xfff'), (T20F, '	memcpy(isp->awb.wb_log2, kept->wb_log2, sizeof(kept->wb_log2));\n', ''),
+    (T20F, '&t20_ae_last.look[1], t20_ae_start.quick', '&t20_ae_last.look[0], t20_ae_start.quick'),
     (T20F, '	t20_ae_new_session = true;\n', ''), (T20F, '	tx_isp_ae_start_arm(&t20_ae_start, T20_AE_HOLD);\n', ''), (T20F, '#define T20_AE_HOLD	4U', '#define T20_AE_HOLD	2U'),
     (T20F, '	case TX_ISP_AES_HOLD:\n		return 0;', '	case TX_ISP_AES_HOLD:\n		return step;'), (T20F, '#define T20_AES_WAIT	3U', '#define T20_AES_WAIT	1U'),
     (T20F, '- (clip ? 1 << 16 : 0);', '- (clip ? 4 << 16 : 0);'), (T20F, 'step > lim ? lim : step;', '0;'), (T20F, '	if (!t20_ae_start.armed)\n		return step;\n', '	return step;\n'),

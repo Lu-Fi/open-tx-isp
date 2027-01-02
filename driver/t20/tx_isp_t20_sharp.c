@@ -214,7 +214,7 @@ uint32_t sharpening_initialize(struct t20_fsm_sharpening *sharp)
 		CALIBRATION_GAMMA_FS_LIN = 0xe,
 	};
 	struct t20_isp_ctx *owner = sharp->hdr.isp;
-	uint8_t wdr_mode = owner->general.wdr_mode;
+	uint8_t wdr_mode = t20_wdr_mode(owner);
 	const uint16_t *gamma;
 	int32_t gamma_idx;
 	uint32_t result;
@@ -250,7 +250,7 @@ uint32_t sharpening_initialize(struct t20_fsm_sharpening *sharp)
 
 	sharp->field_1c = 1;
 
-	result = owner->general.wdr_mode;
+	result = t20_wdr_mode(owner);
 
 	/* OEM 0x2ecec..0x2eefc: for WDR modes 0..3 publish the first/last
 	 * values of the directional table 0x42+mode and of the
@@ -334,7 +334,7 @@ int32_t sharpening_update(int32_t *fsm)
 	} else {
 		au_read_histogram(fsm);
 		base = (int32_t *)*fsm;
-		hdr_idx = _GET_HDR_TABLE_INDEX(0xb, ((struct t20_isp_ctx *)base)->general.wdr_mode);
+		hdr_idx = _GET_HDR_TABLE_INDEX(0xb, t20_wdr_mode((struct t20_isp_ctx *)base));
 		lut = (uint16_t *)_GET_USHORT_PTR(hdr_idx);
 		hist_val = ((struct t20_fsm_sharpening *)fsm)->hist_total;
 		width = ((struct t20_fsm_sharpening *)fsm)->hist_width;
@@ -453,8 +453,8 @@ int32_t sharpening_update(int32_t *fsm)
 		base = (int32_t *)*fsm;
 	}
 
-	hdr_byte = ((struct t20_isp_ctx *)base)->general.wdr_mode;
-	mod_val = ((int32_t)(((struct t20_isp_ctx *)base)->cmos.sensor_again_log2 + ((struct t20_isp_ctx *)base)->cmos.sensor_dgain_log2 + ((struct t20_isp_ctx *)base)->cmos.isp_dgain_log2) >> 8);
+	hdr_byte = t20_wdr_mode((struct t20_isp_ctx *)base);
+	mod_val = (t20_ae_gain_log2((struct t20_isp_ctx *)base) >> 8);
 
 	if (hdr_byte == 1) {
 		mod_ptr = (int16_t *)_GET_MOD_ENTRY16_PTR(0x43);
@@ -503,19 +503,19 @@ int32_t sharpening_update(int32_t *fsm)
 	APICAL_WRITE_32(0x43c, (APICAL_READ_32(0x43c) & mask) | s1_val);
 	APICAL_WRITE_32(0x440, (APICAL_READ_32(0x440) & mask) | fp_val);
 
-	hdr_idx = _GET_HDR_TABLE_INDEX(0x65, ((struct t20_isp_ctx *)base)->general.wdr_mode);
+	hdr_idx = _GET_HDR_TABLE_INDEX(0x65, t20_wdr_mode((struct t20_isp_ctx *)base));
 	mod_ptr = (int16_t *)_GET_MOD_ENTRY16_PTR(hdr_idx);
 	rows = _GET_ROWS(0x65);
 	calc_val = calc_modulation_u16((uint16_t)(mod_val & 0xffff), (uintptr_t)mod_ptr, (int32_t)rows);
 	APICAL_WRITE_32(0x504, (calc_val & 0xff) | (APICAL_READ_32(0x504) & mask));
 
-	hdr_idx = _GET_HDR_TABLE_INDEX(0x6a, ((struct t20_isp_ctx *)base)->general.wdr_mode);
+	hdr_idx = _GET_HDR_TABLE_INDEX(0x6a, t20_wdr_mode((struct t20_isp_ctx *)base));
 	mod_ptr = (int16_t *)_GET_MOD_ENTRY16_PTR(hdr_idx);
 	rows = _GET_ROWS(0x6a);
 	calc_val = calc_modulation_u16((uint16_t)(mod_val & 0xffff), (uintptr_t)mod_ptr, (int32_t)rows);
 	APICAL_WRITE_32(0x624, (calc_val & 0xff) | (APICAL_READ_32(0x624) & mask));
 
-	hdr_idx = _GET_HDR_TABLE_INDEX(0x6f, ((struct t20_isp_ctx *)base)->general.wdr_mode);
+	hdr_idx = _GET_HDR_TABLE_INDEX(0x6f, t20_wdr_mode((struct t20_isp_ctx *)base));
 	mod_ptr = (int16_t *)_GET_MOD_ENTRY16_PTR(hdr_idx);
 	rows = _GET_ROWS(0x6f);
 	calc_val = calc_modulation_u16((uint16_t)(mod_val & 0xffff), (uintptr_t)mod_ptr, (int32_t)rows);

@@ -1,10 +1,6 @@
 /* ISP core of the SDK of the T10 / T20: dispatch of the tuning commands, the tuning device node */
 #include "tx_isp_t20_core_int.h"
 
-extern uint32_t t20_dpc_ratio;
-extern uint32_t t20_drc_ratio;
-void t20_dpc_apply_ratio(void);
-extern int t20_mesh_scale_request(uint32_t scale);
 
 static inline int apical_isp_vflip_s_control(struct tx_isp_core_device *core, struct v4l2_control *control)
 {
@@ -164,15 +160,14 @@ static int t2x_beyond_s_ctrl(struct v4l2_control *ctrl, int *ret)
 			*ret = -EINVAL;
 			return 1;
 		}
-		t20_dpc_ratio = ctrl->value;
-		t20_dpc_apply_ratio();
+		t20_dpc_ratio_set(ctrl->value);
 		break;
 	case T2X_CID_DRC_RATIO:
 		if ((uint32_t)ctrl->value > 255) {
 			*ret = -EINVAL;
 			return 1;
 		}
-		t20_drc_ratio = ctrl->value;
+		t20_drc_ratio_set(ctrl->value);
 		break;
 	case T2X_CID_MESH_SCALE:
 		*ret = t20_mesh_scale_request((uint32_t)ctrl->value);
@@ -201,10 +196,10 @@ static int t2x_beyond_g_ctrl(struct v4l2_control *ctrl, int *ret)
 		*ret = t2x_awb_zone_g_ctrl(ctrl);
 		return 1;
 	case T2X_CID_DPC_RATIO:
-		ctrl->value = t20_dpc_ratio;
+		ctrl->value = t20_dpc_ratio_get();
 		break;
 	case T2X_CID_DRC_RATIO:
-		ctrl->value = t20_drc_ratio;
+		ctrl->value = t20_drc_ratio_get();
 		break;
 	case T2X_CID_MESH_SCALE:
 		ctrl->value = apical_isp_mesh_shading_mesh_scale_read();
@@ -1034,7 +1029,7 @@ static int image_tuning_v4l2_open(struct file *file)
 			core->isp_daynight_switch = 1;
 		}
 	}
-	frame_done_cnt = 0;
+	isp_frame_done_reset();
 	return ret;
 }
 

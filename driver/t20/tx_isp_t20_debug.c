@@ -22,7 +22,7 @@ int32_t selftest_sensor_id(struct t20_isp_ctx *ctx, int32_t unused_value,
 	 * address of the field itself (a jump into __fw data).  Refuse an
 	 * unset callback instead of calling NULL.
 	 */
-	get_id = ctx->sensor.ctrl.get_id;
+	get_id = t20_sensor_ctrl(ctx)->get_id;
 	if (!get_id) {
 		if (!warned) {
 			warned = true;
@@ -30,7 +30,7 @@ int32_t selftest_sensor_id(struct t20_isp_ctx *ctx, int32_t unused_value,
 		}
 		return 2;
 	}
-	*result = get_id(&ctx->sensor.ctrl.sbus);
+	*result = get_id(&t20_sensor_ctrl(ctx)->sbus);
 	return 0;
 }
 

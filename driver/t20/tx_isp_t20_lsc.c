@@ -5,9 +5,7 @@
 int32_t mesh_shading_modulate_strength(int32_t *fsm_ptr)
 {
     struct t20_isp_ctx *isp = t20_hdr(fsm_ptr)->isp;
-    int32_t sum = isp->cmos.sensor_again_log2
-                + isp->cmos.sensor_dgain_log2
-                + isp->cmos.isp_dgain_log2;
+    int32_t sum = t20_ae_gain_log2(isp);
     int32_t entry = _GET_MOD_ENTRY16_PTR(0xca);
     int32_t rows = _GET_ROWS(0xca);
     int32_t val = (sum >> 8) & 0xffff;
@@ -22,8 +20,14 @@ int32_t mesh_shading_modulate_strength(int32_t *fsm_ptr)
  * (mode/WDR switch), like the vendor firmware.  -1 = never loaded.
  * Read-only state for /proc/jz/isp/isp-m0.
  */
-int t20_mesh_mirrored = -1;
-int t20_mesh_mode = -1;
+static int t20_mesh_mirrored = -1;
+static int t20_mesh_mode = -1;
+
+int t20_mesh_state(int *mode)
+{
+	*mode = t20_mesh_mode;
+	return t20_mesh_mirrored;
+}
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000207d4 origin=model_output original=shading_mesh_reload */
 /*
@@ -127,8 +131,8 @@ int32_t shading_mesh_load(int32_t mode)
  * (resolution or WDR switch): the application sends it again.
  * Device test pending (host harness: tests/t20_fw "lens-shading scale").
  */
-volatile uint32_t t20_mesh_scale_req;	/* bit 8 pending, bits 0..2 value */
-uint32_t t20_mesh_scale_cur = 0xff;	/* last value written, 0xff = none */
+static volatile uint32_t t20_mesh_scale_req;	/* bit 8 pending, bits 0..2 value */
+static uint32_t t20_mesh_scale_cur = 0xff;	/* last value written, 0xff = none */
 module_param(t20_mesh_scale_cur, uint, 0444);
 MODULE_PARM_DESC(t20_mesh_scale_cur,
 	"lens-shading scale last written by SetMeshShadingScale (255 = none)");
