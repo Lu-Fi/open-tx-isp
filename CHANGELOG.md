@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2027-01-02: T31: one flicker period held while the lamp flickers (openimp #1161), off by default, host-tested
+
+- `antiflicker_auto=4`: when the detector sees flicker and the scene needs less than one flicker period, the exposure stays at one
+  period if the picture gets at most 1.5 x too bright (`antiflicker_hold_over`); above that the stock split stays. The sensor files
+  sc4336p and sc2336 always take the short exposure there, with bands. Looks again after about a minute, then less often.
+
 ## 2027-01-02: T31: OIMP Plus second try (openimp #1133, #1162, #1163), all off by default, host-tested, light box owed
 
 - `awb_gw_fallback=4` (hold and follow): frames without white, or with hardly any evidence for it, keep the median light point of the

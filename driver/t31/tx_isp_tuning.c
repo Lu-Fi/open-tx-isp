@@ -4014,6 +4014,9 @@ static int ae_flicker_auto_run OIMP_FLK_BSS;	/* AUTO may go below the first node
 /* review 2 F2: mains and frame rate of the current deflicker table (tiziano_deflicker_expt; mains 0 = antiflicker off) */
 static uint32_t ae_flicker_mains OIMP_FLK_BSS, ae_flicker_fps_num OIMP_FLK_BSS, ae_flicker_fps_den OIMP_FLK_BSS;
 static noinline void t31_flicker_frame(const uint32_t *zones, uint32_t nzones);
+#include "../common/tx_isp_flicker_hold.h"
+static struct tx_isp_flicker_hold ae_flicker_hold OIMP_FLK_BSS;
+static noinline void t31_flicker_hold_run(uint32_t ev_lines, uint32_t luma, uint32_t target);
 
 /* openimp #1104: switchable AE fall speed (beyond vendor; driver/common/tx_isp_ae_speed.h). T31 default 1 (user 2026-12-02
  * after the light-box run: fall 1.04 s vs vendor 3.34 s, 0 % overshoot; 0 = the bin values, 2 flashes white on T31, #1126).
@@ -5733,6 +5736,8 @@ static void ae0_tune2_split_deflicker(const struct ae0_tune *t, uint32_t need, u
      * known; 0 = vendor */
     if (ae_flicker_auto_run)
         gain_mode = 0;
+    if (ae_flicker_hold.on)     /* antiflicker_auto bit 2: flicker seen, one period costs little */
+        gain_mode = 1;
 
     if (_deflicker_para.data[0] != 1) {
         *it_q = 0;
@@ -5975,6 +5980,9 @@ static int ae0_tune2(uint32_t wmean, uint32_t q, uint32_t fifo_target,
     if (raw_luma)           /* openimp #1158: Phase H / I (scene mode) see the measured luma as stock */
         t.luma = raw_luma;
     tx_isp_ae_speed_guard_step(&ae_speed_guard, ae_speed_cfg, t.ev, t.new_ev);
+
+    if (unlikely((ACCESS_ONCE(antiflicker_auto) & 4) || ae_flicker_hold.on))
+        t31_flicker_hold_run(t.ev >> t.qm, t.luma, t.target);
 
     /* Phase H, I (OEM EXACT from 0x50b4c) */
     if (t.ev != t.new_ev || data_a0df8 != 0 || data_a0dfc == 0) {
@@ -33620,18 +33628,40 @@ static noinline void t31_flicker_frame(const uint32_t *zones, uint32_t nzones)
     tx_isp_flicker_frame(&ae_flicker_st, ae_flicker_para, zones, nzones,
                          ACCESS_ONCE(ae_flicker_detect) || au, ACCESS_ONCE(antiflicker_auto_hold));
     /* review 2 F2: the frame rate divides the flicker rate: the detector cannot see standing bands, keep the grid */
-    blind = au && tx_isp_flicker_blind(ae_flicker_mains, ae_flicker_fps_num, ae_flicker_fps_den);
+    blind = (au & 3) && tx_isp_flicker_blind(ae_flicker_mains, ae_flicker_fps_num, ae_flicker_fps_den);
     if (blind)
         ae_flicker_blind_runs++;
-    ae_flicker_auto_run = !blind && tx_isp_flicker_auto_short(&ae_flicker_st, au);
+    ae_flicker_auto_run = !blind && tx_isp_flicker_auto_short(&ae_flicker_st, au & 3);
 }
+
+static unsigned int antiflicker_hold_over OIMP_FLK_DATA = TX_ISP_FLK_HOLD_ENTER;
+/* bit 2 of antiflicker_auto: one period held while flicker is seen and the picture gets only a little too bright.  A
+ * change must reach the exposure although the EV stands still: data_a0df8 asks Phase H for a new split. */
+static noinline void t31_flicker_hold_run(uint32_t ev_lines, uint32_t luma, uint32_t target)
+{
+    unsigned int over = ACCESS_ONCE(antiflicker_hold_over), wait = ACCESS_ONCE(antiflicker_auto_hold);
+    int on = (ACCESS_ONCE(antiflicker_auto) & 4) && _deflicker_para.data[0] == 1 && tisp_ae_ctrls[13] == 0;
+
+    if (over < 256 || over > 1024)
+        over = TX_ISP_FLK_HOLD_ENTER;
+    if (wait > 100000)
+        wait = 100000;
+    if (tx_isp_flicker_hold_step(&ae_flicker_hold, on, ae_flicker_st.flag && ae_flicker_st.on,
+                                 tx_isp_flicker_excess(_deflick_lut.data[0], ev_lines, luma, target), over, wait))
+        data_a0df8 = 1;
+}
+module_param(antiflicker_hold_over, uint, 0644);
+MODULE_PARM_DESC(antiflicker_hold_over, "oimp_flicker_plus: antiflicker_auto=4 holds one flicker period up to this brightness over the target (Q8, default 384 = 1.5, 256..1024)");
+module_param_named(antiflicker_hold_on, ae_flicker_hold.on, uint, 0444);
+module_param_named(antiflicker_hold_excess, ae_flicker_hold.excess, uint, 0444);
+module_param_named(antiflicker_hold_count, ae_flicker_hold.holds, uint, 0444);
 
 /* openimp #1161 oimp_flicker_plus parameters (at the end of the file: the parameter strings do not move the vendor-path
  * .rodata) */
 module_param(ae_flicker_detect, int, 0644);
 MODULE_PARM_DESC(ae_flicker_detect, "oimp_flicker_plus: 1 = run the T41 mains-flicker detector on the AE zone means (observer only), 0 = off (vendor)");
 module_param(antiflicker_auto, int, 0644);
-MODULE_PARM_DESC(antiflicker_auto, "oimp_flicker_plus: 1 = antiflicker AUTO: with antiflicker 50/60 Hz on, the integration time may go below one flicker period while no flicker is detected (runs the detector), 0 = vendor");
+MODULE_PARM_DESC(antiflicker_auto, "oimp_flicker_plus: 1 = antiflicker AUTO: with antiflicker 50/60 Hz on, the integration time may go below one flicker period while no flicker is detected (runs the detector), 0 = vendor; 4 = while flicker is seen hold one flicker period as long as the picture gets only a little too bright (antiflicker_hold_over)");
 module_param_named(ae_flicker_thr, ae_flicker_para[0], uint, 0644);
 MODULE_PARM_DESC(ae_flicker_thr, "oimp_flicker_plus: figure threshold (T41 vendor 20)");
 module_param_named(ae_flicker_tol, ae_flicker_para[1], uint, 0644);
