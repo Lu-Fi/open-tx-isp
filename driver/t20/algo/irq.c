@@ -1,3 +1,4 @@
+/* Apical firmware of the T10 / T20 ISP, read from the stock tx-isp-t20.ko (3.10.14); see int.h. */
 /* Apical firmware of the T10 / T20: interrupt dispatch, event queue, firmware thread, general and flash state machines */
 #include "int.h"
 

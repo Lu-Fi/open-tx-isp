@@ -1,3 +1,4 @@
+/* Origin: the ISP core of the Ingenic SDK (tx-isp-core.c, tx-isp-core-tuning.c), cut into themes, changed for this driver. */
 /*
  * Load statistics (TX_ISP_LOAD_STATS=y, see
  * driver/include/tx_isp/tx_isp_load_stats.h), shared by T10 and T20;

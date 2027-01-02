@@ -1,3 +1,4 @@
+/* Origin: the ISP core of the Ingenic SDK (tx-isp-core.c, tx-isp-core-tuning.c), cut into themes, changed for this driver. */
 /* ISP core of the SDK of the T10 / T20: saturation, colour effect, scene, colour space commands */
 #include "int.h"
 

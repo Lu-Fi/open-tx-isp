@@ -1,3 +1,4 @@
+/* Origin: the ISP core of the Ingenic SDK (tx-isp-core.c, tx-isp-core-tuning.c), cut into themes, changed for this driver. */
 /* ISP core of the SDK of the T10 / T20: what more than one tx_isp_t20_core_<theme>.c uses.  Made by tools/driver_split. */
 #ifndef TX_ISP_T20_CORE_INT_H
 #define TX_ISP_T20_CORE_INT_H
