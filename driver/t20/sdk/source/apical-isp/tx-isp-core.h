@@ -156,6 +156,7 @@ struct tx_isp_core_device {
 
 #define sd_to_tx_isp_core_device(x) (container_of((x), struct tx_isp_core_device, sd))
 int register_tx_isp_core_device(struct platform_device *pdev, struct v4l2_device *v4l2_dev);
+void stop_tx_isp_core_device(struct v4l2_subdev *sd);
 void release_tx_isp_core_device(struct v4l2_subdev *sd);
 /* Serialises read-modify-writes of ISP top 0x40/0x44 (bypass bits): the
  * day/night work, channel format/crop setup and the frame-end IRQ (mirror)
