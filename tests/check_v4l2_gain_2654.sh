@@ -5,13 +5,13 @@
 # the sc2336 table were clamped to 1x by the Q10 controls of the 7.4 sensor drivers. Runs driver/common/tx_isp_v4l2_gain.h
 # on the host against models of the sensor drivers, and checks that both bridges use it.
 d=${1:-$(dirname "$0")/../driver}; t=$(cd "$(dirname "$0")" && pwd); n=check_v4l2_gain_2654
-G=common/tx_isp_v4l2_gain.h; T41=t41/tx_isp_t41_v4l2_sensor.c; T31=t31/tx_isp_v4l2_sensor.c
+G=common/tx_isp_v4l2_gain.h; T41=t41/tx_isp_t41_v4l2_sensor.c; T31=t31/tx_isp_v4l2_sensor.c; T20=t20/tx_isp_t20_bridge.c
 if [ "$2" = --mutate ]; then
 	sh "$0" "$d" >/dev/null 2>&1 || { echo "$n: unmutated source fails"; exit 1; }
 	rc=0; c=0
 	mutant() { # file, sed expression
-		m=$(mktemp -d); mkdir "$m/t31" "$m/t41" "$m/common"; c=$((c + 1))
-		for x in $G $T41 $T31; do cp "$d/$x" "$m/$x"; done
+		m=$(mktemp -d); mkdir "$m/t20" "$m/t31" "$m/t41" "$m/common"; c=$((c + 1))
+		for x in $G $T41 $T31 $T20; do cp "$d/$x" "$m/$x"; done
 		sed -i "$2" "$m/$1"
 		if cmp -s "$m/$1" "$d/$1"; then echo "$n: mutant does not apply: $1 $2"; rc=1
 		elif sh "$0" "$m" >/dev/null 2>&1; then echo "$n: mutant not caught: $1 $2"; rc=1; fi
@@ -19,6 +19,11 @@ if [ "$2" = --mutate ]; then
 	}
 	mutant $G 's/{ "sc5336", tx_v4l2_gain_sc, ARRAY_SIZE(tx_v4l2_gain_sc), 327680 }/{ "sc5336", tx_v4l2_gain_gc8613, ARRAY_SIZE(tx_v4l2_gain_gc8613), 393216 }/'
 	mutant $G '/{ "sc2336", tx_v4l2_gain_sc,/d'
+	mutant $G '/{ "jxf23", tx_v4l2_gain_jxf23,/d'
+	mutant $G 's/76672, 81784,/76672, 80000,/'
+	mutant $T20 '/^	ret = tx_isp_t20_v4l2_index_gains(/s/=.*/= 0;/'
+	mutant $T20 's/c->gain_raw\[i\] = g->val\[i\]/c->gain_raw[i] = g->log2_q16[i]/'
+	mutant $T20 's/c->n_gains = g->num/c->n_gains = 1/'
 	mutant $G 's/if (min == TX_V4L2_GAIN_UNITY_Q10 \&\&/if (0 \&\&/'
 	mutant $G 's/log2_q16\[mid\] <= isp_gain/log2_q16[mid] < isp_gain/'
 	mutant $G 's/cur + (cur >> 6)/cur + (cur >> 4)/'
@@ -54,4 +59,8 @@ done
 # T31: a stream restart reads the timing again; the rate set by SetSensorFPS must not fall back to a constant
 awk '/^static int tx_v4l2_sensor_update\(/{on=1} on{print} on&&/^}/{exit}' "$d/$T31" | grep -q '^	fps = s->sensor.video.fps;' ||
 	fail "t31: the frame rate is reset by a stream restart"
+# T10 / T20 (T10 builds the same file): the steps of an index control replace those of the shim before the attributes are made
+f="$d/$T20"; [ -f "$f" ] || fail "t20: no bridge"
+awk '/^	ret = shim_core_bind\(/{b=NR} /^	ret = tx_isp_t20_v4l2_index_gains\(&b->core\);/{g=NR} /^	ret = tx_isp_t20_v4l2_fill_attr\(b\);/{a=NR} END{exit !(b&&g&&a&&b<g&&g<a)}' "$f" || fail "t20: index gains not set between bind and attributes"
+for l in 'if (c->gain->minimum)' 'c->gain_raw[i] = g->val[i];' 'c->gain_log2[i] = g->log2_q16[i];' 'c->n_gains = g->num;'; do grep -qF "$l" "$f" || fail "t20: missing: $l"; done
 echo "$n: OK"

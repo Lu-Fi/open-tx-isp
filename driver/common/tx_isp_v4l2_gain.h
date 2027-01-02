@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0 */
 /*
- * V4L2 sensor bridges (T31, T41): analogue gain steps (openimp #2654, #2656).
+ * V4L2 sensor bridges (T10, T20, T31, T41): analogue gain steps (openimp #2654, #2656).
  *
  * The AE works in log2(gain) Q16 and hands the sensor a 16 bit code. The code
  * is the index into the steps the sensor driver really has. What the value of
@@ -57,6 +57,18 @@ static const u32 tx_v4l2_gain_sc[] = {
 	316715, 318398, 320001, 321577, 323128, 324702, 326203, 327680,
 };
 
+/* jxf23.c sensor_again_lut, max_again 324678 (31x); register 0x00 takes the index as is */
+static const u32 tx_v4l2_gain_jxf23[] = {
+	0, 5731, 11136, 16248, 21097, 25710, 30109, 34312, 38336, 42195,
+	45904, 49472, 52910, 56228, 59433, 62534, 65536, 71267, 76672, 81784,
+	86633, 91246, 95645, 99848, 103872, 107731, 111440, 115008, 118446, 121764,
+	124969, 128070, 131072, 136803, 142208, 147320, 152169, 156782, 161181, 165384,
+	169408, 173267, 176976, 180544, 183982, 187300, 190505, 193606, 196608, 202339,
+	207744, 212856, 217705, 222318, 226717, 230920, 234944, 238803, 242512, 246080,
+	249518, 252836, 256041, 259142, 262144, 267875, 273280, 278392, 283241, 287854,
+	292253, 296456, 300480, 304339, 308048, 311616, 315054, 318372, 321577, 324678,
+};
+
 static const struct {
 	const char *name;
 	const u32 *log2_q16;
@@ -66,6 +78,7 @@ static const struct {
 	{ "gc8613", tx_v4l2_gain_gc8613, ARRAY_SIZE(tx_v4l2_gain_gc8613), 6U << 16 },
 	{ "sc5336", tx_v4l2_gain_sc, ARRAY_SIZE(tx_v4l2_gain_sc), 327680 },
 	{ "sc2336", tx_v4l2_gain_sc, ARRAY_SIZE(tx_v4l2_gain_sc), 327680 },
+	{ "jxf23", tx_v4l2_gain_jxf23, ARRAY_SIZE(tx_v4l2_gain_jxf23), 324678 },
 };
 
 /* log2(val / 1024) in Q16, val >= 1024 */

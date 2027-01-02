@@ -11,9 +11,9 @@
  * the sensor itself when the streamer registers it (VIDIOC_REGISTER_SENSOR
  * with the sensor's i2c bus and address), so no sensor module of its own is
  * needed.  The sensor driver must have exposure, analogue gain, h/vblank and
- * pixel rate controls, with the analogue gain linear in Q10 (1024 = 1x): this
- * bridge never sets the shim's gain_db, so a driver whose control takes gain
- * register codes gets a wrong gain.
+ * pixel rate controls.  The analogue gain is linear in Q10 (1024 = 1x), or an
+ * index into the vendor's gain table for the sensors that
+ * common/tx_isp_v4l2_gain.h knows.
  *
  * The ISP calls the sensor from its interrupt thread (process context), so
  * the control setters may sleep on the I2C bus, as the vendor drivers do.
@@ -46,6 +46,7 @@ static u32 shim_exp2_q10(u32 log2_q16)
 }
 
 #include <v4l2-shim-core.h>
+#include "../common/tx_isp_v4l2_gain.h"
 
 /* frames between a gain/exposure write and its effect, as the vendor DVP drivers */
 #define TX_ISP_T20_V4L2_APPLY_DELAY	2
@@ -283,6 +284,35 @@ static const struct v4l2_subdev_ops tx_isp_t20_v4l2_ops = {
 	.video = &tx_isp_t20_v4l2_video_ops,
 };
 
+/*
+ * A gain control that starts at 0 takes an index into the vendor's gain table
+ * (jxf23 of the 7.3 kernel), which the shim reads as Q10 gains.  Replace its
+ * steps by the table.  An unknown sensor stays at its lowest gain.
+ */
+static int tx_isp_t20_v4l2_index_gains(struct shim_core *c)
+{
+	struct tx_v4l2_gain_steps *g;
+	u32 i;
+
+	if (c->gain->minimum)
+		return 0;
+
+	g = kzalloc(sizeof(*g), GFP_KERNEL);
+	if (!g)
+		return -ENOMEM;
+	if (tx_v4l2_gain_steps_init(g, c->client->name, 0, c->gain->maximum, NULL, NULL))
+		pr_warn("tx-isp: %s: gain table not known, the gain stays at 1x\n", c->client->name);
+	for (i = 0; i < g->num; i++) {
+		c->gain_raw[i] = g->val[i];
+		c->gain_log2[i] = g->log2_q16[i];
+		c->gain_q10[i] = shim_exp2_q10(g->log2_q16[i]);
+	}
+	c->n_gains = g->num;
+	kfree(g);
+
+	return 0;
+}
+
 static void tx_isp_t20_v4l2_fill_dvp(struct tx_isp_t20_v4l2 *b)
 {
 	struct tx_isp_dvp_bus *dvp = &b->sensor.attr.dvp;
@@ -378,6 +408,10 @@ struct v4l2_subdev *tx_isp_t20_v4l2_sensor_get(const struct v4l2_tx_isp_sensor_r
 	ret = shim_core_bind(&b->core, info->i2c.i2c_adapter_id, info->i2c.addr, NULL);
 	if (ret)
 		goto err_free;
+
+	ret = tx_isp_t20_v4l2_index_gains(&b->core);
+	if (ret)
+		goto err_unbind;
 
 	ret = tx_isp_t20_v4l2_fill_attr(b);
 	if (ret)

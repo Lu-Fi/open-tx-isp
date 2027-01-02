@@ -87,6 +87,9 @@ static void unknown(void)
 	CHECK(ret == -ENOENT, "sc5336p takes the sc5336 table");
 }
 
+/* register 0x00 of the jxf23: octave in bits 4.., sixteenths below */
+static double hw_jxf23(u32 i) { return ldexp(1 + (i & 15) / 16.0, i >> 4); }
+
 static double hw_gc8613(u32 i) { return exp2(tx_v4l2_gain_gc8613[i] / 65536.0); }
 
 static void gc8613(void)
@@ -103,6 +106,7 @@ int main(void)
 
 	run("sc5336", 0, 160, try_none, hw_sc5336, 32.0, 161, 0.006);
 	run("sc2336", 0, 160, try_none, hw_sc5336, 32.0, 161, 0.006);
+	run("jxf23", 0, 79, try_none, hw_jxf23, 31.0, 80, 0.001);
 	run("sc2336", 1024, 32768, try_sc2336, hw_q10, 32.0, 161, 0.0005);
 	run("table", 1024, 58700, try_table, hw_q10, 57.3, 25, 0.0005);
 	for (v = 1024; v < 99615; v += v >> 6)	/* 1/64 per step, the last one is the maximum */
