@@ -64,7 +64,7 @@ def check(soc, text):
 
 def read(soc):
     dirs = (soc, 't20') if soc == 't10' else (soc,)     # T10 is built from the T20 firmware unit
-    fs = sorted(f for d in dirs for e in ('c', 'inc', 'h') for f in glob.glob(os.path.join(D, d, '*.' + e)))
+    fs = sorted(f for d in dirs for e in ('c', 'inc', 'h') for f in glob.glob(os.path.join(D, d, '*.' + e)) + [x for sub in ('algo', 'core', 'input', 'chan') for x in glob.glob(os.path.join(D, d, sub, '*.' + e))])
     if soc in ('t10', 't20'):   # the SDK units are part of these modules
         fs += sorted(glob.glob(os.path.join(D, 't20', 'sdk', '**', '*.c'), recursive=True))
     return ''.join(open(f, errors='replace').read() for f in fs)

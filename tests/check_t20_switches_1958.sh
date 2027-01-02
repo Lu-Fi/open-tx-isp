@@ -14,7 +14,7 @@ def kbuild(s):
     fl = re.findall(r'^CFLAGS_(\S+\.o) \+= (.*)$', s, re.M)
     bad = ['%s: flags without the 7.x key %s' % (o, path[o]) for o, f in fl if o in path and (path[o], f) not in fl]
     # the units that left sdk/ have one key for both kernels
-    bad += ['%s: no -fdata-sections' % u for u in ('input_vic', 'input_csi') if not re.search(r'^CFLAGS_tx_isp_t[12]0_%s\.o \+= -fdata-sections$' % u, s, re.M)]
+    bad += ['%s: no -fdata-sections (key %s)' % (u, k) for u in ('vic', 'csi') for k in (u + '.o', 'input/' + u + '.o') if not re.search(r'^CFLAGS_%s \+= -fdata-sections$' % re.escape(k), s, re.M)]
     units = re.findall(r'^\s+tx_isp_t[12]0_\w+\.o\b', s, re.M)
     return bad + ([] if len(path) + len(units) > 25 and len(path) > 15 else ['Kbuild: no object list'])
 kb = [open(f).read() for f in sys.argv[3:5]]
@@ -30,10 +30,10 @@ if b: print('check_t20_switches_1958: ' + '; '.join(b)); sys.exit(1)
 if sys.argv[5:] == ['--mutate']:
     for n in SW:
         if not check(fw + core + '\nmodule_param(%s, uint, 0644);\n' % n): print('mutant survived: ' + n); sys.exit(1)
-    keys = [(k, l) for k in kb for l in re.findall(r'^CFLAGS_(?:sdk/(?!platform)|tx_isp_t[12]0_input_)\S+ \+= .*\n', k, re.M)]
+    keys = [(k, l) for k in kb for l in re.findall(r'^CFLAGS_(?:sdk/(?!platform)\S+|input/(?!bridge)\S+|vic\.o|csi\.o) \+= .*\n', k, re.M)]
     for k, l in keys:
         if not kbuild(k.replace(l, '')): print('mutant survived: ' + l); sys.exit(1)
-    if len(keys) != 10: print('10 flag lines of SDK units expected, %d found' % len(keys)); sys.exit(1)
+    if len(keys) != 14: print('14 flag lines of SDK units expected, %d found' % len(keys)); sys.exit(1)
     print('check_t20_switches_1958: %d mutants die' % (len(SW) + len(keys)))
 print('check_t20_switches_1958: ok')
 PY

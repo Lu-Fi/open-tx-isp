@@ -211,7 +211,8 @@ MUT = [
 def main():
     if KoEmu is None or not os.access(CC, os.X_OK):
         print('t20_sensor_ctrl_1940: SKIP (T10_CC / python3 unicorn + pyelftools missing)'); return 1 if STRICT else 0
-    rc = 0; src = open(SRC).read(); arg = sys.argv[1:]
+    rc = 0; arg = sys.argv[1:]
+    src = open(SRC).read().replace('"../algo/ae_max.h"', '"algo/ae_max.h"').replace('"../units.h"', '"units.h"')   # built outside its folder, found by -I driver/t20
     stock = {}
     for k in ('T20_OEM_KO', 'T10_OEM_KO'):
         if os.path.exists(os.environ.get(k, '')): stock[k] = digests(Unit(os.environ[k]))
