@@ -6264,6 +6264,12 @@ CHECK_TARGETS += t41_irq_disable_2597_check
 t41_irq_disable_2597_check:
 	sh ./check_t41_irq_disable_2597.sh --mutate
 
+# openimp #2747: T41 answers every IVDC interrupt it acknowledged with "handled"
+.PHONY: t41_ivdc_irq_2747_check
+CHECK_TARGETS += t41_ivdc_irq_2747_check
+t41_ivdc_irq_2747_check:
+	sh ./check_t41_ivdc_irq_2747.sh --mutate
+
 # openimp #2591 (beyond vendor): T31 kept exposure in a much brighter scene, closed loop of the real ae0_tune2
 .PHONY: t31_ae_lightstep_2591_check
 CHECK_TARGETS += t31_ae_lightstep_2591_check

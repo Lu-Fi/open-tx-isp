@@ -150,11 +150,12 @@ static void push(int g, int c, int n)
 	}
 }
 
+static int64_t answer;
 static void irq(uint32_t s0, uint32_t s1)
 {
 	*(uint32_t *)(low + 0x40028) = s0;
 	*(uint32_t *)(low + 0x40038) = s1;
-	ispcore_interrupt_service_routine(dev_);
+	answer = ispcore_interrupt_service_routine(dev_);
 }
 
 static void check(int ok, const char *what)

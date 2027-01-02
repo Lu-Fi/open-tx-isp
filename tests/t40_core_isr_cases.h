@@ -72,8 +72,26 @@ static void cases_2464(void)
 		}
 }
 
+/* #2747: every acknowledged word counts as a source; 0 only without one (a line that stays up is switched off then) */
+static void cases_2747(void)
+{
+	static const uint32_t at[4] = { 0x40028, 0x40038, 0x40068, 0x400a8 };
+	int i;
+
+	reset();
+	irq(0, 0);
+	check(answer == 0, "no source: not handled");
+	for (i = 0; i < 4; i++) {
+		reset();
+		*(uint32_t *)(low + at[i]) = 0x40;
+		answer = ispcore_interrupt_service_routine(dev_);
+		check(answer == 1, "a source that was acknowledged is handled");
+	}
+}
+
 static void cases(void)
 {
+	cases_2747();
 	cases_2121();
 	cases_2464();
 }

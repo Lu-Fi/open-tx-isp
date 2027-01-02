@@ -37866,6 +37866,8 @@ int32_t isp_irq_handle(int32_t irq, void *dev_id)
                                     0);
                     if (wret == IRQ_WAKE_THREAD)
                         result = IRQ_WAKE_THREAD;
+                    else if (wret && result == IRQ_NONE)
+                        result = IRQ_HANDLED;
                 }
                 regtrace_core_ops_cb_last_ret = (uint32_t)result;
             }
@@ -65675,7 +65677,7 @@ int64_t ispcore_interrupt_service_routine(uintptr_t a0)
     void __iomem *win = t40_isr_win(a0);
     uintptr_t st = *(uint32_t *)(a0 + 268);
     struct t40_isr_chan *tbl;
-    uint32_t status0, status1, err, wake;
+    uint32_t status0, status1, err, wake, sources;
     uint32_t y = 0, uv = 0;         /* the last popped address pair, shared by all outputs */
     uint32_t spin = 0;              /* T40-ISR-TAIL-POLL: rounds of a FIFO wait loop */
     int leg;
@@ -65751,6 +65753,7 @@ int64_t ispcore_interrupt_service_routine(uintptr_t a0)
     }
     wake = readl(win + 0x400a8);
     writel(wake, win + 0x400a4);
+    sources = status0 | status1 | err | wake;
     wake &= 0x2000000;
 
     if (status0 & 0x2000) {
@@ -65824,7 +65827,7 @@ primary_ack:
     t40_isr_count_stats(status1, 1, a0);
 
     spin = t40_isr_dispatch(status0, status1);
-    return status0 | status1 | err ? spin : IRQ_NONE;
+    return sources ? spin : IRQ_NONE;
 }
 #line 138399
 

@@ -15387,10 +15387,9 @@ int32_t ivdc_core_interrupt_service_routine(uintptr_t a0)
 
     /*
      * Each status bit is taken before the block of the previous one runs
-     * (cur/next), as the vendor code does in its branch delay slots.  The
-     * vendor returns 1 on every path; this build returns 0, or the
-     * isp_printf() result after a DMA frame.  isp_irq_handle() only tests
-     * the result for IRQ_WAKE_THREAD.
+     * (cur/next), as the vendor code does in its branch delay slots.  Stock
+     * returns 1 on every path (0xed8c); here 1 for any source and 0 without
+     * one: isp_irq_handle() passes 0 on as IRQ_NONE (openimp #2747).
      */
 
     /* #1318 R1, beyond vendor: IRQ 21 is requested in tx_isp_subdev_init before sd.priv/regs are set.
@@ -15481,9 +15480,9 @@ int32_t ivdc_core_interrupt_service_routine(uintptr_t a0)
         ivdc_dma_done++;
         private_complete((struct completion *)((char *)ivdc + 0x1d0) /* DMA frame completion */);
         /* the unused LC63 address load is part of the previous build's code */
-        return (int32_t)isp_printf(1, (__extension__ ({ __asm__ volatile("" : : "r"(&LC63)); t41_1139_211; })));
+        isp_printf(1, (__extension__ ({ __asm__ volatile("" : : "r"(&LC63)); t41_1139_211; })));
     }
-    return 0;
+    return status ? IRQ_HANDLED : IRQ_NONE;
 }
 
 /*

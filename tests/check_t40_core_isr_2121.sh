@@ -29,6 +29,8 @@ while IFS= read -r m; do
 	[ $rc = 1 ] || { echo "mutation rc $rc, not killed by a case: $m"; head -3 "$T/out"; exit 1; }
 	k=$((k + 1))
 done <<'EOF'
+s/^    sources = status0 | status1 | err | wake;/    sources = status0 | status1 | err;/
+s/^    return sources ? spin : IRQ_NONE;/    return spin;/
 s/^        t40_isr_output0_done(a0, tbl, 0, &y, &uv, &spin);/        if (t40_isr_output0_done(a0, tbl, 0, \&y, \&uv, \&spin) == T40_ISR_LEG_BAIL) return 1;/
 s/^        leg = t40_isr_output0_done(a0, tbl, 1, &y, &uv, &spin);/&  if (leg == T40_ISR_LEG_BAIL) return 1;/
 s/^static uint32_t regtrace_isr_spin_budget = 8;/static uint32_t regtrace_isr_spin_budget = 20000;/

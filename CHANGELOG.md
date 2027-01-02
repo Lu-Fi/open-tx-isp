@@ -4,6 +4,13 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2027-01-02: T41: the IVDC interrupt is reported as handled again (openimp #2747)
+
+- The IVDC handler acknowledged its sources and answered 0. Since yesterday's change that means "not ours", and in direct mode the
+  kernel would have switched IRQ 21 off after about 100,000 interrupts. Every status with a source is now "handled", as stock.
+  No camera image had the fault. New test `check_t41_ivdc_irq_2747.sh` (red on the old code).
+- T40: an interrupt with only the third status word (0x400a8) set, and a source that only a child block reports, count as handled.
+
 ## 2027-01-02: T10, T20: the last SDK-named files get theme names (openimp #1958)
 
 - Video-in, CSI, VIC, interrupt, frame channel and device are now `tx_isp_t20_<theme>_<part>.c` next to the other theme files
