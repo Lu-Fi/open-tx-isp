@@ -130,8 +130,9 @@ int32_t defect_pixel_update(int32_t *fsm_words)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000027bc0 origin=model_output original=defect_pixel_fsm_clear */
-int defect_pixel_fsm_clear(void) {
-    return 0;
+void defect_pixel_fsm_clear(void *fsm)
+{
+	(void)fsm;	/* nothing to reset, as stock */
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000027c4c origin=model_output original=defect_pixel_fsm_switch_state */

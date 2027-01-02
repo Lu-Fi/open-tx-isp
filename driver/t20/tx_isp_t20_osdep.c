@@ -976,37 +976,6 @@ int32_t apical_sbus_write_data_u8(int32_t *dev, int32_t addr, void *buf, int32_t
 	return result;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000002a310 origin=model_output original=apical_sbus_write_data_u16 */
-int32_t apical_sbus_write_data_u16(int32_t *dev, uint32_t addr, void *data, int32_t count)
-{
-	int32_t flags = *dev;
-	uint32_t step = (flags & 0x40) ? 1 : 2;
-	uint32_t cur_addr = addr;
-	int32_t *i = 0;
-	int32_t result;
-	uint16_t val;
-
-	if ((int32_t)(uintptr_t)data & 1) {
-		while (i < count) {
-			result = 1;
-			val = *(uint16_t *)((char *)data + ((uintptr_t)i << 1));
-			apical_sbus_write_u16(dev, cur_addr, val);
-			cur_addr += step;
-			i++;
-		}
-	} else {
-		while (i < count) {
-			result = (uintptr_t)i << 1;
-			val = *(uint16_t *)((char *)data + ((uintptr_t)i << 1));
-			apical_sbus_write_u16(dev, cur_addr, val);
-			cur_addr += step;
-			i++;
-		}
-	}
-
-	return result;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002a410 origin=model_output original=apical_sbus_write_data_u32 */
 int32_t apical_sbus_write_data_u32(uint32_t *dev, uint32_t reg, void *buf, int32_t count)
 {

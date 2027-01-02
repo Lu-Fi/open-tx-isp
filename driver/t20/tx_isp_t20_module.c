@@ -8,16 +8,7 @@ static uintptr_t rg_avg;
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000015814 origin=model_output original=apical_init */
 int32_t apical_init(void)
 {
-	int32_t supported;
-	int32_t ret;
-
-	supported = preview_set_supported();
-	if (supported == 0) {
-		ret = 0;
-	} else {
-		ret = 0;
-	}
-	init_isp_set(ret);
+	apical_init_calibrations(0);
 	load_isp_sequence(2);
 	disable_all_frame_buffers();
 	t20_compact_ae_reset();
@@ -145,7 +136,7 @@ int32_t apical_isp_init(uintptr_t ctx_addr)
 
 	isp->defect_pixel.hdr.state = 4;
 	isp->defect_pixel.hdr.isp = isp;
-	((int (*)(void *))(void *)defect_pixel_fsm_clear)(&isp->defect_pixel);
+	defect_pixel_fsm_clear(&isp->defect_pixel);
 
 	isp->ae.hdr.state = 6;
 	isp->ae.hdr.isp = isp;

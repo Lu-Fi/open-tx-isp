@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2027-01-02: T10, T20: last functions of the clean-up proven (openimp #1958, #2764)
+
+- Channel stream-off written again (one function per DMA writer); the same accesses in the same order as before (2160 cases).
+- `apical_init`, `apical_process` and `defect_pixel_fsm_clear` compared with the stock modules of T10 and T20 (vendor oracle, block
+  `start2764`). `apical_sbus_write_data_u16` had no caller and is gone.
+
 ## 2027-01-02: T10, T20: no address traps in the white balance (openimp #2788)
 
 - The tables of the tuning file follow each other without a gap, so the white balance table sat at an odd address and the kernel had to

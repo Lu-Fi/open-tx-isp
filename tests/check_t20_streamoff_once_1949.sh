@@ -8,7 +8,7 @@ d=$(cd "$(dirname "$0")" && pwd)
 SRC=$("$d/t20_fw/corefile.sh")
 CC=${HOSTCC:-cc}
 w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
-cut_fn() { awk '/^static int isp_core_frame_channel_streamoff_locked\(/{f=1} /^static int isp_core_frame_channel_queue_buffer\(/{f=0} f' "$SRC" > "$1"; }
+cut_fn() { awk '/^static void isp_dma_writer_stop\(/{f=1} /^static int isp_core_frame_channel_queue_buffer\(/{f=0} f' "$SRC" > "$1"; }
 cut_fn "$w/fn.c"
 grep -q 'mutex_lock(&core->stop_lock);' "$w/fn.c" || { echo "FAIL: stop lock not found in isp_core_frame_channel_streamoff"; exit 1; }
 grep -q 'mutex_init(&core_dev->stop_lock);' "$SRC" || { echo "FAIL: stop_lock is never initialised"; exit 1; }

@@ -1048,30 +1048,31 @@ static void isp_dma_writer_wait_idle(unsigned int reg)
 		printk_ratelimited(KERN_WARNING "tx-isp: DMA writer 0x%x still busy after %u ms at stream-off, cancelling\n", reg, el);
 }
 
+/* A DMA writer of a channel (0xb00 luma, 0xb80 chroma, + 0x100 per channel) ends the picture it is at and takes no other one. */
+static void isp_dma_writer_stop(unsigned int writer)
+{
+	isp_dma_writer_wait_idle(writer + 0x24);
+	APICAL_WRITE_32(writer, APICAL_READ_32(writer) & ~(1 << 9));
+	APICAL_WRITE_32(writer + 0x1c, 0x08);	/* axi_port_enable 0, frame_write_cancel 1 */
+}
+
+/* Stop a channel: its writers, its buffers, and the format goes back to what the core puts out.  Caller holds stop_lock. */
 static int isp_core_frame_channel_streamoff_locked(struct tx_isp_core_device *core, int value)
 {
 	frame_chan_vdev_t *vdev = (frame_chan_vdev_t *)value;
-	struct apical_isp_contrl *contrl = &core->contrl;
+	struct tx_isp_frame_channel *chan = &core->chans[vdev->index];
+	struct v4l2_pix_format *pix = &vdev->attr.output.fmt.pix;
 	struct frame_channel_format *cfmt;
-	struct tx_isp_frame_channel *chan = &(core->chans[vdev->index]);
-	struct frame_channel_attribute *attr = &vdev->attr;
-	struct v4l2_format *output = &(attr->output);
-	unsigned int base = 0x00b00 + 0x100 * vdev->index; // the base of address of dma channel write
-	unsigned int primary;
+	unsigned int luma = 0xb00 + 0x100 * vdev->index;
 	unsigned long flags;
-	int ret = ISP_SUCCESS;
 
 	spin_lock_irqsave(&chan->slock, flags);
 	if (chan->state == TX_ISP_STATE_STOP) {
 		/*
-		 * openimp #406: the core stream-off (isp_core_video_s_stream(0))
-		 * may have stopped this channel while its frame channel was still
-		 * streaming; a QBUF after that (streamer exiting) still pushed the
-		 * vb2 buffer onto chan->fifo.  Returning here kept those entries:
-		 * the next streamer's REQBUFS freed the vb2 buffers and its
-		 * STREAMON queued new ones behind the stale ones, and the frame
-		 * IRQ (isp_configure_base_addr -> pop_buffer_fifo) then did a
-		 * list_del on freed memory (oops in IRQ, panic, reset).  Drop them.
+		 * openimp #406: the core stream-off may have stopped the channel
+		 * while its frame channel still ran.  A buffer queued after that
+		 * is freed by the next REQBUFS, and the frame interrupt then
+		 * takes it from the list: drop it here.
 		 */
 		cleanup_buffer_fifo(&chan->fifo);
 		spin_unlock_irqrestore(&chan->slock, flags);
@@ -1079,51 +1080,38 @@ static int isp_core_frame_channel_streamoff_locked(struct tx_isp_core_device *co
 	}
 	spin_unlock_irqrestore(&chan->slock, flags);
 
-	switch (output->fmt.pix.pixelformat) {
-		case V4L2_PIX_FMT_NV12:
-		case V4L2_PIX_FMT_NV21:
-			/* dma channel uv write */
-			isp_dma_writer_wait_idle(base + 0xa4);
-			primary = APICAL_READ_32(base + 0x80);
-			primary &= ~(1 << 9);
-			APICAL_WRITE_32(base + 0x80, primary);
-			APICAL_WRITE_32(base + 0x9c, 0x08);// axi_port_enable set 0, frame_write_cancel set 1.
-		case V4L2_PIX_FMT_YUYV:
-		case V4L2_PIX_FMT_UYVY:
-		case V4L2_PIX_FMT_YUV444:
-		case V4L2_PIX_FMT_RGB565:
-		case V4L2_PIX_FMT_BGR24:
-		case V4L2_PIX_FMT_BGR32:
-		case V4L2_PIX_FMT_RGB310:
-			/* dma channel y write */
-			isp_dma_writer_wait_idle(base + 0x24);
-			primary = APICAL_READ_32(base);
-			primary &= ~(1 << 9);
-			APICAL_WRITE_32(base, primary);
-			APICAL_WRITE_32(base + 0x1c, 0x08);// axi_port_enable set 0, frame_write_cancel set 1.
-			break;
-		default:
-			break;
+	switch (pix->pixelformat) {
+	case V4L2_PIX_FMT_NV12:
+	case V4L2_PIX_FMT_NV21:
+		isp_dma_writer_stop(luma + 0x80);
+		/* fall through */
+	case V4L2_PIX_FMT_YUYV:
+	case V4L2_PIX_FMT_UYVY:
+	case V4L2_PIX_FMT_YUV444:
+	case V4L2_PIX_FMT_RGB565:
+	case V4L2_PIX_FMT_BGR24:
+	case V4L2_PIX_FMT_BGR32:
+	case V4L2_PIX_FMT_RGB310:
+		isp_dma_writer_stop(luma);
+		break;
+	default:
+		break;
 	}
 
-	/* streamoff */
 	spin_lock_irqsave(&chan->slock, flags);
 	chan->state = TX_ISP_STATE_STOP;
 	cleanup_buffer_fifo(&chan->fifo);
 	cleanup_chan_banks(chan);
 	spin_unlock_irqrestore(&chan->slock, flags);
-
 	atomic_sub(TX_ISP_STATE_RUN, &core->chan_state);
 
-	/* reset output parameters */
-	cfmt = &(isp_output_fmt[contrl->fmt_end]);
-	output->fmt.pix.width = contrl->inwidth;
-	output->fmt.pix.height = contrl->inheight;
-	output->fmt.pix.pixelformat = cfmt->fourcc;
-	output->fmt.pix.bytesperline = output->fmt.pix.width * cfmt->depth / 8;
-	output->fmt.pix.sizeimage = output->fmt.pix.bytesperline * output->fmt.pix.height;
-
-	return ret;
+	cfmt = &isp_output_fmt[core->contrl.fmt_end];
+	pix->width = core->contrl.inwidth;
+	pix->height = core->contrl.inheight;
+	pix->pixelformat = cfmt->fourcc;
+	pix->bytesperline = pix->width * cfmt->depth / 8;
+	pix->sizeimage = pix->bytesperline * pix->height;
+	return ISP_SUCCESS;
 }
 
 /*
