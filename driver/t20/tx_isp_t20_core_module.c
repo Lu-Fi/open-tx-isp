@@ -834,7 +834,8 @@ exit:
 	return ret;
 }
 
-void release_tx_isp_core_device(struct v4l2_subdev *sd)
+/* also called by tx_isp_remove() while the interrupt is still there: the thread uses irq_dev (openimp #2768) */
+void stop_tx_isp_core_device(struct v4l2_subdev *sd)
 {
 	struct tx_isp_core_device *core = v4l2_get_subdevdata(sd);
 
@@ -853,6 +854,13 @@ void release_tx_isp_core_device(struct v4l2_subdev *sd)
 		isp_clear_irq_source();
 		atomic_set(&core->state, TX_ISP_STATE_STOP);
 	}
+}
+
+void release_tx_isp_core_device(struct v4l2_subdev *sd)
+{
+	struct tx_isp_core_device *core = v4l2_get_subdevdata(sd);
+
+	stop_tx_isp_core_device(sd);
 
 	/* proc readers dereference core and its registers: remove them first. */
 	if (core->proc) {

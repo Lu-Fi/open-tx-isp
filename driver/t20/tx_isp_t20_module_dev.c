@@ -515,7 +515,14 @@ exit:
 OSDEP_REMOVE(tx_isp_remove)(struct platform_device *pdev)
 {
 	tx_isp_device_t* ispdev = platform_get_drvdata(pdev);
+	struct v4l2_subdev *sd;
 
+	/* the firmware thread masks interrupts through irq_dev: stop it first (openimp #2768) */
+	list_for_each_entry(sd, &ispdev->v4l2_dev.subdevs, list)
+		if (sd->grp_id == TX_ISP_CORE_GRP_IDX) {
+			stop_tx_isp_core_device(sd);
+			break;
+		}
 	tx_isp_free_irq(ispdev);
 	tx_isp_release_subdevs(ispdev);
 	platform_set_drvdata(pdev, NULL);
