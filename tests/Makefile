@@ -6337,6 +6337,12 @@ CHECK_TARGETS += t31_ipu_osd_2084_check
 t31_ipu_osd_2084_check:
 	sh ./check_t31_ipu_osd_2084.sh --mutate
 
+# openimp #2780, #2640: IPU module binds on T10, T20, T23 and T31, optional ahb1 gate, no signal ends an op (host model + mutants)
+.PHONY: ipu_socs_2780_check
+CHECK_TARGETS += ipu_socs_2780_check
+ipu_socs_2780_check:
+	sh ./check_ipu_socs_2780.sh --mutate
+
 # openimp #1958: T10/T20 bring-up switches are no parameters in a release build
 .PHONY: t20_switches_1958_check
 CHECK_TARGETS += t20_switches_1958_check

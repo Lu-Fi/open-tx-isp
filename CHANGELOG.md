@@ -4,6 +4,14 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2027-01-02: T10, T20, T23: /dev/ipu on kernel 7.x (openimp #2780, #2640)
+
+- `t31_ipu.ko` also binds to `ingenic,t10-ipu`, `ingenic,t20-ipu` and `ingenic,t23-ipu`. Without it the OSD text and pictures were
+  missing. Same engine, address and interrupt as on the T31; the `ahb1` clock is needed on the T31 only. The T23 part is from the
+  thingino-firmware tree (0060-ipu-support-t23.patch).
+- A signal no longer ends a started operation, as in the 3.10 kernel patch: the restarted call wrote STOP and RESET into the running
+  engine, which hangs T21 and T31. Host test; the picture was not checked on a camera yet.
+
 ## 2027-01-02: T10, T20: no sysfs unbind on kernel 7.x (openimp #2767)
 
 - An unbind of the driver or of its platform glue freed the channels, the tuning data and the device while a node was still open. Both

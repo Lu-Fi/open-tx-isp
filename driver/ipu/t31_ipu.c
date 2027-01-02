@@ -39,10 +39,10 @@
 #include "jz_ipu_v13.h"
 
 /*
- * open-tx-isp: T31 IPU (OSD blend) driver, ported from the vendor 3.10
- * jz_ipu_v13 driver (incl. the thingino wedge mitigation) so that
- * /dev/ipu also exists on mainline-based kernels. The module is T31 only;
- * the ahb1 gate the vendor code guards with CONFIG_SOC_T31 is always used.
+ * open-tx-isp: IPU (OSD blend) driver of the T10, T20, T23 and T31, ported
+ * from the vendor 3.10 jz_ipu_v13 driver (incl. the thingino wedge
+ * mitigation) so that /dev/ipu also exists on mainline-based kernels. Same
+ * block, address and interrupt on all four; only the T31 has the ahb1 gate.
  */
 #define IPU_T31_AHB1 1
 
@@ -964,7 +964,12 @@ static int ipu_start(struct jz_ipu *ipu, struct ipu_param *ipu_param)
 #endif
 		IPU_DEBUG("ipu_start\n");
 
-		ret = wait_for_completion_interruptible_timeout(&ipu->done_ipu,
+		/*
+		 * openimp #2640: no signal ends a started op. The caller would
+		 * restart the ioctl, and STOP + RESET into the running engine
+		 * hangs the SoC (T21, T31). An op takes less than 1 ms.
+		 */
+		ret = wait_for_completion_timeout(&ipu->done_ipu,
 				msecs_to_jiffies(IPU_DONE_TIMEOUT_MS));
 		if (ret > 0) {
 			/* completed normally */
@@ -975,12 +980,6 @@ static int ipu_start(struct jz_ipu *ipu, struct ipu_param *ipu_param)
 				ipu->wedge_streak = 0;
 			}
 			break;
-		}
-
-		if (ret < 0) {
-			/* interrupted by a signal: not a hardware fault, no retry */
-			printk("ipu: done_ipu wait_for_completion_interruptible_timeout err %d\n", ret);
-			goto err_ipu_wait_for_done;
 		}
 
 		/* ret == 0: completion timed out - the engine wedged mid-frame */
@@ -1202,6 +1201,19 @@ static irqreturn_t ipu_irq_handler(int irq, void *data)
 	return IRQ_HANDLED;
 }
 
+/* openimp #2780: the T10, T20 and T23 have no ahb1 gate; on the T31 a missing one is an error */
+static int ipu_get_ahb1(struct jz_ipu *ipu)
+{
+	ipu->ahb1_gate = clk_get(ipu->dev, "ahb1");
+	if (!IS_ERR(ipu->ahb1_gate))
+		return 0;
+	if (PTR_ERR(ipu->ahb1_gate) != -ENOENT ||
+	    of_device_is_compatible(ipu->dev->of_node, "ingenic,t31-ipu"))
+		return PTR_ERR(ipu->ahb1_gate);
+	ipu->ahb1_gate = NULL;	/* the clk calls take NULL */
+	return 0;
+}
+
 static int ipu_probe(struct platform_device *pdev)
 {
 	int ret = 0;
@@ -1266,10 +1278,9 @@ static int ipu_probe(struct platform_device *pdev)
 	}
 
 #ifdef IPU_T31_AHB1
-	ipu->ahb1_gate = clk_get(ipu->dev, "ahb1");
-	if (IS_ERR(ipu->ahb1_gate)) {
+	ret = ipu_get_ahb1(ipu);
+	if (ret) {
 		dev_err(&pdev->dev, "ipu ahb1 clk get failed!\n");
-		ret = PTR_ERR(ipu->ahb1_gate);
 		clk_put(ipu->clk);
 		goto err_get_clk;
 	}
@@ -1277,8 +1288,19 @@ static int ipu_probe(struct platform_device *pdev)
 
 	dev_set_drvdata(&pdev->dev, ipu);
 
+	/* mainline gates unused clocks before a module loads: the registers need them here */
+	ret = ipu_clk_on(ipu->clk);
+	if (ret)
+		goto err_set_drvdata;
+	ret = ipu_clk_on(ipu->ahb1_gate);
+	if (ret) {
+		ipu_clk_off(ipu->clk);
+		goto err_set_drvdata;
+	}
 	__stop_ipu();
 	__reset_ipu();
+	ipu_clk_off(ipu->ahb1_gate);
+	ipu_clk_off(ipu->clk);
 
     ret = misc_register(&ipu->misc_dev);
 	if (ret < 0) {
@@ -1361,6 +1383,9 @@ static int ipu_remove(struct platform_device *pdev)
 #endif
 
 static const struct of_device_id jz_ipu_of_match[] = {
+	{ .compatible = "ingenic,t10-ipu" },
+	{ .compatible = "ingenic,t20-ipu" },
+	{ .compatible = "ingenic,t23-ipu" },
 	{ .compatible = "ingenic,t31-ipu" },
 	{ }
 };
