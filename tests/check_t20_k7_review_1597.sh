@@ -1,7 +1,7 @@
 #!/bin/sh
 # check_t20_k7_review_1597.sh [--mutate] [driver/t20]   (Lu-Fi/openimp #1597, #1599, #1602, #1622)
 # T20 Linux 7.x port guards (review 2026-12-20, all code in the osdep files, in 7.x-only units or under OSDEP_WAIT_UNLOCKED):
-#  #1597 tx_isp_t20_bridge.c: sensor_get/put serialised by one static mutex (two REGISTER_SENSOR
+#  #1597 input/bridge.c: sensor_get/put serialised by one static mutex (two REGISTER_SENSOR
 #        ioctls must not both bind), alloc_again tests the active bridge for NULL.
 #  #1599 jz_proc_cleanup() (osdep_proc_cleanup) on every K7 init_module error path; LISTEN_BUF waiter woken
 #        (complete_all) on stop_streaming and unregister, re-armed on stream-on; the bridge pins
@@ -15,15 +15,15 @@
 # --mutate: every guard must fail on a mutant of the fixed source.
 mut=0; [ "$1" = --mutate ] && { mut=1; shift; }
 d=${1:-$(dirname "$0")/../driver/t20}
-[ -f "$d/tx_isp_t20_bridge.c" ] || { echo "usage: $0 [--mutate] [driver/t20]" >&2; exit 2; }
+[ -f "$d/input/bridge.c" ] || { echo "usage: $0 [--mutate] [driver/t20]" >&2; exit 2; }
 
 # body of a top-level function (from its name at line start / after the type to the first "^}")
 body() { awk -v f="$2" 'index($0, f "(") && $0 !~ /;[ \t]*$/ && $0 !~ /^[\/ \t#]/ {p=1} p {print} p && /^}/ {exit}' "$1"; }
 
 check() {
 	D=$1; f=0
-	V=$D/tx_isp_t20_bridge.c; VI=$D/tx_isp_t20_input_sensor.c; FC=$D/tx_isp_t20_chan_node.c
-	DV=$D/tx_isp_t20_module_dev.c; KB=$D/Kbuild; OD=$D/tx_isp_t20_osdep_dev.h; OS=$D/tx_isp_t20_osdep.h
+	V=$D/input/bridge.c; VI=$D/input/sensor.c; FC=$D/chan/node.c
+	DV=$D/core/module_dev.c; KB=$D/Kbuild; OD=$D/core/osdep_dev.h; OS=$D/osdep.h
 	# the 7.x forms of what init_module / cleanup_module call
 	k7=$(awk '/^#ifdef TX_ISP_T20_K7/{p=1} /^#else/{exit} p' $OD)
 	for m in 'osdep_glue_unregister() platform_driver_unregister(&tx_isp_glue_driver)' 'osdep_proc_cleanup() jz_proc_cleanup()' 'osdep_wait_links() device_link_wait_removal()'; do
@@ -69,12 +69,12 @@ check() {
 		[ "$(awk '/^#define OSDEP_WAIT_UNLOCKED/{printf "%s ", $3}' $OS)" = "1 0 " ]; } ||
 		{ echo "FAIL 1599: LISTEN_BUF wake-up in the 3.10 build"; f=1; }
 	# #1602 the core pointer follows every core probe on 7.x (glue rebind re-probes the core)
-	SD=$D/tx_isp_t20_sensor_ctrl.c
+	SD=$D/input/sensor_ctrl.c
 	# (#1951: the assignment is unconditional for both kernels now = outside every #if; the 7.x-only form still passes)
 	body $SD apical_sensor_early_init | awk '/^#ifdef TX_ISP_T20_K7/{k=1} /^#if/{d++} /^#else/{k=0} /^#endif/{d--; k=0} (k || d == 0) && /^\tispcore = core;/{ok=1} END{exit !ok}' ||
 		{ echo "FAIL 1602: 7.x keeps the first (maybe freed) core in ispcore"; f=1; }
 	# #1599 7.x-only units build with warnings
-	grep -q '^CFLAGS_REMOVE_tx_isp_t20_bridge.o += -w$' $KB && grep -q '^CFLAGS_REMOVE_sdk/platform.o += -w$' $KB ||
+	grep -q '^CFLAGS_REMOVE_input/bridge.o += -w$' $KB && grep -q '^CFLAGS_REMOVE_sdk/platform.o += -w$' $KB ||
 		{ echo "FAIL 1599: 7.x-only units still build with -w"; f=1; }
 	return $f
 }
@@ -92,26 +92,26 @@ mutant() { # $1 file below driver/t20, $2 sed script, $3 name
 	check "$T/m" >/dev/null && { echo "mutant $n ($3) survived"; exit 1; }
 	return 0
 }
-mutant tx_isp_t20_bridge.c 's/^static DEFINE_MUTEX(tx_isp_t20_v4l2_lock);/static struct mutex tx_isp_t20_v4l2_lock;/' "no mutex"
-mutant tx_isp_t20_bridge.c '/^struct v4l2_subdev \*tx_isp_t20_v4l2_sensor_get/,/^}/{/\tmutex_lock(&tx_isp_t20_v4l2_lock);/d}' "get unlocked"
-mutant tx_isp_t20_bridge.c '/^struct v4l2_subdev \*tx_isp_t20_v4l2_sensor_get/,/^}/{s/\t\tsd = ERR_PTR(-EBUSY);/\t\treturn ERR_PTR(-EBUSY);/}' "get returns locked"
-mutant tx_isp_t20_bridge.c '/^void tx_isp_t20_v4l2_sensor_put/,/^}/{/\tmutex_lock(&tx_isp_t20_v4l2_lock);/d}' "put unlocked"
-mutant tx_isp_t20_bridge.c '/tx_isp_t20_v4l2_alloc_again(unsigned/,/^}/{s/if (!b) {/if (0) {/}' "alloc_again no NULL test"
-mutant tx_isp_t20_bridge.c 's/b->link = device_link_add(isp, &b->core.client->dev,/b->link = NULL; (isp, \&b->core.client->dev,/' "no device link"
-mutant tx_isp_t20_bridge.c 's/\t\t\t\t\t DL_FLAG_AUTOREMOVE_CONSUMER);/\t\t\t\t\t 0);/' "link without autoremove"
-mutant tx_isp_t20_bridge.c 's|^\t/\* b->link stays until the ISP unbinds.*|\tif (b->link)\n\t\tdevice_link_del(b->link);|' "put deletes the managed link"
-mutant tx_isp_t20_module_dev.c '/^\tosdep_wait_links();$/d' "no device_link_wq flush"
-mutant tx_isp_t20_module_dev.c '/^void __exit cleanup_module/,/^}/{/^\tosdep_wait_links();$/d;s/^\tframe_channel_dmabuf_resolver_unregister();$/\tosdep_wait_links();\n&/}' "flush before the unregister"
-mutant tx_isp_t20_input_sensor.c 's/\t\towner = tx_isp_t20_v4l2_sensor_owner(sd);//' "owner from the driver"
-mutant tx_isp_t20_input_sensor.c 's/tx_isp_t20_v4l2_sensor_get(info, v4l2_dev->dev)/tx_isp_t20_v4l2_sensor_get(info, NULL)/' "no ISP device"
-mutant tx_isp_t20_module_dev.c '0,/\t\tosdep_proc_cleanup();/{/\t\tosdep_proc_cleanup();/d}' "sinfo error path leaves /proc/jz"
-mutant tx_isp_t20_chan_node.c '/^static int frame_channel_vb2_stop_streaming/,/^}/{/complete_all(&vdev->comp);/d}' "streamoff no wake"
-mutant tx_isp_t20_chan_node.c '/^void tx_isp_frame_channel_device_unregister/,/^}/{/complete_all(&vdev->comp);/d}' "unregister no wake"
-mutant tx_isp_t20_chan_node.c '/^static int frame_channel_vb2_start_streaming/,/^}/{/INIT_COMPLETION(vdev->comp);/d}' "stream-on not re-armed"
-mutant tx_isp_t20_chan_node.c 's/ACCESS_ONCE(vdev->comp.done) == UINT_MAX/0/' "wake-up seen as a frame"
-mutant tx_isp_t20_chan_node.c '0,/^\tif (OSDEP_WAIT_UNLOCKED)$/b;s/^\tif (OSDEP_WAIT_UNLOCKED)$/\tif (1)/' "wake-up in the 3.10 build"
-mutant tx_isp_t20_osdep.h 's/^#define OSDEP_WAIT_UNLOCKED\t0/#define OSDEP_WAIT_UNLOCKED\t1/' "3.10 waits unlocked"
-mutant tx_isp_t20_osdep_dev.h 's/^#define osdep_wait_links()\tdevice_link_wait_removal()/#define osdep_wait_links()\tdo { } while (0)/' "no flush in the 7.x form"
+mutant input/bridge.c 's/^static DEFINE_MUTEX(tx_isp_t20_v4l2_lock);/static struct mutex tx_isp_t20_v4l2_lock;/' "no mutex"
+mutant input/bridge.c '/^struct v4l2_subdev \*tx_isp_t20_v4l2_sensor_get/,/^}/{/\tmutex_lock(&tx_isp_t20_v4l2_lock);/d}' "get unlocked"
+mutant input/bridge.c '/^struct v4l2_subdev \*tx_isp_t20_v4l2_sensor_get/,/^}/{s/\t\tsd = ERR_PTR(-EBUSY);/\t\treturn ERR_PTR(-EBUSY);/}' "get returns locked"
+mutant input/bridge.c '/^void tx_isp_t20_v4l2_sensor_put/,/^}/{/\tmutex_lock(&tx_isp_t20_v4l2_lock);/d}' "put unlocked"
+mutant input/bridge.c '/tx_isp_t20_v4l2_alloc_again(unsigned/,/^}/{s/if (!b) {/if (0) {/}' "alloc_again no NULL test"
+mutant input/bridge.c 's/b->link = device_link_add(isp, &b->core.client->dev,/b->link = NULL; (isp, \&b->core.client->dev,/' "no device link"
+mutant input/bridge.c 's/\t\t\t\t\t DL_FLAG_AUTOREMOVE_CONSUMER);/\t\t\t\t\t 0);/' "link without autoremove"
+mutant input/bridge.c 's|^\t/\* b->link stays until the ISP unbinds.*|\tif (b->link)\n\t\tdevice_link_del(b->link);|' "put deletes the managed link"
+mutant core/module_dev.c '/^\tosdep_wait_links();$/d' "no device_link_wq flush"
+mutant core/module_dev.c '/^void __exit cleanup_module/,/^}/{/^\tosdep_wait_links();$/d;s/^\tframe_channel_dmabuf_resolver_unregister();$/\tosdep_wait_links();\n&/}' "flush before the unregister"
+mutant input/sensor.c 's/\t\towner = tx_isp_t20_v4l2_sensor_owner(sd);//' "owner from the driver"
+mutant input/sensor.c 's/tx_isp_t20_v4l2_sensor_get(info, v4l2_dev->dev)/tx_isp_t20_v4l2_sensor_get(info, NULL)/' "no ISP device"
+mutant core/module_dev.c '0,/\t\tosdep_proc_cleanup();/{/\t\tosdep_proc_cleanup();/d}' "sinfo error path leaves /proc/jz"
+mutant chan/node.c '/^static int frame_channel_vb2_stop_streaming/,/^}/{/complete_all(&vdev->comp);/d}' "streamoff no wake"
+mutant chan/node.c '/^void tx_isp_frame_channel_device_unregister/,/^}/{/complete_all(&vdev->comp);/d}' "unregister no wake"
+mutant chan/node.c '/^static int frame_channel_vb2_start_streaming/,/^}/{/INIT_COMPLETION(vdev->comp);/d}' "stream-on not re-armed"
+mutant chan/node.c 's/ACCESS_ONCE(vdev->comp.done) == UINT_MAX/0/' "wake-up seen as a frame"
+mutant chan/node.c '0,/^\tif (OSDEP_WAIT_UNLOCKED)$/b;s/^\tif (OSDEP_WAIT_UNLOCKED)$/\tif (1)/' "wake-up in the 3.10 build"
+mutant osdep.h 's/^#define OSDEP_WAIT_UNLOCKED\t0/#define OSDEP_WAIT_UNLOCKED\t1/' "3.10 waits unlocked"
+mutant core/osdep_dev.h 's/^#define osdep_wait_links()\tdevice_link_wait_removal()/#define osdep_wait_links()\tdo { } while (0)/' "no flush in the 7.x form"
 mutant Kbuild '/^CFLAGS_REMOVE_sdk\/platform.o += -w$/d' "platform unit with -w"
-mutant tx_isp_t20_sensor_ctrl.c 's/^\tispcore = core;$/\tif(!ispcore)\n\t\tispcore = core;/' "ispcore set once"
+mutant input/sensor_ctrl.c 's/^\tispcore = core;$/\tif(!ispcore)\n\t\tispcore = core;/' "ispcore set once"
 echo "check_t20_k7_review_1597: OK ($n mutants killed)"

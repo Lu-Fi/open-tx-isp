@@ -1,7 +1,7 @@
 /* ISP core of the SDK of the T10 / T20: exposure commands: target, limits, flicker, histogram, weights, manual values */
-#include "tx_isp_t20_core_int.h"
+#include "int.h"
 
-#include "sdk/tx-isp-expr-time.h"
+#include "../sdk/tx-isp-expr-time.h"
 
 T20_CORE_FN int apical_isp_ae_g_attr(struct tx_isp_core_device *core, struct v4l2_control *control)
 {

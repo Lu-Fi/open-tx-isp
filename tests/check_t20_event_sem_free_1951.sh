@@ -4,7 +4,7 @@
 # file left).  Source guard (stock leaks 16 bytes per insmod / rmmod); --mutate drops / reorders the call.
 set -e
 d=$(cd "$(dirname "$0")" && pwd)
-DEV=$d/../driver/t20/tx_isp_t20_module_dev.c
+DEV=$d/../driver/t20/core/module_dev.c
 FW=$("$d/t20_fw/onefile.sh")
 w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
 check() { # device.c firmware.c

@@ -1,5 +1,5 @@
 /* ISP core of the SDK of the T10 / T20: interrupt routine, interrupt thread, firmware thread, frame done */
-#include "tx_isp_t20_core_int.h"
+#include "int.h"
 
 void isp_frame_done_wakeup(void);
 static irqreturn_t isp_irq_thread_handle_body(int this_irq, void *dev);
@@ -429,7 +429,7 @@ T20_CORE_FN int isp_fw_process(void *data)
 		apical_process();
 		/* openimp #1749: stock tx-isp-t20.ko 0xe6d4/0xe6dc (t10 0xe2a4/0xe2ac)
 		 * polls the API mailbox (0x2048) after apical_process in every loop */
-		apical_cmd_process();	/* tx_isp_t20_irq.c, declared by the SDK */
+		apical_cmd_process();	/* algo/irq.c, declared by the SDK */
 		/* openimp #1092: compact AWB calculation, as the vendor AWB in
 		 * the firmware thread (statistics were read in the IRQ) */
 		tx_isp_t20_simple_awb_thread();

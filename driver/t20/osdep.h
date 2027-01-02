@@ -73,7 +73,7 @@ int tx_isp_clk_set_rate(struct clk *clk, unsigned long rate);
 #define TX_ISP_DS2_CHANNEL_MAX_WIDTH		TX_ISP_DS2_CAHNNEL_MAX_WIDTH
 #define TX_ISP_DS2_CHANNEL_MAX_HEIGHT		TX_ISP_DS2_CAHNNEL_MAX_HEIGHT
 
-/* the sensor can be a V4L2 driver of the kernel (tx_isp_t20_bridge.c) */
+/* the sensor can be a V4L2 driver of the kernel (input/bridge.c) */
 #define OSDEP_SENSOR_BRIDGE	1
 /* the structs have the layout of the stock module */
 #define OSDEP_VENDOR_LAYOUT	0

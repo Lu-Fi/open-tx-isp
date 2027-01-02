@@ -4,7 +4,7 @@
 
 struct tx_isp_core_device;
 
-/* trace switches (tx_isp_t20_module_dev.c); TX_ISP_TRACE=n: compiled out */
+/* trace switches (core/module_dev.c); TX_ISP_TRACE=n: compiled out */
 #ifdef TX_ISP_NO_TRACE
 #define t20_trace 0
 #define isp_runtime_trace 0

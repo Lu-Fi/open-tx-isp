@@ -1,1 +1,1 @@
-#include "../t20/tx_isp_t20_irq_line.c"
+#include "../../t20/core/irq_line.c"

@@ -5,7 +5,7 @@
 #include <linux/moduleparam.h>
 
 static unsigned int refcnt = 0;
-#include "tx_isp_t20_units.h"
+#include "../units.h"
 static unsigned int t20_top_irq_trace_count;
 /* openimp #1123: top interrupts with only non-enabled sources latched */
 static unsigned int t20_top_irq_none;

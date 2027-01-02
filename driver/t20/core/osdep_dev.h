@@ -9,8 +9,8 @@
 #include <linux/platform_device.h>
 #include <media/media-device.h>
 #include <media/v4l2-subdev.h>
-#include "tx_isp_t20_osdep.h"
-#include "tx_isp_t20_bridge.h"
+#include "../osdep.h"
+#include "../input/bridge.h"
 
 #ifdef TX_ISP_T20_K7
 
@@ -49,7 +49,7 @@ static inline int osdep_glue_register(void)
 {
 	int ret;
 
-	/* the device tree sensor, for the streamer to find (tx_isp_t20_bridge.c) */
+	/* the device tree sensor, for the streamer to find (input/bridge.c) */
 	tx_isp_t20_v4l2_sensor_publish();
 	ret = platform_driver_register(&tx_isp_glue_driver);
 	if (ret)

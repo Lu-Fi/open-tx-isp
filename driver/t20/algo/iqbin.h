@@ -1,4 +1,4 @@
-/* T10 / T20 firmware, what other topics use of iqbin: IQ tables: calibration, tuning values (stab), sensor sequences.  Included by tx_isp_t20_int.h. */
+/* T10 / T20 firmware, what other topics use of iqbin: IQ tables: calibration, tuning values (stab), sensor sequences.  Included by algo/int.h. */
 #ifndef TX_ISP_T20_IQBIN_H
 #define TX_ISP_T20_IQBIN_H
 

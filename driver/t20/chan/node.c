@@ -1,5 +1,5 @@
 #include <linux/module.h>
-#include "../include/tx_isp/tx_isp_load_stats.h"
+#include "../../include/tx_isp/tx_isp_load_stats.h"
 #define APICAL_LS_WORK_QBUF_SYNC	18	/* openimp #1098 P3 */
 #include <linux/kernel.h>
 #include <linux/types.h>
@@ -16,11 +16,11 @@
 #include <linux/syscalls.h>
 #include <linux/fs.h>
 
-#include "tx_isp_t20_chan_node.h"
-#include "tx_isp_t20_osdep_video.h"
+#include "node.h"
+#include "video.h"
 #include "tx-isp-debug.h"
 #include "tx_isp/tx_isp_guard.h"
-#include "sdk/source/tx-isp-t2x-fifo.h"
+#include "../sdk/source/tx-isp-t2x-fifo.h"
 
 /* 0: log QBUF buffers outside rmem but accept them (pre-guard behaviour). */
 static bool frame_channel_qbuf_guard = true;

@@ -1,5 +1,5 @@
 /* Apical firmware of the T10 / T20: self test and test pattern */
-#include "tx_isp_t20_int.h"
+#include "int.h"
 
 static uintptr_t sensor_calibration_date;
 static unsigned char __attribute__((aligned(4))) sensor_no[1] = {

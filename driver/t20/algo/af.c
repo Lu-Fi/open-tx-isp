@@ -1,5 +1,5 @@
 /* Apical firmware of the T10 / T20: focus values */
-#include "tx_isp_t20_int.h"
+#include "int.h"
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001b39c origin=fragment_seed original=af_mode */
 int32_t af_mode(uint32_t cmd, uint32_t param, uint32_t flags, uintptr_t ret_ptr)

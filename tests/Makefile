@@ -750,7 +750,7 @@ t31_ae_step_host_test: t31_ae_step_host_test.c ../driver/t31/tx_isp_t31_ae_step.
 
 TESTS += t20_ae_max_host_test
 
-t20_ae_max_host_test: t20_ae_max_host_test.c ../driver/t20/tx_isp_t20_ae_max.h ../driver/include/tx_isp/tx_isp_math.h
+t20_ae_max_host_test: t20_ae_max_host_test.c ../driver/t20/algo/ae_max.h ../driver/include/tx_isp/tx_isp_math.h
 	$(CC) $(CFLAGS) -o $@ $< -lm
 
 TESTS += t31_awb_simd_host_test
@@ -6174,7 +6174,7 @@ CHECK_TARGETS += t21_fmt_fits_2542_check
 t21_fmt_fits_2542_check:
 	sh ./check_t21_fmt_fits_2542.sh --mutate
 
-# openimp #1940: T10/T20 sensor callbacks (driver/t20/tx_isp_t20_sensor_ctrl.c) against the frozen stock results, and the
+# openimp #1940: T10/T20 sensor callbacks (driver/t20/input/sensor_ctrl.c) against the frozen stock results, and the
 # stock modules themselves with T20_OEM_KO / T10_OEM_KO (needs T10_CC, else SKIP)
 .PHONY: t20_sensor_ctrl_1940_check
 CHECK_TARGETS += t20_sensor_ctrl_1940_check

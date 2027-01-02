@@ -27,7 +27,7 @@ The module deliberately does not rebuild all 740 generated functions:
 - 16 unmodified translation units come directly from the tracked Ingenic T20
   SDK;
 - eleven repaired SDK-derived translation units (since 2026-11-06 also
-  `tx_isp_t20_input_csi.c`, `tx_isp_t20_input_vic.c` and `apical-isp/tx-isp-load-parameters.c`:
+  `input/csi.c`, `input/vic.c` and `apical-isp/tx-isp-load-parameters.c`:
   clock-init/NULL-attr guards, rate-limited VIC error print, single
   `filp_close`, checked IQ-bin read, vmalloc tables) and their two modified private
   headers are versioned under `sdk/source/`, so the open T20 implementation is
@@ -95,7 +95,7 @@ Kernels: 7.3.11 and 7.4.  For 7.3 the checkout needs the `set_fmt` fix of
 - headers and the SDK-only units (calibrations, log, system_*, debug) come
   from the SDK's own 7.x port in `7.x/isp/t20`, with its compat headers;
   the in-repo copies of the SDK sources (`sdk/source/`) keep their fixes;
-  what differs between 3.10 and 7.x is in `tx_isp_t20_osdep.h` and the other
+  what differs between 3.10 and 7.x is in `osdep.h` and the other
   `osdep` files (docs/DRIVER_LAYOUT.md);
 - `sdk/platform.c` (the SDK's 7.x platform glue) binds the
   `ingenic,t20-isp` device tree node: mapped interrupt, CIM pinctrl state,
@@ -103,7 +103,7 @@ Kernels: 7.3.11 and 7.4.  For 7.3 the checkout needs the `set_fmt` fix of
   devices; rmmod unregisters them and waits for the device link release
   (`device_link_wait_removal()`, the devices are static in the module,
   openimp #1622);
-- `tx_isp_t20_bridge.c` drives the sensor's mainline V4L2 driver (device tree
+- `input/bridge.c` drives the sensor's mainline V4L2 driver (device tree
   node with an endpoint) through the SDK's `7.x/sensor-src/v4l2-shim-core.h`
   when the streamer registers that sensor: no sensor module, any V4L2
   sensor driver with exposure, analogue gain (linear, 1024 = 1x), h/vblank

@@ -1,5 +1,5 @@
 /* ISP core of the SDK of the T10 / T20: saturation, colour effect, scene, colour space commands */
-#include "tx_isp_t20_core_int.h"
+#include "int.h"
 
 static inline int scene_value_v4l2_to_apical(int val)
 {

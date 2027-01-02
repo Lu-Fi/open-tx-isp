@@ -1,5 +1,5 @@
 /* Apical firmware of the T10 / T20: tuning commands of the library */
-#include "tx_isp_t20_int.h"
+#include "int.h"
 
 /*
  * OEM API accessor template (51 functions, e.g. system_manual_awb 0x19150):

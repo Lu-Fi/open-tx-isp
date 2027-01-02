@@ -5,7 +5,7 @@
 # the sc2336 table were clamped to 1x by the Q10 controls of the 7.4 sensor drivers. Runs driver/common/tx_isp_v4l2_gain.h
 # on the host against models of the sensor drivers, and checks that both bridges use it.
 d=${1:-$(dirname "$0")/../driver}; t=$(cd "$(dirname "$0")" && pwd); n=check_v4l2_gain_2654
-G=common/tx_isp_v4l2_gain.h; T41=t41/tx_isp_t41_v4l2_sensor.c; T31=t31/tx_isp_v4l2_sensor.c; T20=t20/tx_isp_t20_bridge.c
+G=common/tx_isp_v4l2_gain.h; T41=t41/tx_isp_t41_v4l2_sensor.c; T31=t31/tx_isp_v4l2_sensor.c; T20=t20/input/bridge.c
 if [ "$2" = --mutate ]; then
 	sh "$0" "$d" >/dev/null 2>&1 || { echo "$n: unmutated source fails"; exit 1; }
 	rc=0; c=0

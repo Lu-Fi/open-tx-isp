@@ -5,7 +5,7 @@
 set -e
 d=$(cd "$(dirname "$0")" && pwd)
 SRC=$("$d/t20_fw/corefile.sh")
-SEN=$d/../driver/t20/tx_isp_t20_sensor_ctrl.c
+SEN=$d/../driver/t20/input/sensor_ctrl.c
 CC=${HOSTCC:-cc}
 w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
 awk '/^void (stop|release)_tx_isp_core_device\(/{f=1} f{print} f&&/^}/{f=0}' "$SRC" > "$w/fn.c"
@@ -14,7 +14,7 @@ body=$(awk '/^int apical_sensor_early_init\(/{f=1} f{print} f&&/^}/{exit}' "$SEN
 printf '%s\n' "$body" | grep -q '^	ispcore = core;$' || { echo "FAIL: apical_sensor_early_init does not take the new core unconditionally"; exit 1; }
 if printf '%s\n' "$body" | grep -q 'if *(!ispcore)'; then echo "FAIL: apical_sensor_early_init keeps a stale ispcore (#1951 A-17)"; exit 1; fi
 # openimp #2768, #2767: remove stops the thread before irq_dev goes, and sysfs cannot unbind the driver under an open node
-DEV=$d/../driver/t20/tx_isp_t20_module_dev.c
+DEV=$d/../driver/t20/core/module_dev.c
 dev_ok() {
 	awk '/^OSDEP_REMOVE\(tx_isp_remove\)/{f=1} f{print} f&&/^}/{exit}' "$1" | awk '/stop_tx_isp_core_device\(sd\);/{s=NR} /tx_isp_free_irq\(ispdev\);/{q=NR} END{exit !(s && q && s < q)}' ||
 		{ echo "FAIL: tx_isp_remove gives irq_dev back before the firmware thread is stopped (#2768)"; return 1; }
@@ -22,7 +22,7 @@ dev_ok() {
 		{ echo "FAIL: the driver can be unbound under an open node (#2767)"; return 1; }
 }
 dev_ok "$DEV" || exit 1
-OSD=$d/../driver/t20/tx_isp_t20_osdep.h
+OSD=$d/../driver/t20/osdep.h
 [ "$(grep -c '^#define OSDEP_NO_UNBIND		true' "$OSD")" = 1 ] && [ "$(grep -c 'suppress_bind_attrs = true,' "$d/../driver/t20/sdk/source/platform-7x.c")" = 1 ] ||
 	{ echo "FAIL: on 7.x the ISP driver or its glue can be unbound (#2767)"; exit 1; }
 run() { $CC -O1 -w -DFN_FILE="\"$1\"" -o "$w/t" "$d/t20_release_thread_1951_host.c" && "$w/t"; }

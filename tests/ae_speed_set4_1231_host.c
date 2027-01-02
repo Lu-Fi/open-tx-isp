@@ -99,7 +99,7 @@ int main(void)
 	text_check("../driver/t40/tx_isp_t40_recovered.c", "4 = stock law, a large light change");
 	text_check("../driver/t41/tx_isp_t41_recovered.c", "4 = runs as 1");
 	text_check("../driver/t31/tx_isp_tuning.c", "4 = latency-compensated");
-	text_check("../driver/t20/tx_isp_t20_ae.c", "(also 4) = 0");
+	text_check("../driver/t20/algo/ae.c", "(also 4) = 0");
 	text_check("../driver/t30/tx_isp_t30_awb_x.c", "(also 4) = 0");
 
 	printf("ae_speed_set4_1231_host: %s (%d fails)\n", fails ? "FAIL" : "PASS", fails);

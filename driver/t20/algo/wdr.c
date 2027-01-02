@@ -1,5 +1,5 @@
 /* Apical firmware of the T10 / T20: WDR modes and stitching */
-#include "tx_isp_t20_int.h"
+#include "int.h"
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000015f48 origin=model_output original=apical_interrupt_fpga_frame_wdr */
 int32_t apical_interrupt_fpga_frame_wdr(int32_t *fsm_ptr)

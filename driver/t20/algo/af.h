@@ -1,4 +1,4 @@
-/* T10 / T20 firmware, what other topics use of af: focus values.  Included by tx_isp_t20_int.h. */
+/* T10 / T20 firmware, what other topics use of af: focus values.  Included by algo/int.h. */
 #ifndef TX_ISP_T20_AF_H
 #define TX_ISP_T20_AF_H
 

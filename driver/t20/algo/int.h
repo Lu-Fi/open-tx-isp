@@ -14,10 +14,10 @@
  * state machines.  Read from the stock tx-isp-t20.ko (3.10.14); the SDK parts
  * of the driver are in sdk/.
  */
-#include "tx_isp_t20_kernel.h"
-#include "../include/tx_isp/tx_isp_math.h"
-#include "tx_isp_t20_fsm.h"
-#include "tx_isp_t20_units.h"
+#include "kernel.h"
+#include "../../include/tx_isp/tx_isp_math.h"
+#include "fsm.h"
+#include "../units.h"
 /* openimp #2744: isp_clk is a parameter of sdk/source/apical-isp/tx-isp-core.c: a second one of that name stops the module load */
 
 /* Temporary bring-up aid: identify the last completed FSM before a
@@ -31,7 +31,7 @@ extern int t20_trace_events;
  * prints none; compiled out with TX_ISP_NO_TRACE, else behind t20_trace_events. */
 #define t20fw_trace(...) do { if (t20_trace_events) printk(KERN_INFO __VA_ARGS__); } while (0)
 /* oimp_gamma_plus on the Apical gamma LUT (openimp #1337, beyond vendor, default = vendor LUT; T10 builds this file too) */
-#include "../common/tx_isp_gamma_plus_apical.h"
+#include "../../common/tx_isp_gamma_plus_apical.h"
 /* The GPL T20 core owns the canonical system table consumed by libimp,
  * tuning ioctls, and /proc/jz/isp/isp_info.  The recovered firmware had
  * accidentally emitted a second private copy, disconnecting every firmware
@@ -249,24 +249,24 @@ static inline void t20_store_u32(uint8_t *addr, uint32_t value)
 }
 
 /* What each topic offers to the others; everything else of a topic is private (tests/check_t20_topics.sh) */
-#include "tx_isp_t20_ae.h"
-#include "tx_isp_t20_af.h"
-#include "tx_isp_t20_awb.h"
-#include "tx_isp_t20_chan.h"
-#include "tx_isp_t20_color.h"
-#include "tx_isp_t20_debug.h"
-#include "tx_isp_t20_input.h"
-#include "tx_isp_t20_iqbin.h"
-#include "tx_isp_t20_irq.h"
-#include "tx_isp_t20_lsc.h"
-#include "tx_isp_t20_module.h"
-#include "tx_isp_t20_noise.h"
-#include "tx_isp_t20_osdep_bus.h"
-#include "tx_isp_t20_raw.h"
-#include "tx_isp_t20_sharp.h"
-#include "tx_isp_t20_tone.h"
-#include "tx_isp_t20_tunctl.h"
-#include "tx_isp_t20_util.h"
-#include "tx_isp_t20_wdr.h"
+#include "ae.h"
+#include "af.h"
+#include "awb.h"
+#include "chan.h"
+#include "color.h"
+#include "debug.h"
+#include "input.h"
+#include "iqbin.h"
+#include "irq.h"
+#include "lsc.h"
+#include "module.h"
+#include "noise.h"
+#include "osdep_bus.h"
+#include "raw.h"
+#include "sharp.h"
+#include "tone.h"
+#include "tunctl.h"
+#include "util.h"
+#include "wdr.h"
 
 #endif

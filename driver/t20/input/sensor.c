@@ -9,10 +9,10 @@
 #include <media/v4l2-mediabus.h>
 
 #include "tx-isp-video-in.h"
-#include "tx_isp_t20_osdep.h"
-#include "tx_isp_t20_bridge.h"
+#include "../osdep.h"
+#include "bridge.h"
 
-#include "tx_isp_t20_units.h"
+#include "../units.h"
 #define T20_TRACE(fmt, ...) do {                                        \
 		if (unlikely(t20_trace))                                \
 			printk(KERN_INFO "T20TRACE " fmt, ##__VA_ARGS__); \
@@ -48,7 +48,7 @@ static long subdev_core_ops_register_sensor(struct tx_isp_video_in_device *vi, v
 		/*
 		 * A V4L2 sensor driver bound from the device tree: the i2c core
 		 * will not create a second client at its address, so the ISP
-		 * drives it through the bridge (tx_isp_t20_bridge.c).
+		 * drives it through the bridge (input/bridge.c).
 		 */
 		sd = tx_isp_t20_v4l2_sensor_get(info, v4l2_dev->dev);
 		if (IS_ERR(sd))

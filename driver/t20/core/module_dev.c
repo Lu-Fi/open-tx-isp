@@ -16,11 +16,11 @@
 #include "tx-isp-vic.h"
 #include "tx-isp-csi.h"
 #include "tx-isp-video-in.h"
-#include "sdk/source/apical-isp/tx-isp-core.h"
+#include "../sdk/source/apical-isp/tx-isp-core.h"
 #include <tx_isp/tx_isp_sinfo.h>
-#include "tx_isp_t20_osdep_dev.h"
-#include "tx_isp_t20_osdep_video.h"
-#include "tx_isp_t20_units.h"
+#include "osdep_dev.h"
+#include "../chan/video.h"
+#include "../units.h"
 
 /* Bring-up tracing of the pipeline, subdev notify and video-in paths (the
  * notify trace runs for every frame-channel event, ~5 lines a second while

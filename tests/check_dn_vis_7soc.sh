@@ -9,7 +9,7 @@ G='if (unlikely(ACCESS_ONCE(dn_vis)))'
 grep -q "$G.*#1307.*" "$T20" || die "T20 hook"
 [ "$(grep -c "$G" "$T20")" -ge 2 ] || die "T20 needs 2 hooks (compact AWB and awb_read_statistics)"
 grep -q '^TX_ISP_DN_VIS_MODULE("T10/T20")$' "$T20" || die "T20 parameter block"
-grep -q 'include "../t20/tx_isp_t20_fw.c"' t10/tx_isp_t10_fw.c && grep -q 'include "tx_isp_t20_awb.c"' t20/tx_isp_t20_fw.c || die "T10 no longer wraps the T20 file"
+grep -q 'include "../../t20/algo/fw.c"' t10/algo/fw.c && grep -q 'include "awb.c"' t20/algo/fw.c || die "T10 no longer wraps the T20 file"
 # T30
 grep -q "$G" t30/tx_isp_t30_recovered.c || die "T30 hook"
 grep -q 'tx_isp_dn_vis_apical_frame(&t30_dn_vis_zones' t30/tx_isp_t30_recovered.c || die "T30 frame call"

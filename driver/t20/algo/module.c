@@ -1,5 +1,5 @@
 /* Apical firmware of the T10 / T20: start of the ISP and of the firmware */
-#include "tx_isp_t20_int.h"
+#include "int.h"
 
 uint32_t apical_custom_initialization(void);
 

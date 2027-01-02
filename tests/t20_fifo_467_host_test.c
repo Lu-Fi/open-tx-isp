@@ -16,7 +16,7 @@ static int fails;
 struct buf { struct list_head entry; int id; };
 static struct list_head fifo = LIST_HEAD_INIT(fifo);
 
-/* driver code paths (tx-isp-core.c / tx_isp_t20_chan_node.c after #467) */
+/* driver code paths (tx-isp-core.c / chan/node.c after #467) */
 static void buf_init(struct buf *b) { INIT_LIST_HEAD(&b->entry); }
 static void queue_buffer(struct buf *b) { if (!tx_isp_t2x_entry_linked(&b->entry)) list_add_tail(&b->entry, &fifo); }
 static void free_buffer(struct buf *b) { if (tx_isp_t2x_entry_linked(&b->entry)) list_del_init(&b->entry); }

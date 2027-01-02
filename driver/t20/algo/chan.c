@@ -1,5 +1,5 @@
 /* Apical firmware of the T10 / T20: frame channels: crop, scaler, output modes, flip, image stabilisation (DIS) */
-#include "tx_isp_t20_int.h"
+#include "int.h"
 
 int32_t crop_resolution_changed(int32_t *arg1);
 int32_t crop_request_interrupt(int32_t *arg1, int32_t arg2);

@@ -1,4 +1,4 @@
-/* T10 / T20 firmware, what other topics use of module: start of the ISP and of the firmware.  Included by tx_isp_t20_int.h. */
+/* T10 / T20 firmware, what other topics use of module: start of the ISP and of the firmware.  Included by algo/int.h. */
 #ifndef TX_ISP_T20_MODULE_H
 #define TX_ISP_T20_MODULE_H
 

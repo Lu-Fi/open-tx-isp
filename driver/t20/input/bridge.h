@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: GPL-2.0 */
-/* A device tree V4L2 sensor of the kernel as the T20 ISP's sensor (tx_isp_t20_bridge.c, 7.x); 3.10: no bridge */
+/* A device tree V4L2 sensor of the kernel as the T20 ISP's sensor (input/bridge.c, 7.x); 3.10: no bridge */
 #ifndef TX_ISP_T20_BRIDGE_H
 #define TX_ISP_T20_BRIDGE_H
 
 #include <linux/types.h>
-#include "tx_isp_t20_osdep.h"
+#include "../osdep.h"
 
 struct device;
 struct module;

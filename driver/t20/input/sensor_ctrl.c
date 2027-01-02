@@ -22,8 +22,8 @@
 #include <apical-isp/apical_math.h>
 #include "apical_modulation.h"
 #include "sensor_drv.h"
-#include "tx_isp_t20_ae_max.h"
-#include "tx_isp_t20_units.h"
+#include "../algo/ae_max.h"
+#include "../units.h"
 
 /* the sensor modules convert their gain tables with these */
 EXPORT_SYMBOL(log2_fixed_to_fixed);
@@ -317,11 +317,11 @@ allocate_gain:
 	 * digital gain below carries the rest.  #284: the reserve comes off
 	 * total - IT BEFORE the caps, as cmos_calc_target_gain() ->
 	 * cmos_analog_gain_update() -> cmos_alloc_sensor_analog_gain()
-	 * (tx_isp_t20_ae.c).  The caps are attr->max_again and the
+	 * (algo/ae.c).  The caps are attr->max_again and the
 	 * SetMaxAgain ceiling stab.global_max_sensor_analog_gain (stab[29],
 	 * log2 <<5, i.e. <<11; init_stab() seeds 117, the customer block 128),
 	 * which the OEM applies unconditionally: 0 means 1x, not "no cap"
-	 * (#238).  See t20_ae_again_alloc() (tx_isp_t20_ae_max.h).
+	 * (#238).  See t20_ae_again_alloc() (algo/ae_max.h).
 	 */
 	if (manual_again >= 0) {
 		applied_again = manual_again;	/* #285, code set above */

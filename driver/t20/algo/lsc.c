@@ -1,5 +1,5 @@
 /* Apical firmware of the T10 / T20: lens shading */
-#include "tx_isp_t20_int.h"
+#include "int.h"
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000202e0 origin=model_output original=mesh_shading_modulate_strength */
 int32_t mesh_shading_modulate_strength(int32_t *fsm_ptr)

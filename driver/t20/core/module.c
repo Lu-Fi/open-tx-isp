@@ -14,10 +14,10 @@
 #endif
 #define TX_LS_ISR_WORDS		1
 #define TX_LS_WORKS		19
-#include "../include/tx_isp/tx_isp_load_stats.h"
+#include "../../include/tx_isp/tx_isp_load_stats.h"
 
 /* ISP core of the SDK of the T10 / T20: start and stop: clock, top control, input port, core subdevice */
-#include "tx_isp_t20_core_int.h"
+#include "int.h"
 
 #include "apical_scaler_lut.h"
 

@@ -1,5 +1,5 @@
 /* ISP core of the SDK of the T10 / T20: DRC, WDR, gamma, contrast, brightness, anti fog, highlight commands */
-#include "tx_isp_t20_core_int.h"
+#include "int.h"
 
 
 /* Reserved-memory shortfall: log once per module load, never per frame.

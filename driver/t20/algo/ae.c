@@ -1,13 +1,13 @@
 /* Apical firmware of the T10 / T20: exposure: histogram, AE and sensor gain / time state machines, flicker, start exposure */
-#include "tx_isp_t20_int.h"
+#include "int.h"
 
-#include "tx_isp_t20_ae_max.h"
-#include "../common/tx_isp_ae_start.h"
+#include "ae_max.h"
+#include "../../common/tx_isp_ae_start.h"
 /*
  * oimp_ae_plus (openimp #1188, OIMP Plus, beyond vendor, default 0 = vendor): ae_speed on the Apical AE,
- * driver/common/tx_isp_ae_speed_apical.h.  T10 builds this file too (driver/t10/tx_isp_t10_fw.c).
+ * driver/common/tx_isp_ae_speed_apical.h.  T10 builds this file too (driver/t10/algo/fw.c).
  */
-#include "../common/tx_isp_ae_speed_apical.h"
+#include "../../common/tx_isp_ae_speed_apical.h"
 
 uint32_t system_timer_timestamp(void);
 int32_t system_timer_frequency(void);
@@ -2143,7 +2143,7 @@ static u8 t20_ae_exposure_correction(u8 wdr_mode, u32 exposure_q6)
 }
 /*
  * #267: optional guard against a one-LSB flip of the AE correction curve
- * (t20_ae_curve_hysteresis(), tx_isp_t20_ae_max.h).  Not OEM behaviour:
+ * (t20_ae_curve_hysteresis(), algo/ae_max.h).  Not OEM behaviour:
  * BEYOND VENDOR, default on by user decision 2026-11-11 (docs/BEYOND_VENDOR.md);
  * t20_ae_flip_guard=0 restores the vendor behaviour.
  */
@@ -2298,7 +2298,7 @@ int32_t AE_fsm_process_interrupt(int32_t *fsm_ptr, char irq)
 		 * integrated with K = AE_PI_COEFF like ae_calculate_exposure()
 		 * (0x928-0x9e8, (err + acc) / K per frame); the step per
 		 * update, the 1-stop clamp and the deadband are in
-		 * t20_ae_log2_correction() (tx_isp_t20_ae_max.h).  A black
+		 * t20_ae_log2_correction() (algo/ae_max.h).  A black
 		 * frame (mean 0) meters as 1.
 		 */
 		if (result == 0 && target)

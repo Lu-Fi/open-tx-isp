@@ -1,5 +1,5 @@
 /* Apical firmware of the T10 / T20: gamma, Iridix (local tone mapping), contrast, anti fog */
-#include "tx_isp_t20_int.h"
+#include "int.h"
 
 static uint32_t t20_drc_ratio = 128;
 static uint32_t t20_defog_floor;	/* 0 = off, else minimum auto Iridix strength */

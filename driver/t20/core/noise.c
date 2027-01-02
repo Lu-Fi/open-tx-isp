@@ -1,5 +1,5 @@
 /* ISP core of the SDK of the T10 / T20: noise reduction (2D, 3D) and sharpening commands */
-#include "tx_isp_t20_core_int.h"
+#include "int.h"
 
 T20_CORE_FN int apical_isp_sinter_dns_s_control(struct tx_isp_core_device *core, struct v4l2_control *control)
 {

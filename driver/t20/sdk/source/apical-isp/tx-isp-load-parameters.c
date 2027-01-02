@@ -2,7 +2,7 @@
 #include "tx-isp-load-parameters.h"
 #include "tx-isp-param-validate.h"
 
-#include "../../../tx_isp_t20_osdep_file.h"
+#include "../../../core/osdep_file.h"
 
 /*****************************************************
 	the struct of ISP parameters data is as follow:

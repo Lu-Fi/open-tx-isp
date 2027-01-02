@@ -1,7 +1,7 @@
 /* ISP core of the SDK of the T10 / T20: frame channels: DMA writer banks, formats, crop, scaler, stream on / off */
-#include "tx_isp_t20_core_int.h"
+#include "int.h"
 
-#include "sdk/source/tx-isp-t2x-wait.h"	/* #1098 P5 */
+#include "../sdk/source/tx-isp-t2x-wait.h"	/* #1098 P5 */
 
 /*
    @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@

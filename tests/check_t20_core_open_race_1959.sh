@@ -14,7 +14,7 @@ for f in isp_core_frame_channel_init isp_gamma_put; do
 	[ -s "$w/one.c" ] || { echo "FAIL: $f not found"; exit 1; }
 	cat "$w/one.c" >> "$w/fn.c"
 done
-fn "$S/tx_isp_t20_module_dev.c" tx_isp_v4l2_dev_notify > "$w/one.c"
+fn "$S/core/module_dev.c" tx_isp_v4l2_dev_notify > "$w/one.c"
 [ -s "$w/one.c" ] || { echo "FAIL: tx_isp_v4l2_dev_notify not found"; exit 1; }
 cat "$w/one.c" >> "$w/fn.c"
 run() { $CC -O1 -w -fpermissive -DFN_FILE="\"$1\"" -o "$w/t" "$d/t20_core_open_race_1959_host.c" && "$w/t"; }

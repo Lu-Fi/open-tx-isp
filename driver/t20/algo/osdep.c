@@ -1,5 +1,5 @@
 /* Apical firmware of the T10 / T20: register, memory, I2C and SPI access */
-#include "tx_isp_t20_int.h"
+#include "int.h"
 
 int32_t system_isp_read_32(uint32_t offset);
 uint32_t system_isp_read_16(uint32_t a0);

@@ -10,9 +10,9 @@
 
 #include <apical-isp/apical.h>
 #include <tx-isp-common.h>
-#include "../../../tx_isp_t20_chan_node.h"
+#include "../../../chan/node.h"
 #include "../tx-isp-interrupt.h"
-#include "../../../tx_isp_t20_osdep_video.h"
+#include "../../../chan/video.h"
 #include "tx-isp-load-parameters.h"
 
 

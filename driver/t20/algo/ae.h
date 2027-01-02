@@ -1,4 +1,4 @@
-/* T10 / T20 firmware, what other topics use of ae: exposure: histogram, AE and sensor gain / time state machines, flicker, start exposure.  Included by tx_isp_t20_int.h. */
+/* T10 / T20 firmware, what other topics use of ae: exposure: histogram, AE and sensor gain / time state machines, flicker, start exposure.  Included by algo/int.h. */
 #ifndef TX_ISP_T20_AE_H
 #define TX_ISP_T20_AE_H
 

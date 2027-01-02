@@ -1,6 +1,6 @@
 /* T20 adapter for the shared Thingino sensor registry. */
 
-#include "tx_isp_t20_osdep.h"
+#include "../osdep.h"
 #include <linux/module.h>
 #include <linux/i2c.h>
 #include <linux/proc_fs.h>
@@ -15,7 +15,7 @@
 #include <media/v4l2-subdev.h>
 #include <media/v4l2-mediabus.h>
 
-#include "../include/tx_isp/tx_isp_sinfo.h"
+#include "../../include/tx_isp/tx_isp_sinfo.h"
 #include "tx-isp-common.h"
 
 /*
@@ -73,4 +73,4 @@ static const struct tx_isp_sinfo_config tx_isp_sinfo_config = {
 	.attr_chip_id_offset = T20_SINFO_ATTR_CHIP_ID_OFFSET,
 };
 
-#include "../common/tx_isp_sinfo.c"
+#include "../../common/tx_isp_sinfo.c"

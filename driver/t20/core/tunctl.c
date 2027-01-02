@@ -1,5 +1,5 @@
 /* ISP core of the SDK of the T10 / T20: dispatch of the tuning commands, the tuning device node */
-#include "tx_isp_t20_core_int.h"
+#include "int.h"
 
 
 static inline int apical_isp_vflip_s_control(struct tx_isp_core_device *core, struct v4l2_control *control)

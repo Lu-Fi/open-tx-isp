@@ -1,4 +1,4 @@
-/* T10 / T20 firmware, what other topics use of awb: white balance: zone statistics, AWB state machine, compact AWB, manual gains.  Included by tx_isp_t20_int.h. */
+/* T10 / T20 firmware, what other topics use of awb: white balance: zone statistics, AWB state machine, compact AWB, manual gains.  Included by algo/int.h. */
 #ifndef TX_ISP_T20_AWB_H
 #define TX_ISP_T20_AWB_H
 

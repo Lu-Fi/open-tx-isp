@@ -1,4 +1,4 @@
-/* T10 / T20 firmware, what other topics use of util: fixed point, logarithm, interpolation.  Included by tx_isp_t20_int.h. */
+/* T10 / T20 firmware, what other topics use of util: fixed point, logarithm, interpolation.  Included by algo/int.h. */
 #ifndef TX_ISP_T20_UTIL_H
 #define TX_ISP_T20_UTIL_H
 

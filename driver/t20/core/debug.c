@@ -1,5 +1,5 @@
 /* ISP core of the SDK of the T10 / T20: the files below /proc/jz/isp */
-#include "tx_isp_t20_core_int.h"
+#include "int.h"
 
 /*
  * /proc/jz/isp/isp-m0: the T31-format "ISP INFO" block.
@@ -31,7 +31,7 @@
  * those maxima read 0 there; otherwise they are the stab limits the OEM
  * cmos allocators clamp to.
  */
-#include "tx_isp_t20_ae_max.h"
+#include "../algo/ae_max.h"
 
 
 #define SOFT_VERSION "H201709151519"

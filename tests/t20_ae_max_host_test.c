@@ -1,7 +1,7 @@
 /* Host test: T20/T10 reachable analog gain cap and ISP digital gain fill
- * (tx_isp_t20_ae_max.h).
+ * (algo/ae_max.h).
  * The isp-m0 "MAX SENSOR analog gain" must be min(sensor max, SetMaxAgain
- * ceiling), the same limit tx_isp_t20_sensor_ctrl.c clamps the AE to. */
+ * ceiling), the same limit input/sensor_ctrl.c clamps the AE to. */
 #include <stdio.h>
 #include <stdint.h>
 
@@ -9,7 +9,7 @@
 #include <math.h>
 
 #define _LINUX_TYPES_H
-#include "../driver/t20/tx_isp_t20_ae_max.h"
+#include "../driver/t20/algo/ae_max.h"
 #include "../driver/include/tx_isp/tx_isp_math.h"
 
 static int32_t lg(uint32_t v)
@@ -82,7 +82,7 @@ static int settle_frames(double target, double start_ratio, int linear,
 	return inside >= 30 ? first : -1;
 }
 
-/* OEM 3.12.0 cmos_alloc_sensor_analog_gain() (tx_isp_t20_ae.c):
+/* OEM 3.12.0 cmos_alloc_sensor_analog_gain() (algo/ae.c):
  * max = stab[29] << 11; if (max >= request) max = request; -> unconditional
  * min(stab[29] << 11, request), stab[29] == 0 gives 1x (#238). */
 static int32_t oem_alloc_request(uint32_t stab29, int32_t request)
@@ -94,7 +94,7 @@ static int32_t oem_alloc_request(uint32_t stab29, int32_t request)
 	return max_gain;
 }
 
-/* The compact AE (tx_isp_t20_sensor_ctrl.c allocate_gain): sensor clamp, then the
+/* The compact AE (input/sensor_ctrl.c allocate_gain): sensor clamp, then the
  * SetMaxAgain ceiling, unconditionally since #238. */
 static int32_t compact_request(int32_t want, uint32_t sensor_max,
 			       uint32_t stab29)

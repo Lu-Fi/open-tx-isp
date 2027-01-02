@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0 */
 /*
  * openimp #1940: the kernel, SDK and core declarations that
- * driver/t20/tx_isp_t20_sensor_ctrl.c uses, for t20_sensor_ctrl_1940.py.
+ * driver/t20/input/sensor_ctrl.c uses, for t20_sensor_ctrl_1940.py.
  * Only the used members, at the offsets of the T20 / T10 module (3.10).
  */
 #include <stdint.h>

@@ -3,7 +3,7 @@
  * tx-isp-frame-channel.h.  The frame channel sources in this directory
  * include it by a quoted name, so this copy wins over the SDK one; the
  * 3.10 layout is unchanged, only the 7.x buffer layout differs
- * (OSDEP_VB2_BUFFER, tx_isp_t20_osdep_video.h).
+ * (OSDEP_VB2_BUFFER, chan/video.h).
  */
 #ifndef __TX_ISP_FRAME_CHANNEL_H__
 #define __TX_ISP_FRAME_CHANNEL_H__
@@ -12,7 +12,7 @@
 #include <media/v4l2-device.h>
 #include <media/v4l2-ioctl.h>
 #include <media/videobuf2-core.h>
-#include "tx_isp_t20_osdep_video.h"
+#include "video.h"
 
 #include <tx-isp-common.h>
 

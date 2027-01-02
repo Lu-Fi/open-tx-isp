@@ -1,5 +1,5 @@
 /* Apical firmware of the T10 / T20: IQ tables: calibration, tuning values (stab), sensor sequences */
-#include "tx_isp_t20_int.h"
+#include "int.h"
 
 int32_t _GET_SIZE(int32_t arg1);
 int32_t apical_custom_sequence(void);

@@ -1,5 +1,5 @@
 /* Apical firmware of the T10 / T20: noise reduction: sinter (spatial) and temper (temporal) */
-#include "tx_isp_t20_int.h"
+#include "int.h"
 
 int32_t noise_reduction_hw_init(void);
 

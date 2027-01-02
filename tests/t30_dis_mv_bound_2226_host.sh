@@ -8,7 +8,7 @@
 mut=0; [ "$1" = "--mutate" ] && mut=1
 d=$(cd "$(dirname "$0")" && pwd)
 f=$d/../driver/t30/tx_isp_t30_recovered.c
-hdr=$d/../driver/t20/tx_isp_t20_fsm.h
+hdr=$d/../driver/t20/algo/fsm.h
 N=t30_dis_mv_bound_2226_host
 CC=${HOSTCC:-cc}
 command -v "$CC" >/dev/null 2>&1 || { echo "$N: SKIP (no cc)"; exit 0; }

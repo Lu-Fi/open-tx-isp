@@ -1,5 +1,5 @@
 /* Apical firmware of the T10 / T20: white balance: zone statistics, AWB state machine, compact AWB, manual gains */
-#include "tx_isp_t20_int.h"
+#include "int.h"
 
 /*
  * AWB study item A' (openimp #1133, BEYOND VENDOR, default 0 = stock; T10 builds this file too):
@@ -7,12 +7,12 @@
  * OEM calibrated point / 256 (driver/common/tx_isp_awb_hold.h: vendor object and addresses).  The CT stays
  * the filtered one of the held point (no_zone keeps t20_awb_ct_update off, as for the vendor point).
  */
-#include "../common/tx_isp_awb_hold.h"
+#include "../../common/tx_isp_awb_hold.h"
 /* oimp_awb_plus gray-world fallback and saturation weight on the Apical AWB (openimp #1133 C2 / C, default 0 = stock;
  * driver/common/tx_isp_awb_apical.h) */
-#include "../common/tx_isp_awb_apical.h"
+#include "../../common/tx_isp_awb_apical.h"
 /* oimp_dn_plus visible-light figure from the AWB zones (openimp #1307, beyond vendor, default 0 = off; T10 builds this file too) */
-#include "../common/tx_isp_dn_vis_apical.h"
+#include "../../common/tx_isp_dn_vis_apical.h"
 
 int32_t AWB_mesh_isra_1(uint32_t arg1, uint32_t arg2, int16_t *arg3, int16_t *arg4, void *arg5);
 int32_t awb_coeffs_write(void);
@@ -69,7 +69,7 @@ static unsigned int t20_awb_ev[20], t20_awb_irq4, t20_awb_switch[12];
  * FSM on every AE-statistics event 11, whether or not AWB found usable
  * zones.  With the firmware thread parked only the simple AWB called it,
  * after an AWB update with valid zones, so in dark/IR scenes the CCM,
- * saturation and LSC state froze.  The AE frame (tx_isp_t20_ae.c) now runs it
+ * saturation and LSC state froze.  The AE frame (algo/ae.c) now runs it
  * once per frame unless the AWB already did.
  */
 static unsigned int t20_ccm_awb_updates;

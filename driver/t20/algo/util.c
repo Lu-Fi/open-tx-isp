@@ -1,7 +1,7 @@
 /* Apical firmware of the T10 / T20: fixed point, logarithm, interpolation */
-#include "tx_isp_t20_int.h"
+#include "int.h"
 
-#include "../include/tx_isp/tx_isp_modulation.h"
+#include "../../include/tx_isp/tx_isp_modulation.h"
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000016760 origin=model_output original=calc_modulation_u16 */
 uint32_t calc_modulation_u16(uint16_t val, uint16_t *table, int32_t count)

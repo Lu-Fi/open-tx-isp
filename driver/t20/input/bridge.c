@@ -28,7 +28,7 @@
 #include <sensor-common.h>
 #include <apical-isp/apical_math.h>
 
-#include "tx_isp_t20_bridge.h"
+#include "bridge.h"
 
 #ifndef LOG2_GAIN_SHIFT
 #define LOG2_GAIN_SHIFT	16
@@ -46,7 +46,7 @@ static u32 shim_exp2_q10(u32 log2_q16)
 }
 
 #include <v4l2-shim-core.h>
-#include "../common/tx_isp_v4l2_gain.h"
+#include "../../common/tx_isp_v4l2_gain.h"
 
 /* frames between a gain/exposure write and its effect, as the vendor DVP drivers */
 #define TX_ISP_T20_V4L2_APPLY_DELAY	2

@@ -9,4 +9,4 @@
 #error "tx-isp-t10 must be built against a CONFIG_SOC_T10 kernel tree (ROOT=<T10 output>)"
 #endif
 
-#include "../t20/tx_isp_t20_input_csi.c"
+#include "../../t20/input/csi.c"

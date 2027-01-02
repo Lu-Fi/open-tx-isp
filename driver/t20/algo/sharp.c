@@ -1,5 +1,5 @@
 /* Apical firmware of the T10 / T20: sharpening */
-#include "tx_isp_t20_int.h"
+#include "int.h"
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001990c origin=model_output original=system_manual_directional_sharpening */
 int32_t system_manual_directional_sharpening(int32_t unused, char value, char direction, int32_t *ret_value)

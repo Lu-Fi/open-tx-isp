@@ -9,19 +9,19 @@
 
 #include <media/videobuf2-memops.h>
 #include "tx-isp-debug.h"
-#include "tx_isp_t20_osdep_video.h"
+#include "video.h"
 /* The vendor default reserves 4 MiB for all MMAP capture buffers.  A single
  * page-aligned 1080p NV12 frame consumes roughly 3 MiB, leaving the legacy
  * queue unable to grant the two buffers required to overlap capture and
  * encoding.  TX_ISP_FRAME_CHANNEL_BUFFER_MAX (8 MiB: two full-resolution
  * frames plus the down-scaled channels) is the recommended isp_mmap_pool_kb
  * value for MMAP users; the pool itself is off by default (USERPTR only),
- * see isp_mmap_pool_kb in tx_isp_t20_osdep_video.c. */
+ * see isp_mmap_pool_kb in chan/video.c. */
 #undef TX_ISP_FRAME_CHANNEL_BUFFER_MAX
 #define TX_ISP_FRAME_CHANNEL_BUFFER_MAX (8 * 1024 * 1024)
 #ifdef TX_ISP_T20_K7
 /* 7.x memops find the channel's buffer manager through the queue */
-#include "tx_isp_t20_chan_node.h"
+#include "node.h"
 MODULE_IMPORT_NS("DMA_BUF");
 #endif
 

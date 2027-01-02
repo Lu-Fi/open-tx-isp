@@ -1,5 +1,5 @@
 /* Apical firmware of the T10 / T20: interrupt dispatch, event queue, firmware thread, general and flash state machines */
-#include "tx_isp_t20_int.h"
+#include "int.h"
 
 int32_t system_set_interrupt_handler(int32_t arg1, int32_t arg2, int32_t arg3);
 int32_t system_init_interrupt(void);

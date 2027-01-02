@@ -1,4 +1,4 @@
-/* T10 / T20 firmware, what other topics use of debug: self test and test pattern.  Included by tx_isp_t20_int.h. */
+/* T10 / T20 firmware, what other topics use of debug: self test and test pattern.  Included by algo/int.h. */
 #ifndef TX_ISP_T20_DEBUG_H
 #define TX_ISP_T20_DEBUG_H
 

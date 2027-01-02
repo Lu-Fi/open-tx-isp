@@ -2,7 +2,7 @@
 /*
  * T20/T10 compact AE: the analog gain ceiling the AE can really reach.
  *
- * tx_isp_t20_sensor_ctrl.c clamps the requested analog gain to the sensor maximum
+ * input/sensor_ctrl.c clamps the requested analog gain to the sensor maximum
  * (attr->max_again, log2 <<16) and to the SetMaxAgain ceiling
  * stab.global_max_sensor_analog_gain (8-bit, log2 <<5, i.e. the same value
  * <<11).  Like the OEM 3.12.0 cmos_alloc_sensor_analog_gain() the ceiling
@@ -29,7 +29,7 @@ static inline uint32_t t20_ae_max_again_log2_5(uint32_t sensor_max_log2_16,
 }
 
 /* The gain the compact AE hands to the sensor allocator at its limit, in
- * log2 <<16 (same clamp order as tx_isp_t20_sensor_ctrl.c: sensor max, then ceiling). */
+ * log2 <<16 (same clamp order as input/sensor_ctrl.c: sensor max, then ceiling). */
 static inline uint32_t t20_ae_request_log2_16(uint32_t sensor_max_log2_16,
 					      uint32_t user_max)
 {
@@ -90,7 +90,7 @@ static inline int32_t t20_ae_isp_dgain_fill(int32_t total_log2,
 
 /*
  * #267: analog gain allocation like the OEM 3.12.0 cmos_analog_gain_update()
- * (tx_isp_t20_ae.c, OEM hysteresis 0x1f144-0x1f178): 1/16 stop of the
+ * (algo/ae.c, OEM hysteresis 0x1f144-0x1f178): 1/16 stop of the
  * request (0x1000) is left to the ISP digital gain, and a request within
  * +-0xfff of the gain applied last time re-allocates that gain.  Without it
  * the compact AE re-floored the gain to the sensor table on every update, so

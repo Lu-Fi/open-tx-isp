@@ -1,5 +1,5 @@
 /* Apical firmware of the T10 / T20: colour matrix, saturation, YUV matrix */
-#include "tx_isp_t20_int.h"
+#include "int.h"
 
 int32_t matrix_yuv_update(void *fsm);
 

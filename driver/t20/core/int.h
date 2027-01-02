@@ -10,8 +10,8 @@
 #endif
 
 #include <linux/module.h>
-#include "tx_isp_t20_osdep.h"
-#include "../include/tx_isp/tx_isp_load_stats.h"
+#include "../osdep.h"
+#include "../../include/tx_isp/tx_isp_load_stats.h"
 #include <linux/delay.h>
 #include <linux/sched.h>
 #include <media/v4l2-common.h>
@@ -20,7 +20,7 @@
 #include <linux/mm.h>
 #include <linux/clk.h>
 #include "tx-isp-core.h"
-#include "sdk/source/tx-isp-t2x-fifo.h"
+#include "../sdk/source/tx-isp-t2x-fifo.h"
 #include "../tx-isp-video-in.h"
 #include <apical-isp/apical_math.h>
 #include "system_i2c.h"
@@ -50,7 +50,7 @@
  * the full frame.  The commands are the ones isp_core_frame_channel_set_crop
  * issues; the firmware applies them through crop_resolution_changed().
  */
-#include "../common/tx_isp_csc.h"
+#include "../../common/tx_isp_csc.h"
 /* cmd */
 #define ISP_CMD_BUF_SIZE 100
 #include <linux/videodev2.h>
@@ -66,7 +66,7 @@ struct isp_table_info {
 	void *ptr;
 };
 
-/* tx_isp_t20_core_ae.c */
+/* core/ae.c */
 T20_CORE_FN int apical_isp_ae_g_attr(struct tx_isp_core_device *core, struct v4l2_control *control);
 T20_CORE_FN int apical_isp_g_totalgain(struct tx_isp_core_device *core, struct v4l2_control *control);
 T20_CORE_FN int apical_isp_flicker_s_control(struct tx_isp_core_device *core, struct v4l2_control *control);
@@ -91,12 +91,12 @@ T20_CORE_FN int apical_isp_max_dgain_g_ctrl(struct tx_isp_core_device *core, str
 T20_CORE_FN int apical_isp_ev_g_attr(struct tx_isp_core_device *core, struct v4l2_control *control);
 T20_CORE_FN unsigned short t20_core_fallback_one_line_expr_in_us(struct tx_isp_core_device *core);
 
-/* tx_isp_t20_core_af.c */
+/* core/af.c */
 T20_CORE_FN int apical_isp_af_g_status(struct tx_isp_core_device *core, struct v4l2_control *control);
 T20_CORE_FN int apical_isp_af_hist_g_attr(struct tx_isp_core_device *core, struct v4l2_control *control);
 T20_CORE_FN int apical_isp_af_hist_s_attr(struct tx_isp_core_device *core, struct v4l2_control *control);
 
-/* tx_isp_t20_core_awb.c */
+/* core/awb.c */
 T20_CORE_FN int apical_isp_awb_cwf_g_shift(struct tx_isp_core_device *core, struct v4l2_control *control);
 T20_CORE_FN int apical_isp_awb_cwf_s_shift(struct tx_isp_core_device *core, struct v4l2_control *control);
 T20_CORE_FN int apical_isp_awb_hist_g_attr(struct tx_isp_core_device *core, struct v4l2_control *control);
@@ -110,7 +110,7 @@ T20_CORE_FN int apical_isp_rgb_coefft_wb_g_ctrl(struct tx_isp_core_device *core,
 T20_CORE_FN int apical_isp_wb_g_ctrl(struct tx_isp_core_device *core, struct v4l2_control *control);
 T20_CORE_FN int t2x_awb_zone_g_ctrl(struct v4l2_control *ctrl);
 
-/* tx_isp_t20_core_chan.c */
+/* core/chan.c */
 T20_CORE_FN int isp_enable_dma_transfer(struct tx_isp_frame_channel *chan, int onoff);
 T20_CORE_FN int isp_configure_base_addr(struct tx_isp_core_device *core);
 T20_CORE_FN int isp_modify_dma_direction(struct tx_isp_frame_channel *chan);
@@ -135,7 +135,7 @@ T20_CORE_FN int isp_core_frame_channel_deinit(struct tx_isp_core_device *core);
 T20_CORE_FN int t2x_csc_fcrop_ctrl(struct tx_isp_core_device *core,
 			      struct v4l2_control *ctrl, int set, int *ret);
 
-/* tx_isp_t20_core_color.c */
+/* core/color.c */
 T20_CORE_FN int apical_isp_scene_s_control(struct tx_isp_core_device *core, struct v4l2_control *control);
 T20_CORE_FN int apical_isp_colorfx_s_control(struct tx_isp_core_device *core, struct v4l2_control *control);
 T20_CORE_FN void t2x_csc_reapply(struct tx_isp_core_device *core);
@@ -145,7 +145,7 @@ T20_CORE_FN int t2x_csc_g_ctrl(struct tx_isp_core_device *core,
 			  struct v4l2_control *ctrl);
 T20_CORE_FN int apical_isp_sat_s_control(struct tx_isp_core_device *core, struct v4l2_control *control);
 
-/* tx_isp_t20_core_debug.c */
+/* core/debug.c */
 T20_CORE_FN int dump_isp_info_open(struct inode *inode, struct file *file);
 T20_CORE_FN int isp_m0_open(struct inode *inode, struct file *file);
 T20_CORE_FN int isp_frames_open(struct inode *inode, struct file *file);
@@ -156,7 +156,7 @@ T20_CORE_FN int dump_isp_de_hilight_open(struct inode *inode, struct file *file)
 T20_CORE_FN ssize_t isp_cmd_set(struct file *file, const char __user *buffer, size_t count, loff_t *f_pos);
 T20_CORE_FN int isp_cmd_open(struct inode *inode, struct file *file);
 
-/* tx_isp_t20_core_iqbin.c */
+/* core/iqbin.c */
 extern system_tab stab;
 T20_CORE_FN int apical_isp_day_or_night_g_ctrl(struct tx_isp_core_device *core, struct v4l2_control *control);
 extern int apical_isp_day_or_night_switch(struct tx_isp_core_device *core);
@@ -167,7 +167,7 @@ T20_CORE_FN LookupTable **apical_isp_table_current(struct tx_isp_core_device *co
 T20_CORE_FN int apical_isp_table_g_attr(struct tx_isp_core_device *core, struct v4l2_control *control);
 T20_CORE_FN int apical_isp_table_s_attr(struct tx_isp_core_device *core, struct v4l2_control *control);
 
-/* tx_isp_t20_core_irq.c */
+/* core/irq.c */
 T20_CORE_FN void isp_set_interrupt_ops(struct v4l2_subdev *sd);
 extern void system_program_interrupt_event(uint8_t event, uint8_t id);
 T20_CORE_FN int isp_core_interrupt_service_routine(struct v4l2_subdev *sd, u32 status, bool *handled);
@@ -176,10 +176,10 @@ T20_CORE_FN int isp_fw_process(void *data);
 T20_CORE_FN void isp_frame_done_reset(void);
 T20_CORE_FN int apical_isp_wait_frame_done(struct tx_isp_core_device *core, struct v4l2_control *control);
 
-/* tx_isp_t20_core_module.c */
+/* core/module.c */
 T20_CORE_FN void isp_core_config_top_ctl_register(unsigned int name, unsigned int value);
 
-/* tx_isp_t20_core_noise.c */
+/* core/noise.c */
 T20_CORE_FN int apical_isp_sinter_dns_s_control(struct tx_isp_core_device *core, struct v4l2_control *control);
 T20_CORE_FN int apical_isp_sinter_dns_s_attr(struct tx_isp_core_device *core, struct v4l2_control *control);
 T20_CORE_FN int apical_isp_temper_dns_s_control(struct tx_isp_core_device *core, struct v4l2_control *control);
@@ -196,7 +196,7 @@ T20_CORE_FN void apical_isp_nr_capture(struct tx_isp_core_device *core,
 				  const struct isp_table_info *tinfo,
 				  const void *data);
 
-/* tx_isp_t20_core_raw.c */
+/* core/raw.c */
 T20_CORE_FN int apical_isp_blacklevel_s_control(struct tx_isp_core_device *core, struct v4l2_control *control);
 T20_CORE_FN int apical_isp_lens_shad_s_control(struct tx_isp_core_device *core, struct v4l2_control *control);
 T20_CORE_FN int apical_isp_lens_shad_s_attr(struct tx_isp_core_device *core, struct v4l2_control *control);
@@ -207,7 +207,7 @@ T20_CORE_FN int apical_isp_static_dp_s_control(struct tx_isp_core_device *core, 
 T20_CORE_FN int apical_isp_static_dp_s_attr(struct tx_isp_core_device *core, struct v4l2_control *control);
 T20_CORE_FN int apical_isp_fc_s_attr(struct tx_isp_core_device *core, struct v4l2_control *control);
 
-/* tx_isp_t20_core_tone.c */
+/* core/tone.c */
 T20_CORE_FN void tuning_ispmem_shortfall(const char *what, unsigned int w, unsigned int h,
 				    unsigned long need, unsigned long have, unsigned long total);
 T20_CORE_FN int apical_isp_drc_s_control(struct tx_isp_core_device *core, struct v4l2_control *control);
@@ -226,14 +226,14 @@ T20_CORE_FN int apical_isp_hi_light_depress_s_ctrl(struct tx_isp_core_device *co
 T20_CORE_FN int apical_isp_hi_light_depress_g_ctrl(struct tx_isp_core_device *core, struct v4l2_control *control);
 T20_CORE_FN void t2x_defog_apply(uint32_t v);
 
-/* tx_isp_t20_core_tunctl.c */
+/* core/tunctl.c */
 extern int isp_core_ops_s_ctrl(struct v4l2_subdev *sd, struct v4l2_control *ctrl);
 extern struct video_device *tx_isp_image_tuning_device_register(struct v4l2_subdev *parent);
 extern void tx_isp_image_tuning_device_release(struct video_device *vfd);
 extern int isp_core_ops_g_ctrl(struct v4l2_subdev *sd, struct v4l2_control *ctrl);
 
 /* SDK sources (sdk/), other units */
-#include "tx_isp_t20_units.h"
+#include "../units.h"
 extern unsigned long ispmem_base;
 extern unsigned long ispmem_size;
 extern system_tab stab;

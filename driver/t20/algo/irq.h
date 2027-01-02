@@ -1,4 +1,4 @@
-/* T10 / T20 firmware, what other topics use of irq: interrupt dispatch, event queue, firmware thread, general and flash state machines.  Included by tx_isp_t20_int.h. */
+/* T10 / T20 firmware, what other topics use of irq: interrupt dispatch, event queue, firmware thread, general and flash state machines.  Included by algo/int.h. */
 #ifndef TX_ISP_T20_IRQ_H
 #define TX_ISP_T20_IRQ_H
 

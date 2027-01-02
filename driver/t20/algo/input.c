@@ -1,5 +1,5 @@
 /* Apical firmware of the T10 / T20: sensor state machine and sensor bus access */
-#include "tx_isp_t20_int.h"
+#include "int.h"
 
 void init_sensor_interface(void);
 int32_t reset_sensor_interface(void);

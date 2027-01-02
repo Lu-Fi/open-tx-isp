@@ -2,7 +2,7 @@
 /*
  * oimp_awb_plus on the Apical SoCs (T10 / T20 / T30; openimp #1133, OIMP Plus, beyond vendor, every switch default 0).
  *
- * The Apical AWB (awb_mesh_NBP_func.c.o awb_calc_avg_weighted_gr_gb_mesh; lifted in driver/t20/tx_isp_t20_awb.c
+ * The Apical AWB (awb_mesh_NBP_func.c.o awb_calc_avg_weighted_gr_gb_mesh; lifted in driver/t20/algo/awb.c
  * and driver/t30/tx_isp_t30_recovered.c) works on 225 zone points in the "mesh" domain: m = 0xffff / (zone ratio
  * after the current WB gains, 0x100 = 1.0), so a zone that is grey at the current white balance has m = 0x100.
  *

@@ -1,24 +1,24 @@
 obj-m += tx-isp-t20.o
-# The Apical firmware and the ISP core of the SDK: one file per theme, each group built as one unit (tx_isp_t20_fw.c,
-# tx_isp_t20_core.c).  TX_ISP_ONE_UNIT=n builds one unit per theme, the code is then 13 KB larger (docs/DRIVER_LAYOUT.md).
+# The Apical firmware and the ISP core of the SDK: one file per theme, each group built as one unit (algo/fw.c,
+# core/core.c).  TX_ISP_ONE_UNIT=n builds one unit per theme, the code is then 13 KB larger (docs/DRIVER_LAYOUT.md).
 TX_ISP_ONE_UNIT ?= y
 ifeq ($(TX_ISP_ONE_UNIT),y)
 TX_ISP_T20_FW := fw
 TX_ISP_T20_CORE := core
 else
 TX_ISP_T20_FW := ae af awb chan color debug input iqbin irq lsc module noise osdep raw sharp tone tunctl util wdr
-TX_ISP_T20_CORE := core_module core_ae core_af core_awb core_chan core_color core_debug core_iqbin core_irq core_noise core_raw core_tone core_tunctl
+TX_ISP_T20_CORE := module ae af awb chan color debug iqbin irq noise raw tone tunctl
 endif
 tx-isp-t20-objs := \
-	tx_isp_t20_input_vic.o \
-	tx_isp_t20_osdep_video.o \
-	tx_isp_t20_input_sensor.o \
-	tx_isp_t20_chan_node.o \
-	tx_isp_t20_input_csi.o \
-	tx_isp_t20_irq_line.o \
+	input/vic.o \
+	chan/video.o \
+	input/sensor.o \
+	chan/node.o \
+	input/csi.o \
+	core/irq_line.o \
 	sdk/tx-isp-debug.o \
-	tx_isp_t20_module_dev.o \
-	$(TX_ISP_T20_CORE:%=tx_isp_t20_%.o) \
+	core/module_dev.o \
+	$(TX_ISP_T20_CORE:%=core/%.o) \
 	sdk/apical-dynamic-calibrations.o \
 	sdk/apical-static-calibrations.o \
 	sdk/apical-calibrations.o \
@@ -35,9 +35,9 @@ tx-isp-t20-objs := \
 	sdk/system-uart.o \
 	sdk/system-semaphore.o \
 	sdk/sensor-drv.o \
-	tx_isp_t20_sinfo.o \
-	tx_isp_t20_math.o \
-	$(TX_ISP_T20_FW:%=tx_isp_t20_%.o)
+	input/sinfo.o \
+	algo/math.o \
+	$(TX_ISP_T20_FW:%=algo/%.o)
 
 
 # Per-frame load statistics (ISR bit counters, work run times), off for
@@ -71,24 +71,24 @@ ccflags-y += -I$(src)/sdk/source/apical-isp
 # 3.10 ones, its compat headers (mach/tx_isp.h, soc/gpio.h, jz_proc.h), the
 # platform glue that takes the ISP blocks from the "ingenic,t20-isp" device
 # tree node, and the V4L2 sensor bridge on the SDK's v4l2-shim-core.h.
-# tx_isp_t20_osdep.h maps the 3.10 kernel API the in-repo sources use.  The
+# osdep.h maps the 3.10 kernel API the in-repo sources use.  The
 # 3.10 build is unchanged.
 ifeq ($(shell [ $(VERSION) -ge 5 ] && echo y),y)
 TX_ISP_T20_SDK := $(src)/../../external/ingenic-sdk/7.x
 tx-isp-t20-objs += \
 	sdk/platform.o \
 	sdk/jz-proc.o \
-	tx_isp_t20_bridge.o
+	input/bridge.o
 ccflags-y += -DCONFIG_SOC_T20 -DTX_ISP_T20_K7
-ccflags-y += -include $(src)/tx_isp_t20_osdep.h
+ccflags-y += -include $(src)/osdep.h
 ccflags-y += -I$(TX_ISP_T20_SDK)/isp/t20/compat
 ccflags-y += -I$(TX_ISP_T20_SDK)/sensor-src
 # The 7.x-only units build with warnings on: a module-wide -w (below) hid
 # kernel API signature mismatches (openimp #1599); these must stay clean.
 # 7.x kbuild keys per-file flags by the path below $(obj) (sdk/platform.o).
-CFLAGS_REMOVE_tx_isp_t20_bridge.o += -w
+CFLAGS_REMOVE_input/bridge.o += -w
 CFLAGS_REMOVE_sdk/platform.o += -w
-CFLAGS_tx_isp_t20_bridge.o += -Werror=incompatible-pointer-types -Werror=int-conversion -Werror=implicit-function-declaration -Werror=return-type
+CFLAGS_input/bridge.o += -Werror=incompatible-pointer-types -Werror=int-conversion -Werror=implicit-function-declaration -Werror=return-type
 CFLAGS_sdk/platform.o += -Werror=incompatible-pointer-types -Werror=int-conversion -Werror=implicit-function-declaration -Werror=return-type
 else
 TX_ISP_T20_SDK := $(src)/../../external/ingenic-sdk/3.10.14
@@ -106,7 +106,7 @@ ccflags-y += -I$(TX_ISP_T20_SDK)
 # equivalence on the host.  TX_ISP_FW_O0=1 restores the old -O0 build
 # (A/B device tests).
 ifeq ($(TX_ISP_FW_O0),1)
-$(foreach u,$(TX_ISP_T20_FW),$(eval CFLAGS_tx_isp_t20_$(u).o += -O0 -fno-tree-dce -fno-ipa-pure-const -fno-ipa-reference))
+$(foreach u,$(TX_ISP_T20_FW),$(eval CFLAGS_$(u).o += -O0 -fno-tree-dce -fno-ipa-pure-const -fno-ipa-reference)$(eval CFLAGS_algo/$(u).o += -O0 -fno-tree-dce -fno-ipa-pure-const -fno-ipa-reference))
 endif
 ccflags-y += -std=gnu99 -fpermissive -w
 ccflags-y += -Wno-error=strict-prototypes
@@ -128,7 +128,7 @@ LDFLAGS_MODULE += -x
 # layout it was verified with (tests/t20_fw); TX_ISP_FW_ANCHORS=y includes it.
 ccflags-y += -fsection-anchors
 ifneq ($(TX_ISP_FW_ANCHORS),y)
-$(foreach u,$(TX_ISP_T20_FW),$(eval CFLAGS_REMOVE_tx_isp_t20_$(u).o += -fsection-anchors))
+$(foreach u,$(TX_ISP_T20_FW),$(eval CFLAGS_REMOVE_$(u).o += -fsection-anchors)$(eval CFLAGS_REMOVE_algo/$(u).o += -fsection-anchors))
 endif
 
 # Rootfs size: per-function sections + --gc-sections drop code nothing
@@ -146,8 +146,10 @@ LDFLAGS_MODULE += --gc-sections --undefined=init_module --undefined=cleanup_modu
 # by the base name, 7.x by the path below $(obj): both keys, openimp #1958) let the GC drop those strings too.
 # Not module-wide: -fdata-sections disables -fsection-anchors and grows
 # .text/.rel.text elsewhere.  Same set as driver/t10/Kbuild.
-CFLAGS_tx_isp_t20_input_vic.o += -fdata-sections
-CFLAGS_tx_isp_t20_input_csi.o += -fdata-sections
+CFLAGS_vic.o += -fdata-sections
+CFLAGS_input/vic.o += -fdata-sections
+CFLAGS_csi.o += -fdata-sections
+CFLAGS_input/csi.o += -fdata-sections
 CFLAGS_system-isp-io.o += -fdata-sections
 CFLAGS_sdk/system-isp-io.o += -fdata-sections
 CFLAGS_system-i2c.o += -fdata-sections

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""openimp #1940: the sensor callbacks of driver/t20/tx_isp_t20_sensor_ctrl.c behave like the stock T20 / T10 module.
+"""openimp #1940: the sensor callbacks of driver/t20/input/sensor_ctrl.c behave like the stock T20 / T10 module.
 
   t20_sensor_ctrl_1940.py [--mutate] [--obj sensor-drv.o] [--freeze]
 
@@ -12,7 +12,7 @@ mipsel-linux-gcc) and python3 unicorn + pyelftools, else SKIP.
 """
 import hashlib, os, random, struct, subprocess, sys, tempfile
 H = os.path.dirname(os.path.abspath(__file__)); R = os.path.dirname(H)
-SRC = R + '/driver/t20/tx_isp_t20_sensor_ctrl.c'
+SRC = R + '/driver/t20/input/sensor_ctrl.c'
 sys.path.insert(0, R + '/tools/ko_emu')
 CC = os.environ.get('T10_CC') or os.environ.get('T20FW_MIPS_CC') or ''
 STRICT = os.environ.get('T40_ORACLE_STRICT')

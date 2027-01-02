@@ -954,7 +954,7 @@ static const uint8_t CSWTCH_192[10];
  * of the matching height words in struct t20_isp_ctx.  The OEM height
  * command indexes these 16-bit offset tables instead of using a code jump
  * table (the width twin does); the offsets are verified against the named
- * fields right after tx_isp_t20_fsm.h is included below.
+ * fields right after algo/fsm.h is included below.
  */
 enum {
 	T30_WIN_FR_CROP = 0x13,
@@ -6846,7 +6846,7 @@ int32_t apical_init_calibrations(int32_t arg1);
 struct stab_t * init_stab(void);
 int32_t apical_process(void);
 int32_t apical_init(void);
-#include "../t20/tx_isp_t20_fsm.h"
+#include "../t20/algo/fsm.h"
 #include "tx_isp_t30_offsets.h"
 _Static_assert(T30_HEIGHT_FR_CROP ==
 	       __builtin_offsetof(struct t20_isp_ctx, crop.fr.crop.height),
@@ -21738,7 +21738,7 @@ char *load_isp_sequence(uint32_t sequence_idx)
 /*
  * APICAL firmware object (__fw, 0x2fd0 bytes): a 0x18-byte head followed by
  * the ISP context described by struct apical_isp.  Same OEM layout as the
- * already de-lifted T20 struct t20_fw_outer (driver/t20/tx_isp_t20_fsm.h).
+ * already de-lifted T20 struct t20_fw_outer (driver/t20/algo/fsm.h).
  */
 struct tx_isp_t30_fw_outer {
 	uint32_t isp_index;	/* 0x00: context the command API uses */

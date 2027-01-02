@@ -1,4 +1,4 @@
-/* T10 / T20 firmware, what other topics use of chan: frame channels: crop, scaler, output modes, flip, image stabilisation (DIS).  Included by tx_isp_t20_int.h. */
+/* T10 / T20 firmware, what other topics use of chan: frame channels: crop, scaler, output modes, flip, image stabilisation (DIS).  Included by algo/int.h. */
 #ifndef TX_ISP_T20_CHAN_H
 #define TX_ISP_T20_CHAN_H
 

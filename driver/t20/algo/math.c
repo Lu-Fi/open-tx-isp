@@ -2,7 +2,7 @@
 
 #include <linux/types.h>
 
-#include "../include/tx_isp/tx_isp_math.h"
+#include "../../include/tx_isp/tx_isp_math.h"
 
 u32 log2_fixed_to_fixed(u32 value, int input_precision, u8 output_precision)
 {

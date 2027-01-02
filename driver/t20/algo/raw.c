@@ -1,5 +1,5 @@
 /* Apical firmware of the T10 / T20: defect pixels and black level */
-#include "tx_isp_t20_int.h"
+#include "int.h"
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001a320 origin=model_output original=system_calibrate_bad_pixels */
 int32_t system_calibrate_bad_pixels(int32_t unused, char value, char direction, int32_t *ret_value)

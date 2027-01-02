@@ -1,5 +1,5 @@
 /* ISP core of the SDK of the T10 / T20: focus commands */
-#include "tx_isp_t20_core_int.h"
+#include "int.h"
 
 static inline int af_status_apical_to_v4l2(unsigned int val)
 {

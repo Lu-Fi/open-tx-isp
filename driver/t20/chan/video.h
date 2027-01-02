@@ -8,7 +8,7 @@
 #include <media/v4l2-dev.h>
 #include <media/v4l2-ioctl.h>
 #include <mach/tx_isp.h>
-#include "tx_isp_t20_osdep.h"
+#include "../osdep.h"
 
 #ifdef TX_ISP_T20_K7
 
