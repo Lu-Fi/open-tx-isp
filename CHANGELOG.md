@@ -9,7 +9,7 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Exposure, white balance, tone mapping / anti-fog, channels, colour, tables, sensor and the ISP core reach each other through functions
   only. One small header per topic, one (`tx_isp_t20_units.h`) for calls between compile units. No change in what the driver does; the
   code is 0.1 % larger.
-- New test `t20_topics_check`: a topic that names a private variable, function or firmware object of another one is red (13 planted cases).
+- New test `t20_topics_check`: a topic that names a private variable, function or firmware object of another one is red (14 planted cases).
 
 ## 2027-01-02: T10, T20: last functions of the clean-up proven (openimp #1958, #2764)
 

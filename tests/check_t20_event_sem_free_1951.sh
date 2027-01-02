@@ -9,7 +9,7 @@ FW=$("$d/t20_fw/onefile.sh")
 w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
 check() { # device.c firmware.c
 	awk '/^static void tx_isp_exit\(void\)/{f=1} f{print} f&&/^}/{exit}' "$1" > "$w/exit.c"
-	awk '/^void tx_isp_t20_fw_free_event_sem\(void\)/{f=1} f{print} f&&/^}/{exit}' "$2" > "$w/free.c"
+	awk '/^void tx_isp_t20_fw_free_event_sem\(void\)$/{f=1} f{print} f&&/^}/{exit}' "$2" > "$w/free.c"
 	u=$(grep -n 'platform_driver_unregister(&tx_isp_driver);' "$w/exit.c" | cut -d: -f1)
 	c=$(grep -n 'tx_isp_t20_fw_free_event_sem();' "$w/exit.c" | cut -d: -f1)
 	[ -n "$u" ] && [ -n "$c" ] && [ "$c" -gt "$u" ] || { echo "FAIL: tx_isp_exit does not free the event semaphore after the unregister"; return 1; }
