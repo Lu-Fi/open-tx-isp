@@ -11,8 +11,8 @@ trap 'rm -f "$t"' EXIT
 l=$(sed -n 's|^#include "../../driver/t20/\(.*\)"$|\1|p' "$h/fw_all.c")
 if [ -f "$d/algo/int.h" ]; then
 	# the header of each topic in its place
-	awk -v d="$d/algo" '/^#include "[a-z_]+\.h"$/ { f = $2; gsub(/"/, "", f)
-		if (f !~ /^(int|kernel|fsm|units)\.h$/) { while ((getline l < (d "/" f)) > 0) print l; next } } { print }' "$d/algo/int.h" |
+	awk -v d="$d/algo" '/^#include "(\.\.\/)?[a-z_]+\.h"$/ { f = $2; gsub(/"/, "", f)
+		if (f !~ /^(int|kernel|fsm)\.h$/) { while ((getline l < (d "/" f)) > 0) print l; next } } { print }' "$d/algo/int.h" |
 		sed 's/^T20_FW_FN /extern /' > "$t"
 	for f in $l; do grep -v '^#include "int.h"$' "$d/$f" | sed 's/^T20_FW_FN /static /' >> "$t"; done
 else

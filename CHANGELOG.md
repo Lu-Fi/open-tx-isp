@@ -4,6 +4,19 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2027-01-02: T10, T20: driver files in folders with short names (openimp #2764)
+
+- `driver/t20` (and the one-line files of `driver/t10`) are in `algo/` (image calculation), `core/` (ISP core and Linux side), `input/`
+  (sensor, csi, vic, bridge), `chan/` (frame channel node and buffers) and `sdk/`; names lose the prefix (`algo/ae.c`, `core/ae.c`,
+  `input/csi.c`, `chan/node.c`). Only `Kbuild`, `README.md`, `osdep.h` and `units.h` stay in the main folder. Template for all chips:
+  `docs/DRIVER_LAYOUT.md`; the move is made by `tools/driver_layout/layout_map.py` and `layout_move.py`.
+- No code changed. Module of T10 and T20 on 3.10, 7.3.11 and 7.4: `.text`, `.data`, `.rodata` byte identical to before (built with constant
+  `__FILE__` and `__LINE__`); with the real `__FILE__` the only difference on 3.10 is the file name string of `chan/video.c` (12 bytes shorter)
+  and the offsets behind it. The Kbuild object names carry the folder (no clash of `algo/ae.o` and `core/ae.o`); per-file flags have both
+  kbuild keys (3.10 base name, 7.x path). `git log --follow` works through the move (the move is its own commit).
+- Origin comments added where the origin was only in the old path or in the head of the big file (Ingenic SDK file name, stock module).
+- `driver/t20/README.md` is short; the recovery history is `docs/T20_RECOVERY_HISTORY.md`.
+
 ## 2027-01-02: T10, T20: each topic of the driver keeps its state to itself (openimp #1958)
 
 - Exposure, white balance, tone mapping / anti-fog, channels, colour, tables, sensor and the ISP core reach each other through functions
