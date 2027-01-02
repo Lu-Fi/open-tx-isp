@@ -128,13 +128,14 @@ class Dev20(V4l2, Dev31):
 
 # The tables of the tuning file follow each other without a gap, so a 16 or 32 bit table can sit at an odd address.  The kernel completes such
 # an access (do_ade), Unicorn cannot.  So a table with an odd length gets one byte more in the file, and when the firmware starts the
-# length is put right and every table moves to an aligned copy: the same content, for both modules.
-def even(b, odd, tune={}):          # tune: words (16 bit) of a table that get another value
+# length is put right and every table moves to an aligned copy: the same content.  Only for the stock module: ours reads no table at an
+# odd address, a read that needs the kernel's help stops the run (openimp #2788).
+def even(b, odd, tune={}, fill=1):          # tune: words (16 bit) of a table that get another value; fill=0: the lengths stay
     n = struct.unpack_from('<I', b, 16)[0]; o = 24; r = bytearray(b[:24]); k = c = 0; tab = (0, 0x77073096, 0xee0e612c, 0x990951ba, 0x076dc419, 0x706af48f, 0xe963a535, 0x9e6495a3)
     while o < 24 + n - 11:
         p, row, col, w, z = struct.unpack_from('<I4H', b, o); d = b[o + 12:o + 12 + row * col * w]; o += 12 + len(d)
         for j, v in tune.get(k, {}).items(): d = d[:2 * j] + struct.pack('<H', v) + d[2 * j + 2:]
-        if len(d) & 1:
+        if len(d) & fill:
             if (row, w) != (1, 1): raise Missing('table %d of the tuning file: %d x %d x %d' % (k, row, col, w))
             odd.add(k); col += 1; d += d[-1:]
         r += struct.pack('<I4H', p, row, col, w, z) + d; k += 1
@@ -164,7 +165,7 @@ class Cam20(Cam31):
     def __init__(self, soc, d, binf, extra=None, ports=True):
         self.stock = extra is not None; c = self.c = SOC[soc]; self.soc = soc; self.io = c['io']
         if not os.path.isfile(binf): raise Missing('tuning bin %s' % binf)
-        odd = set(); self.k = Dev20(d + '/all.o', offsets(d + '/offs.txt'), dict(chip=c['chip'], regbytes=1), name=soc, files={'%s.bin' % c['sensor']: even(open(binf, 'rb').read(), odd, self.TUNE), 'cmdline': b'mem=64M@0x0 rmem=64M@0x4000000\n'}, extra=extra, strict=strict(extra))
+        odd = set(); self.k = Dev20(d + '/all.o', offsets(d + '/offs.txt'), dict(chip=c['chip'], regbytes=1), name=soc, files={'%s.bin' % c['sensor']: even(open(binf, 'rb').read(), odd, self.TUNE, int(self.stock)), 'cmdline': b'mem=64M@0x0 rmem=64M@0x4000000\n'}, extra=extra, strict=strict(extra))
         k = self.k; a = k.e.symaddr['apical_init']; run = k.e.uc.emu_start
         deep = [0]
 
@@ -174,7 +175,7 @@ class Cam20(Cam31):
             finally: deep[0] -= 1
         k.e.uc.emu_start = start
         for x in self.TOP, self.TOP | 0xa0000000: k.e.uc.hook_add(UC_HOOK_MEM_WRITE, lambda *_: setattr(self, 'acked', 1), None, x + 4, x + 11)
-        for x in a, a & 0x1fffffff: k.e.uc.hook_add(UC_HOOK_CODE, lambda *_: aligned(k, odd), None, x, x + 3)
+        for x in (a, a & 0x1fffffff) * self.stock: k.e.uc.hook_add(UC_HOOK_CODE, lambda *_: aligned(k, odd), None, x, x + 3)
         self.k.boot(); self.k.sleeper = lambda: self.slept and self.slept(); self.slept = None
         self.boot_ports(ports)
 

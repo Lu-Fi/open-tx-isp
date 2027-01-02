@@ -150,7 +150,7 @@ TXispPrivParamManage* load_tx_isp_parameters(struct tx_isp_sensor_attribute *att
 	LookupTable** c = NULL;
 	LookupTable** c_day = NULL;
 	LookupTable** c_night = NULL;
-	LookupTable* tmp = NULL;
+	LookupTable head;	/* may start at an odd address of the file */
 	TXispPrivParamHeader *header = NULL;
 
 	if(!attr)
@@ -240,7 +240,8 @@ TXispPrivParamManage* load_tx_isp_parameters(struct tx_isp_sensor_attribute *att
 	header->size = ((TXispPrivParamHeader *)cursor)->size;
 	header->crc = ((TXispPrivParamHeader *)cursor)->crc;
 	if(manager->fw_data == NULL){
-		manager->fw_data = vmalloc(header->size >> 1);
+		/* every table starts on a word: up to 3 bytes more each */
+		manager->fw_data = vmalloc((header->size >> 1) + 3 * _CALIBRATION_TOTAL_SIZE);
 		if(manager->fw_data == NULL){
 			printk("%s[%d]: Failed to alloc %d KB buffer!\n",__func__,__LINE__, header->size >> 11);
 			ret = -1;
@@ -262,27 +263,28 @@ TXispPrivParamManage* load_tx_isp_parameters(struct tx_isp_sensor_attribute *att
 	c_night = manager->isp_param[TX_ISP_PRIV_PARAM_NIGHT_MODE].calibrations;
 	for(index = 0; index < _CALIBRATION_TOTAL_SIZE; index++){
 		if(c[index] && c[index]->ptr){
-			tmp = (LookupTable *)cursor;
+			memcpy(&head, cursor, sizeof(head));
 			/* copy the parameters of isp during the day */
 			c_day[index]->ptr = cursor + sizeof(LookupTable);
-			c_day[index]->rows = tmp->rows;
-			c_day[index]->cols = tmp->cols;
-			c_day[index]->width = tmp->width;
+			c_day[index]->rows = head.rows;
+			c_day[index]->cols = head.cols;
+			c_day[index]->width = head.width;
 			size = c_day[index]->rows * c_day[index]->cols * c_day[index]->width;
 			cursor += size + sizeof(LookupTable);
 
 			c[index]->ptr = fw_cursor;
-			c[index]->rows = tmp->rows;
-			c[index]->cols = tmp->cols;
-			c[index]->width = tmp->width;
+			c[index]->rows = head.rows;
+			c[index]->cols = head.cols;
+			c[index]->width = head.width;
 			memcpy(c[index]->ptr, c_day[index]->ptr, size);  //update the default parameters.
-			fw_cursor += size;
+			/* in the file they follow each other without a gap; the CPU traps on a 16 / 32 bit read at an odd address (openimp #2788) */
+			fw_cursor += ALIGN(size, 4);
 			/* copy the parameters of isp during the night */
-			tmp = (LookupTable *)cursor;
+			memcpy(&head, cursor, sizeof(head));
 			c_night[index]->ptr = cursor + sizeof(LookupTable);
-			c_night[index]->rows = tmp->rows;
-			c_night[index]->cols = tmp->cols;
-			c_night[index]->width = tmp->width;
+			c_night[index]->rows = head.rows;
+			c_night[index]->cols = head.cols;
+			c_night[index]->width = head.width;
 			cursor += size + sizeof(LookupTable);
 		}
 	}
