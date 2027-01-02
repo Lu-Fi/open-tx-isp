@@ -56,3 +56,5 @@ t41:shipped 50024-50024 settled gamma port, the same
 t32:shipped f064-f078 settled the image takes the colour space BT.601 (csc_bin_mode=0), this stock module the one of the tuning bin
 t32:shipped 10044-10054 settled colour lookup table of the same colour space
 t33:shipped d024-d608 settled temporal noise filter: with isp_memopt=1500 ours compresses its reference picture, this stock module does not
+t21 exposure 1 the first frame of the first session writes the gain register once more, with the same value
+t21:settings exposure 3 as above, and the gain 1 after a manual exposure is sent one frame earlier than stock

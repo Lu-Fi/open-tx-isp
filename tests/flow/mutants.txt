@@ -180,3 +180,6 @@ t20 kept|the anti-fog preset is lost at a day / night switch and with the first 
 t20 kept|anti-fog off leaves its strength on a manual Iridix (openimp #2789)|tx_isp_t20_tone.c|			stab.global_iridix_strength_target = t20_antifog_saved_target;|			;|RED strength
 t10 restart|the tables of the tuning file stay at odd addresses (openimp #2788)|sdk/source/apical-isp/tx-isp-load-parameters.c|fw_cursor += ALIGN(size, 4);|fw_cursor += size;|UC_ERR_READ_UNALIGNED
 t20 restart|the tables of the tuning file stay at odd addresses (openimp #2788)|sdk/source/apical-isp/tx-isp-load-parameters.c|fw_cursor += ALIGN(size, 4);|fw_cursor += size;|UC_ERR_READ_UNALIGNED
+t21 load|the clocks stay on after the unload|-|clk_disable|-|clock
+t21 restart|the VIC interrupt is switched off under its lock (openimp #2795)|tx_isp_t21_recovered.c|		off = 1;|		vic->disable_irq(&vic->irq);|disable_irq may sleep
+t21 restart|an interrupt without a source is reported as handled (openimp #2795)|tx_isp_t21_recovered.c|result = IRQ_NONE;	/* until|result = IRQ_HANDLED;	/* until|interrupt storm

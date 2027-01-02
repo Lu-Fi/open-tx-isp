@@ -10,7 +10,7 @@ NV12 = 0x3231564e
 class Dev31(Dev):
     """the stock module calls the kernel through the table of get_driver_common_interfaces(); offsets: kernel header (offs.c)"""
     PRE = 'jz_driver_common_interfaces.'
-    TABLE = True
+    TABLE = 90           # so many functions at least
 
     def _models(self):
         super()._models(); T, o = self.trap, self.o; zero = lambda *_: 0
@@ -88,7 +88,7 @@ class Dev31(Dev):
             m = k[len(self.PRE):].removeprefix('priv_'); n += 1
             self.w32(self.common + off, self.e._stub('printk') if m[:5] == 'flags' else self.e._stub(m))
             if m[:5] != 'flags' and m not in self.e.hle: self.trap(m, self._nomodel(m))
-        if n < 90 and self.TABLE: raise Missing('the function table of the kernel (txx-funcs.h) in %s' % self.name)
+        if n < self.TABLE: raise Missing('the function table of the kernel (txx-funcs.h) in %s' % self.name)
 
     def read_proc(self, name):
         """cat of a proc file: open, show, release.  -> text"""
@@ -101,6 +101,7 @@ class Dev31(Dev):
 
 
 class Cam31(Cam):
+    DEV = Dev31
     PORTS = {}
     BUFS = 3
     SELECT, NONE = (0, 0), (-1 & M, 0)            # argument of the input selection: first sensor, no sensor
@@ -108,7 +109,7 @@ class Cam31(Cam):
     def __init__(self, soc, d, binf, extra=None, ports=True):
         self.stock = extra is not None; c = self.c = SOC[soc]; self.soc = soc; self.io = c['io']
         if not os.path.isfile(binf): raise Missing('tuning bin %s' % binf)
-        self.k = Dev31(d + '/all.o', offsets(d + '/offs.txt'), dict(chip=c['chip']), name=soc, files={'%s-%s.bin' % (c['sensor'], soc): open(binf, 'rb').read(), 'cmdline': b'mem=64M@0x0 rmem=64M@0x4000000\n'}, extra=extra, strict=strict(extra))
+        self.k = self.DEV(d + '/all.o', offsets(d + '/offs.txt'), dict(chip=c['chip'], regbytes=c.get('regbytes', 2)), name=soc, files={'%s-%s.bin' % (c['sensor'], soc): open(binf, 'rb').read(), 'cmdline': b'mem=64M@0x0 rmem=64M@0x4000000\n'}, extra=extra, strict=strict(extra))
         self.k.boot(); self.boot_ports(ports)
 
     def info(self):
@@ -126,9 +127,9 @@ class Cam31(Cam):
 
     def chan(self, n=0, w=0, h=0):
         k = self.k; w, h = w or self.c['w'], h or self.c['h']; d = 'framechan%d' % n; k.open(d); f = self.fmt(w, h)
-        self.io_(d, FS['fmt'], *f); self.io_(d, FS['req'], self.BUFS, 1, 2, 0, 0); self.io_(d, FS['banks'], self.BUFS)
-        for i in range(self.BUFS): self.io_(d, FS['qbuf'], *self.buf(i, n))
-        self.io_(d, FS['on'], 1)
+        self.io_(d, self.FS['fmt'], *f); self.io_(d, self.FS['req'], self.BUFS, 1, 2, 0, 0); self.io_(d, self.FS['banks'], self.BUFS)
+        for i in range(self.BUFS): self.io_(d, self.FS['qbuf'], *self.buf(i, n))
+        self.io_(d, self.FS['on'], 1)
 
     def buf(self, i, n=0):
         w, h = self.c['w'], self.c['h']; z = w * (h + 15 & ~15) * 3 // 2
@@ -140,7 +141,7 @@ class Cam31(Cam):
         self.chan(); k.run_work(); self.threads()
 
     def stop(self):
-        k, io = self.k, self.io; self.io_('framechan0', FS['off'], 1); k.close('framechan0')
+        k, io = self.k, self.io; self.io_('framechan0', self.FS['off'], 1); k.close('framechan0')
         for x in ('loff', 'unlink', 'off'): self.io_('tx-isp', io[x], 0, 0)
         k.close('isp-m0'); self.release(); k.close('tx-isp'); k.run_work()
 

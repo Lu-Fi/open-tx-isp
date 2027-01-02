@@ -101,8 +101,8 @@ def second(s):
         for d in ('tx-isp', 'isp-m0', 'framechan0', 'framechan1'):
             k.fd = {}
             try: k.open(d); other[d] = k.fd[d]
-            except Stopped as x:          # T10, T20: the tuning node takes one program only
-                if 'returns -16' not in str(x): raise
+            except Stopped as x:          # T10, T20, T21: the tuning node takes one program only
+                if 'returns -16' not in str(x) and not (s.soc == 't21' and str(x).endswith('isp-m0 returns -1')): raise
         calls = [c for c in calls if c[1] in other]; k.fd = mine; traps(); k.fault = None
         try: s.stop()
         except Stopped as x: k.fault = k.fault or (None if 'returns -' in str(x) else str(x))

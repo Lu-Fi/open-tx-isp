@@ -4,6 +4,14 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2027-01-02: T21: flow test against the stock module; two interrupt fixes (openimp #2795, #2682)
+
+- New `t21_flow_check` (`tests/flow/check_flow.sh t21`): load, restart, calls in six states, picture, settings and the switches of the image,
+  stock module and ours side by side with a jxf23. All ISP registers equal stock in 400 pictures; what differs is listed with its reason.
+- The VIC interrupt is switched off after its spin lock is released, not under it (every stream stop; the T41 had the same, #2597).
+- An interrupt without a source is no longer reported as handled, as on the other chips (#2747).
+- Emulator only, no camera run yet.
+
 ## 2027-01-02: T10, T20: each topic of the driver keeps its state to itself (openimp #1958)
 
 - Exposure, white balance, tone mapping / anti-fog, channels, colour, tables, sensor and the ISP core reach each other through functions

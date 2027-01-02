@@ -50,3 +50,9 @@ t20 | (stopped|killed) | format framechan0 | data | bytes per line of the luma p
 t20 | (streaming|stopped|killed) | query 0 framechan0 | data | length field the V4L2 core of the kernel leaves unset until the buffer is done
 t20 | (selected|streaming) | (get 0x8000025|set 0x8000025, ones) isp-m0 | data|value | stock has 0 microseconds per line here and refuses a time in microseconds
 t20 | selected | format unknown framechan0 | registers | see format
+t21 | loaded|stopped|killed|refused | denoise buffer( too small)? tx-isp | value|registers | no picture size without a sensor: ours refuses the buffer and writes no address (stock takes any)
+t21 | streaming | format (0x0|unknown) framechan0 | value|registers | ours refuses a size or a format the scaler does not have, stock goes on with it
+t21 | streaming | (get )?format framechan0 | data | word 8 is a kernel address in both
+t21 | selected|refused | get format framechan0 | data | nothing set yet: stock names the size of the sensor, ours zero (openimp #2795)
+t21 | refused | select 0 tx-isp | value | the sensor does not answer: ours reports it, stock does not
+t21 | selected | select (7|none) tx-isp | registers | stock clears the addresses of the statistics, ours with the last close

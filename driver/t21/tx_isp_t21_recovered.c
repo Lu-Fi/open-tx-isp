@@ -7724,6 +7724,8 @@ int32_t isp_vic_interrupt_service_routine(void *param0)
         sd_regs = sd->regs;
         status = ~sd_regs[0x104 / 4] & sd_regs[0x100 / 4];
         sd_regs[0x108 / 4] = status;
+        if (!status)
+            return IRQ_NONE;    /* not ours: a line that stays up ends as "nobody cared" */
 
         if ((status & 0x178) != 0) {
             /* Stock logs (frame id, status) of the first 1000 errors into
@@ -7837,6 +7839,7 @@ void tx_vic_disable_irq(void)
 	struct t21_vic_irq_view *vic =
 		(struct t21_vic_irq_view *)(uintptr_t)dump_vsd;
 	unsigned long flags = 0;
+	int off = 0;
 
 	BUILD_BUG_ON(offsetof(struct t21_vic_irq_view, irq) != 0x80);
 	BUILD_BUG_ON(offsetof(struct t21_vic_irq_view, disable_irq) != 0x88);
@@ -7848,14 +7851,15 @@ void tx_vic_disable_irq(void)
 	__private_spin_lock_irqsave(&vic->lock, &flags);
 	if (vic->enabled != 0) {
 		vic->enabled = 0;
-		if (vic->disable_irq) {
-			isp_printf(0, "%s, %d: irq = %d\n",
-				   "tx_vic_disable_irq", 87,
-				   vic->irq);
-			vic->disable_irq(&vic->irq);
-		}
+		off = 1;
 	}
 	private_spin_unlock_irqrestore(&vic->lock, flags);
+	/* disable_irq() waits for the handler: not under the lock */
+	if (off && vic->disable_irq) {
+		isp_printf(0, "%s, %d: irq = %d\n",
+			   "tx_vic_disable_irq", 87, vic->irq);
+		vic->disable_irq(&vic->irq);
+	}
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000026dc origin=model_output original=vic_core_ops_init */
@@ -10005,8 +10009,8 @@ int32_t isp_irq_handle(uint32_t param28, uintptr_t param29)
     struct t21_sensor_subdev_view *root;
     struct t21_video_graph_view *graph;
     const struct t21_subdev_core_ops_view *core;
-    int32_t result = 1;
-    int32_t i;
+    int32_t result = IRQ_NONE;	/* until a block has a source pending */
+    int32_t ret, i;
 
     (void)param28;
 	if (!t21_isp_valid_ptr((void *)param29))
@@ -10021,17 +10025,17 @@ int32_t isp_irq_handle(uint32_t param28, uintptr_t param29)
 	root = (void *)(param29 - 0x80);
 	graph = (void *)root;
     core = root && root->ops ? root->ops->core : NULL;
-    if (core && core->interrupt_service_routine &&
-        core->interrupt_service_routine(root, 0, NULL) == 2)
-        result = 2;
+    if (core && core->interrupt_service_routine)
+        result = core->interrupt_service_routine(root, 0, NULL);
 
     for (i = 0; i < 16; i++) {
         struct t21_sensor_subdev_view *subdev = graph->subdevs[i];
 
         core = subdev && subdev->ops ? subdev->ops->core : NULL;
-        if (core && core->interrupt_service_routine &&
-            core->interrupt_service_routine(subdev, 0, NULL) == 2)
-            result = 2;
+        if (core && core->interrupt_service_routine) {
+            ret = core->interrupt_service_routine(subdev, 0, NULL);
+            result = max(result, ret);
+        }
     }
 
     return result;
@@ -26371,6 +26375,8 @@ int32_t ispcore_interrupt_service_routine(uintptr_t param146)
 	registers = core->registers;
 	runtime = core->runtime;
 	status = readl(registers + T21_ISP_IRQ_STATUS);
+	if (!status)
+		return IRQ_NONE;	/* not ours: a line that stays up ends as "nobody cared" */
 	tx_ls_isr(&status, 1);
 	writel(status, registers + T21_ISP_IRQ_CLEAR);
 	mask = readl(registers + T21_ISP_IRQ_MASK);

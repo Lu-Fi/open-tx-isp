@@ -15,8 +15,8 @@
 # FLOW_DIR = keep the builds there.  FLOW_MUTANTS = another list.
 set -u
 soc=${1:?soc}; shift; mut=; [ "${1:-}" = --mutate ] && { mut=1; shift; }; 
-case $soc in t23|t40|t41|t32|t33) all="load restart picture settings shipped" ;; t31) all="load restart calls picture settings shipped" ;; *) all="load restart kept calls picture shipped" ;; esac
-parts=${*:-$all}; case $soc in t10|t20|t32|t33) frames="--frames 12" ;; t40) frames="--frames 14" ;; t23|t31) frames="--frames 20" ;; *) frames= ;; esac; long=30; case $soc in t23|t31) long=60 ;; t41) long=40 ;; t33) long=20 ;; esac
+case $soc in t23|t40|t41|t32|t33) all="load restart picture settings shipped" ;; t21|t31) all="load restart calls picture settings shipped" ;; *) all="load restart kept calls picture shipped" ;; esac
+parts=${*:-$all}; case $soc in t10|t20|t32|t33) frames="--frames 12" ;; t40) frames="--frames 14" ;; t21|t23|t31) frames="--frames 20" ;; *) frames= ;; esac; long=30; case $soc in t21|t23|t31) long=60 ;; t41) long=40 ;; t33) long=20 ;; esac
 N=flow_$soc; H=$(cd "$(dirname "$0")" && pwd); D=${FLOW_DIR:-}; U=$(echo "$soc" | tr a-z A-Z)
 [ -n "$D" ] || { D=$(mktemp -d "${TMPDIR:-/tmp}/flow.XXXXXX") || exit 1; trap 'rm -rf "$D"' EXIT; }
 red() { echo "$N: RED: $*"; exit 1; }
@@ -28,6 +28,7 @@ done
 need=; case $soc in		# parameters of the images (package/open-tx-isp, board configs)
 t10) fw="" need="kernel.o" ;;
 t20) fw="isp_clk=100000000" need="kernel.o" ;;
+t21) fw="isp_clk=100000000" ;;
 t23) fw="direct_mode=0 isp_memopt=1 print_level=1 fast_start=1" ;;
 t31) fw="isp_clk=200000000 print_level=1 isp_memopt=1" ;;
 t40) fw="isp_clk=300000000 print_level=1" ;;

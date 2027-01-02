@@ -37,3 +37,12 @@ t20 * 0x13380a10 size of the crop in front of the scaler, set when the first ses
 t20 * 0x13380a14 size of the crop in front of the scaler, set when the first session ends (stock the same)
 t20 * 0x13380a24 size of the crop in front of the scaler, set when the first session ends (stock the same)
 t20 table __fw variables of the firmware, no table of the hardware: what they lead to is in the registers
+t21 * 0x1330249c buffer FIFO of channel 0 cleared by the stop, stock writes the same
+t21 * 0x133024a0 see 0x1330249c
+t21 * 0x133024a4 see 0x1330249c
+t21 * 0x133024a8 see 0x1330249c
+t21 table again_old no gain yet: ours marks it with -1, so the first gain always reaches the blocks (docs/BEYOND_VENDOR.md)
+t21 table total_gain_old see again_old
+t21 table ccm_real the last colour temperature, marked as none at a start (openimp #2708)
+t21 table sensor_driver a flag of the callback table that only the registration reads
+t21 table tevent_info order of the free event entries

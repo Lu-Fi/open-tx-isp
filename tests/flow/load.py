@@ -45,6 +45,7 @@ def documented(d):
 def main():
     soc, d, plist = sys.argv[1:4]; bad = []; t = time.time()
     if soc in ('t10', 't20'): from cam20 import Load20; k = Load20(d + '/ship.o', offsets(d + '/offs.txt'), soc)          # with the V4L2 core of the kernel
+    elif soc == 't21': from cam21 import Dev21, SOC; k = Dev21(d + '/tx-isp.ko', offsets(d + '/offs.txt'), SOC[soc], name=soc, strict=True)          # takes the kernel's function table
     else: k = Kernel(d + '/tx-isp.ko', offsets(d + '/offs.txt'), soc, strict=True)
     pa = params(k)
     if '--drop' in sys.argv: k.trap(sys.argv[sys.argv.index('--drop') + 1], lambda *_: 0)      # planted fault: the call has no effect

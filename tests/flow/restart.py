@@ -10,7 +10,7 @@ The streamer calls run on the real file nodes with a real sensor driver.  Steps,
                 first one; T23 keeps the mode and must look like it did in night mode before the stop
   night-again   the same and night mode set again (the library does that): like the first night mode
   user          (T41) brightness, contrast, saturation, hue and the colour matrix set, stop, start: like the first start
-T10, T20 and T31 also run the stock module through the same steps (pair).  After each start the registers of the ISP, CSI and VIC and the i2c writes to the sensor must equal those of the first
+T10, T20, T21 and T31 also run the stock module through the same steps (pair).  After each start the registers of the ISP, CSI and VIC and the i2c writes to the sensor must equal those of the first
 start.  Allowed differences: restart_known.txt.  --stock = DIR holds the vendor module (link_sensor.sh); the list then
 shows what the vendor does, nothing is judged."""
 import fnmatch, os, random, re, struct, sys, time
@@ -22,7 +22,7 @@ SOC = {
  't23': dict(io=T23, sensor='sc1a4t', w=1280, h=720, chip={0x3107: 0xda, 0x3108: 0x4d}, info=80)}
 # beyond vendor (docs/BEYOND_VENDOR.md, openimp #2733): night mode stays on over a restart, so that a streamer that
 # restarts at night shows no day picture; stock starts every session in day mode
-NIGHT_STAYS = ('t23', 't31')
+NIGHT_STAYS = ('t21', 't23', 't31')
 WINDOWS = ((0x10020000, 0x4000), (0x10054000, 0x1000), (0x13300000, 0x100000))
 
 
@@ -155,7 +155,7 @@ def pair(soc, sd, d, binf):
     from picture import picture_cam as cam, KSEG0
     ok = known(soc); used = set(); bad = 0; ptr = lambda v: v >> 24 in (0x80, 0x81, 0x88, 0xa1, 0x10, 0x70, 0x8e) or 0x1000000 <= v < 0x4000000
     off = lambda v: v if isinstance(v, int) else ('dma', v[2])
-    for run, steps in PAIR if soc == 't31' else PAIR20:
+    for run, steps in PAIR if soc in ('t21', 't31') else PAIR20:
         V, O = cam(soc)(soc, sd, binf, STOCK, ports=False), cam(soc)(soc, d, binf, ports=False); a, b = objects(V), objects(O)
         same = [n for n in sorted(a) if n in b and a[n][1] == b[n][1]]; words = sum(a[n][1] // 4 for n in same)
         for step in steps:
@@ -219,7 +219,7 @@ def main():
             used.add((step, 0)); print('%s: %s, start: known (%s)' % (soc, step, ok[step, 0])); continue
         # not a setting: the acknowledge words of the last interrupt, the FIFO state of the model
         for x in now[0], first[0]:
-            for a in (0x13340024, 0x133400a4, 0x133400b4, 0x1331617c, 0x1331627c, 0x1331637c) + ((0x133000b8, 0x133e01f0, 0x133e01f4) if soc == 't31' else ()): x.pop(a, 0)
+            for a in (0x13340024, 0x133400a4, 0x133400b4, 0x1331617c, 0x1331627c, 0x1331637c) + {'t31': (0x133000b8, 0x133e01f0, 0x133e01f4), 't21': (0x13300088, 0x1330247c, 0x13310108)}.get(soc, ()): x.pop(a, 0)
         df = [a for a in sorted(set(first[0]) | set(now[0])) if first[0].get(a, 0) != now[0].get(a, 0)]
         keys = {a: next((k for k in ((step, a), ('*', a)) if k in ok), None) for a in df}; used |= set(keys.values()); new = [a for a in df if not keys[a]]
         print('%s: %s, start: %d of %d registers differ, %d allowed%s' % (soc, step, len(df), len(first[0]), len(df) - len(new), ''.join('\n    %s %#x: %s first, %s now' % ('' if stock else 'RED', a, h(first[0].get(a, 0)), h(now[0].get(a, 0))) for a in (df if stock else new)[:16])))
@@ -227,7 +227,7 @@ def main():
         if s.k.fault: print('\n'.join('%s: RED %s: %s' % (soc, step, x) for x in s.k.faults())); bad = 1
         bad |= bool(new)
     for k in sorted({k for k in ok if k[0][:4] != 'pair' and k[0][:5] != 'table'} - used if 'STEPS' not in os.environ else ()): print('%s: RED row of restart_known.txt not needed any more: %s %#x' % ((soc,) + k)); bad = 1
-    if soc in ('t10', 't20', 't31') and not stock and 'STEPS' not in os.environ: bad |= pair(soc, sys.argv[4] if len(sys.argv) > 4 else os.path.join(d, '..', 'stock'), d, binf)
+    if soc in ('t10', 't20', 't21', 't31') and not stock and 'STEPS' not in os.environ: bad |= pair(soc, sys.argv[4] if len(sys.argv) > 4 else os.path.join(d, '..', 'stock'), d, binf)
     print('%s: %.0f s' % (soc, time.time() - t)); return 0 if stock else int(bad)
 
 

@@ -203,6 +203,7 @@ class Cam(Streamer):
 
 def cam(soc):
     if soc == 't31': from cam31 import Cam31; return Cam31
+    if soc == 't21': from cam21 import Cam21; return Cam21
     if soc in ('t10', 't20'): from cam20 import Cam20; return Cam20
     if soc not in ('t32', 't33'): return Cam
     from cam32 import Cam32; return Cam32
@@ -261,13 +262,13 @@ def scene(q, w, h, lux, ct, it, gain):
 
 
 # switches of ours that go beyond the vendor on purpose, set to the vendor's behaviour for the comparison (docs/BEYOND_VENDOR.md)
-VENDOR_MODE = {'t31': {'ae_speed': 0}, 't41': {'t41_ae_speed_mode': 0, 't41_awb_dim': 0}, 't40': {}, 't32': {'t32_csc_bin_mode': 1}, 't20': {'t20_simple_awb': 0}, 't10': {'t20_simple_awb': 0}}
+VENDOR_MODE = {'t21': {'ct_event_thresh': 0, 'awb_lux_hyst': 0, 'awb_ir_freeze': 0, 't21_ae_session_keep': 0}, 't31': {'ae_speed': 0}, 't41': {'t41_ae_speed_mode': 0, 't41_awb_dim': 0}, 't40': {}, 't32': {'t32_csc_bin_mode': 1}, 't20': {'t20_simple_awb': 0}, 't10': {'t20_simple_awb': 0}}
 # light, colour temperature, night.  The first switch happens at a constant gain (bright, gain 1): a block that is reloaded
 # with a wrong gain keeps the wrong values until the gain moves
 PHASES = ((.1, 5000, 0), (.1, 5000, 1), (.1, 2800, 1), (1e-3, 2800, 1), (1e-3, 6500, 0))
 # T23: smaller steps, so that no picture is black: then ours holds the white balance and stock goes to its start values (docs/BEYOND_VENDOR.md, openimp #1906)
 SCENES = {'t23': ((.02, 5000, 0), (.02, 5000, 1), (.02, 2800, 1), (.004, 2800, 1), (.001, 6500, 0))}
-SCENES['t31'] = SCENES['t23']
+SCENES['t31'] = SCENES['t21'] = SCENES['t23']
 # Ours hands on the exposure that was just sent, stock the one that is effective: up to 3 frames earlier (docs/BEYOND_VENDOR.md,
 # openimp #2156).  So a value of ours is right when stock has it in the same frame, one before or up to three later.
 BEFORE, AFTER = 1, 3
