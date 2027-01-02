@@ -713,10 +713,15 @@ int tx_isp_request_irq(struct platform_device *pdev, struct tx_isp_irq_info *irq
 	 * are not exported on 3.10 without SPARSE_IRQ, so test the line state).
 	 */
 	irq_set_status_flags(irq_num, IRQ_NOAUTOEN);
+	/*
+	 * The line stays off until the stream starts. Linux 7 warns when such
+	 * a request is marked as shared; each line has one user here.
+	 */
 	ret = request_threaded_irq(irq_num,
 					   isp_irq_handle,
 					   NULL,
-					   IRQF_SHARED,
+					   LINUX_VERSION_CODE >= KERNEL_VERSION(5, 0, 0) ?
+						0 : IRQF_SHARED,
 					   dev_name(&pdev->dev),
 					   irq_info);
 	irq_clear_status_flags(irq_num, IRQ_NOAUTOEN);

@@ -20,6 +20,8 @@ cat > "$t/model.h" <<'M'
 #define NIRQ 64
 #define IRQ_NOAUTOEN 1
 #define IRQF_SHARED 0x80
+#define KERNEL_VERSION(a, b, c) (((a) << 16) + ((b) << 8) + (c))
+#define LINUX_VERSION_CODE KERNEL_VERSION(3, 10, 14)
 #define EINVAL 22
 #define EBUSY 16
 typedef int irqreturn_t;
