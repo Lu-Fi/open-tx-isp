@@ -9,6 +9,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - An unbind of the driver or of its platform glue freed the channels, the tuning data and the device while a node was still open. Both
   no longer offer `bind` / `unbind` on 7.x. On 3.10 nothing changes (as stock). Built only, not run on a camera.
 
+## 2027-01-02: T10, T20: kernel 7.x sensors with an indexed gain control (openimp #2771)
+
+- The V4L2 bridge read every analogue gain control as a linear gain. The jxf23 driver of the 7.3 kernel takes an index into the
+  vendor's gain table instead: the AE had no analogue gain. The bridge uses the table of the T31 / T41 bridges now, with the jxf23 added.
+- No change for sensors with a linear control (jxf23, jxh42 of 7.4) and none on 3.10. Host test with mutants, not run on a camera.
+
 ## 2027-01-02: T10, T20: remove stops the firmware thread before the interrupt goes (openimp #2768)
 
 - `tx_isp_remove` freed the interrupt structure while the firmware thread could still mask interrupts through it. The thread stops first now.
